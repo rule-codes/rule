@@ -131,15 +131,9 @@ internal func unimportedProductFindings(
             let modules = members[name] ?? [packageTargetImportEdgeNormalize(name)]
             let expands = !modules.isDisjoint(with: macros) || (members[name] == nil && name.hasSuffix(" Macros"))
             guard !expands, modules.isDisjoint(with: imported) else { continue }
-            let location = source.converter.location(for: target.position)
             records.append(
-                Diagnostic.Record(
-                    location: Source.Location(
-                        fileID: source.file.name.id,
-                        filePath: source.file.name.path,
-                        line: Text.Line.Number(UInt(location.line)),
-                        column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))
-                    ),
+                source.record(
+                    at: target.position,
                     severity: severity,
                     identifier: "unimported product",
                     message: "[unimported product]: target `\(target.name)` lists the product `\(name)`, and no source "

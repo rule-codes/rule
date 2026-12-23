@@ -89,14 +89,8 @@ extension Lint.Rule {
             guard let message = manifestNoPrimaryTargetMessage(graph, package: name) else {
                 return Lint.Rule.Observation(findings: [], coverage: coverage)
             }
-            let location = source.converter.location(for: position)
-            let finding = Diagnostic.Record(
-                location: Source.Location(
-                    fileID: source.file.name.id,
-                    filePath: source.file.name.path,
-                    line: Text.Line.Number(UInt(location.line)),
-                    column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))
-                ),
+            let finding = source.record(
+                at: position,
                 severity: severity,
                 identifier: "no primary target",
                 message: message
@@ -165,14 +159,8 @@ extension Lint.Rule {
             let findings = graph.products.filter { product in
                 product.name != primary.name && !(product.name.hasPrefix(primary.name + " ") && product.name.count > primary.name.count + 1)
             }.map { product in
-                let location = source.converter.location(for: product.position)
-                return Diagnostic.Record(
-                    location: Source.Location(
-                        fileID: source.file.name.id,
-                        filePath: source.file.name.path,
-                        line: Text.Line.Number(UInt(location.line)),
-                        column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))
-                    ),
+                return source.record(
+                    at: product.position,
                     severity: severity,
                     identifier: "product name",
                     message: "[product name] [I4]: a library product that is not the primary product is named "
@@ -244,14 +232,8 @@ extension Lint.Rule {
                 }
             }
             let findings = manifestStratumTargetFindings(graph, types: types).map { finding in
-                let location = source.converter.location(for: finding.position)
-                return Diagnostic.Record(
-                    location: Source.Location(
-                        fileID: source.file.name.id,
-                        filePath: source.file.name.path,
-                        line: Text.Line.Number(UInt(location.line)),
-                        column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))
-                    ),
+                return source.record(
+                    at: finding.position,
                     severity: severity,
                     identifier: "stratum target",
                     message: finding.message
@@ -641,14 +623,8 @@ extension Lint.Rule {
             return Lint.Rule.Observation(findings: [], coverage: coverage, applicability: .inapplicable)
         }
         let records = found.map { finding in
-            let location = source.converter.location(for: finding.position)
-            return Diagnostic.Record(
-                location: Source.Location(
-                    fileID: source.file.name.id,
-                    filePath: source.file.name.path,
-                    line: Text.Line.Number(UInt(location.line)),
-                    column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))
-                ),
+            return source.record(
+                at: finding.position,
                 severity: severity,
                 identifier: identifier,
                 message: finding.message
@@ -893,15 +869,9 @@ internal func packageTargetImportEdgeFindings(
             if module.hasPrefix("_") { continue }
             if allowed.contains(module) { continue }
             if unresolvableDependencies { continue }
-            let location = source.converter.location(for: target.position)
             records.append(
-                Diagnostic.Record(
-                    location: Source.Location(
-                        fileID: source.file.name.id,
-                        filePath: source.file.name.path,
-                        line: Text.Line.Number(UInt(location.line)),
-                        column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))
-                    ),
+                source.record(
+                    at: target.position,
                     severity: severity,
                     identifier: "target import edge",
                     message: packageTargetImportEdgeMessage(relative: relative, line: line, target: target.name, module: module)
@@ -1820,15 +1790,9 @@ internal func packageTargetImportEdgeIndexFindings(
                 guard !allowed.contains(module), !packageTargetImportEdgeToolchainModules.contains(module),
                     !module.hasPrefix("_")
                 else { continue }
-                let location = source.converter.location(for: target.position)
                 records.append(
-                    Diagnostic.Record(
-                        location: Source.Location(
-                            fileID: source.file.name.id,
-                            filePath: source.file.name.path,
-                            line: Text.Line.Number(UInt(location.line)),
-                            column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))
-                        ),
+                    source.record(
+                        at: target.position,
                         severity: severity,
                         identifier: "target import edge",
                         message: packageTargetImportEdgeMessage(

@@ -35,14 +35,8 @@ extension Lint.Rule {
             }
             let visitor = ManifestDefaultIsolationVisitor(tree: source.tree)
             let findings = visitor.settings.filter { visitor.reachesLibrary($0) }.map { setting in
-                let location = source.converter.location(for: setting.positionAfterSkippingLeadingTrivia)
-                return Diagnostic.Record(
-                    location: Source.Location(
-                        fileID: source.file.name.id,
-                        filePath: source.file.name.path,
-                        line: Text.Line.Number(UInt(location.line)),
-                        column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))
-                    ),
+                return source.record(
+                    at: setting.positionAfterSkippingLeadingTrivia,
                     severity: severity,
                     identifier: "default isolation",
                     message: "[default isolation]: `.defaultIsolation(MainActor.self)` makes every declaration of a "

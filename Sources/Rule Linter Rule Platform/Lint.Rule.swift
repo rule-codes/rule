@@ -58,15 +58,9 @@ extension Lint.Rule {
                     guard platformFrameworks.contains(module), !platformFrameworkTarget(target, adapts: module) else {
                         continue
                     }
-                    let location = source.converter.location(for: node.positionAfterSkippingLeadingTrivia)
                     findings.append(
-                        Diagnostic.Record(
-                            location: Source.Location(
-                                fileID: source.file.name.id,
-                                filePath: source.file.name.path,
-                                line: Text.Line.Number(UInt(location.line)),
-                                column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))
-                            ),
+                        source.record(
+                            at: node.positionAfterSkippingLeadingTrivia,
                             severity: severity,
                             identifier: "platform framework import",
                             message: "[platform framework import] [I2]: a platform framework is imported only in the "

@@ -19,14 +19,8 @@ extension Lint.Rule {
         }
         return Lint.Rule.Observation(
             findings: found.map { finding in
-                let location = source.converter.location(for: finding.position)
-                return Diagnostic.Record(
-                    location: Source.Location(
-                        fileID: source.file.name.id,
-                        filePath: source.file.name.path,
-                        line: Text.Line.Number(UInt(location.line)),
-                        column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))
-                    ),
+                return source.record(
+                    at: finding.position,
                     severity: severity,
                     identifier: identifier,
                     message: finding.message
@@ -142,14 +136,8 @@ extension Lint.Rule {
         ],
         observe: Lint.Rule.measured { source, severity in
             ProductClientContractVisitor.findings(in: source.tree).map { finding in
-                let location = source.converter.location(for: finding.position)
-                return Diagnostic.Record(
-                    location: Source.Location(
-                        fileID: source.file.name.id,
-                        filePath: source.file.name.path,
-                        line: Text.Line.Number(UInt(location.line)),
-                        column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))
-                    ),
+                return source.record(
+                    at: finding.position,
                     severity: severity,
                     identifier: "client contract",
                     message: "[client contract] [C2]: a client contract takes no principal, and everything it takes, "

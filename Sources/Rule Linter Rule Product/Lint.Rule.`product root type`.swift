@@ -67,14 +67,8 @@ extension Lint.Rule {
                 return []
             }
             return productRootTypes(in: source.tree.statements, target: target).map { declared in
-                let location = source.converter.location(for: declared.token.positionAfterSkippingLeadingTrivia)
-                return Diagnostic.Record(
-                    location: Source.Location(
-                        fileID: source.file.name.id,
-                        filePath: source.file.name.path,
-                        line: Text.Line.Number(UInt(location.line)),
-                        column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))
-                    ),
+                return source.record(
+                    at: declared.token.positionAfterSkippingLeadingTrivia,
                     severity: severity,
                     identifier: "product root type",
                     message: "[product root type] [G3]: `\(target)` declares bare top-level type `\(declared.name)`. "
