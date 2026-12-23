@@ -29,7 +29,6 @@
                     Self.findings("final class C { let lock = NSLock() }").map(\.message)
                         == [Self.rule.definition?.message(case: "bare lock") ?? ""]
                 )
-                #expect(Self.findings("final class C { let lock: NSRecursiveLock }").count == 1)
                 #expect(Self.findings("final class C { let lock = OSAllocatedUnfairLock(initialState: 0) }").count == 1)
             }
 
@@ -67,6 +66,21 @@
                 #expect(Self.findings("func f() { let state = Async.Mutex(0) }").isEmpty)
                 #expect(Self.findings("struct S { var state: Async.Mutex<Int> { fatalError() } }").isEmpty)
                 #expect(Self.findings("final class C { let state: Async.Mutex<Int> }", file: "Tests/Consumer Tests/File.swift").count == 1)
+            }
+
+            @Test func `a recursive lock is not a finding, and lock without reason still covers it`() {
+                for source in [
+                    "final class C { let lock: NSRecursiveLock }",
+                    "final class C { let lock = NSRecursiveLock() }",
+                    "public final class C { public let lock = Foundation.NSRecursiveLock() }",
+                ] {
+                    #expect(Self.findings(source).isEmpty)
+                    let stated = Lint.Rule.`lock without reason`.observe(
+                        Lint.Source.parsed(from: source, file: Lint.Source.Name("Sources/Consumer/File.swift")),
+                        .warning
+                    )
+                    #expect(stated.findings.count == 1)
+                }
             }
 
             @Test func `the rule's controls hold`() {

@@ -34,19 +34,21 @@
                 ]
             }
             if let subscripted = decl.as(SubscriptDeclSyntax.self) {
+                let thrown = effects(subscripted.accessorBlock)
                 let parts = [
                     subscripted.genericParameterClause.map(Syntax.init), Syntax(subscripted.parameterClause),
                     Syntax(subscripted.returnClause), subscripted.genericWhereClause.map(Syntax.init),
                 ].compactMap { $0 }
                 let text = "subscript \(parameters(subscripted.parameterClause)) \(normalized(subscripted.returnClause))"
-                return [.init(text: text, parts: parts)]
+                return [.init(text: text + thrown.text, parts: parts + thrown.parts)]
             }
             if let variable = decl.as(VariableDeclSyntax.self) {
                 return variable.bindings.map { binding in
                     let type = binding.typeAnnotation.map { normalized($0.type) } ?? ""
+                    let thrown = effects(binding.accessorBlock)
                     return .init(
-                        text: "var \(normalized(binding.pattern)) \(type)",
-                        parts: [binding.typeAnnotation.map(Syntax.init)].compactMap { $0 }
+                        text: "var \(normalized(binding.pattern)) \(type)\(thrown.text)",
+                        parts: [binding.typeAnnotation.map(Syntax.init)].compactMap { $0 } + thrown.parts
                     )
                 }
             }
@@ -73,6 +75,18 @@
                 group.genericWhereClause.map(Syntax.init),
             ].compactMap { $0 }
             return [.init(text: "type \(name(of: decl))", parts: parts)]
+        }
+
+        private static func effects(_ block: AccessorBlockSyntax?) -> Shape {
+            guard case .accessors(let accessors)? = block?.accessors else { return .init(text: "", parts: []) }
+            var text = ""
+            var parts: [Syntax] = []
+            for accessor in accessors {
+                guard let specifiers = accessor.effectSpecifiers else { continue }
+                text += " \(accessor.accessorSpecifier.text) \(normalized(specifiers))"
+                parts.append(Syntax(specifiers))
+            }
+            return .init(text: text, parts: parts)
         }
 
         private static func shape(

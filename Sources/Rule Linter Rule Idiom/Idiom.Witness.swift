@@ -35,7 +35,7 @@
     }
 
     internal let idiomExistentialParameterObjectiveCPrefixes: [Swift::String] = [
-        "MTL", "MTK", "CA", "NS", "UI", "CK", "AV", "WK",
+        "MTL", "MTK", "CA", "CI", "NS", "UI", "CK", "AV", "WK",
     ]
 
     internal func idiomExistentialParameterIsObjectiveCProtocol(_ constraint: Swift::String) -> Bool {
