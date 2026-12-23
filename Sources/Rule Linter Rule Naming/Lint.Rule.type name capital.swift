@@ -22,20 +22,7 @@ internal func namingTypeNameStartsCapital(_ text: Swift::String) -> Swift::Bool 
 private func namingTypeNameCapitalSites(in tree: SourceFileSyntax) -> [Lint.Rule.Site] {
     var sites: [Lint.Rule.Site] = []
     Lint.Syntax.walk(in: tree) { node in
-        let name: TokenSyntax? =
-            if let decl = node.as(StructDeclSyntax.self) {
-                decl.name
-            } else if let decl = node.as(EnumDeclSyntax.self) {
-                decl.name
-            } else if let decl = node.as(ClassDeclSyntax.self) {
-                decl.name
-            } else if let decl = node.as(ActorDeclSyntax.self) {
-                decl.name
-            } else if let decl = node.as(ProtocolDeclSyntax.self) {
-                decl.name
-            } else {
-                nil
-            }
+        let name = Lint.Scope.Declaration.type(node)?.name
         if let name, !namingTypeNameStartsCapital(name.text) {
             sites.append(Lint.Rule.Site(name, case: "lowercase", ["name": name.text.filter { $0 != "`" }]))
         }

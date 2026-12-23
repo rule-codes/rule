@@ -113,7 +113,7 @@ internal func structureFileNameNestedPathMismatch(
 
 private func structureFileNameNestedPathResolve(_ node: DeclSyntax) -> Swift::String {
     guard let enumDecl = node.as(EnumDeclSyntax.self) else {
-        return structureFileNameNestedPathOwnName(node) ?? ""
+        return Lint.Scope.Declaration.type(node)?.name.text ?? ""
     }
     var nestedTypes: [DeclSyntax] = []
     for member in enumDecl.memberBlock.members {
@@ -121,7 +121,7 @@ private func structureFileNameNestedPathResolve(_ node: DeclSyntax) -> Swift::St
             return enumDecl.name.text
         }
         if member.decl.is(TypeAliasDeclSyntax.self) { continue }
-        if structureFileNameNestedPathIsPrimaryTypeDecl(member.decl) {
+        if Lint.Scope.Declaration.type(member.decl) != nil {
             nestedTypes.append(member.decl)
             continue
         }
@@ -133,41 +133,15 @@ private func structureFileNameNestedPathResolve(_ node: DeclSyntax) -> Swift::St
     return "\(enumDecl.name.text).\(structureFileNameNestedPathResolve(nestedTypes[0]))"
 }
 
-private func structureFileNameNestedPathIsPrimaryTypeDecl(_ declaration: DeclSyntax) -> Swift::Bool {
-    declaration.is(StructDeclSyntax.self)
-        || declaration.is(ClassDeclSyntax.self)
-        || declaration.is(EnumDeclSyntax.self)
-        || declaration.is(ActorDeclSyntax.self)
-        || declaration.is(ProtocolDeclSyntax.self)
-}
-
-private func structureFileNameNestedPathOwnName(_ node: DeclSyntax) -> Swift::String? {
-    if let d = node.as(StructDeclSyntax.self) { return d.name.text }
-    if let d = node.as(ClassDeclSyntax.self) { return d.name.text }
-    if let d = node.as(ActorDeclSyntax.self) { return d.name.text }
-    if let d = node.as(ProtocolDeclSyntax.self) { return d.name.text }
-    if let d = node.as(EnumDeclSyntax.self) { return d.name.text }
-    return nil
-}
-
 internal func isPrimary(_ decl: DeclSyntax) -> Swift::Bool {
     if let classDecl = decl.as(ClassDeclSyntax.self) {
-        if structureExtendsVisitorFamily(classDecl.inheritanceClause) { return false }
-        return true
+        return !structureExtendsVisitorFamily(classDecl.inheritanceClause)
     }
-    return decl.is(StructDeclSyntax.self)
-        || decl.is(EnumDeclSyntax.self)
-        || decl.is(ActorDeclSyntax.self)
-        || decl.is(ProtocolDeclSyntax.self)
+    return Lint.Scope.Declaration.type(decl) != nil
 }
 
 internal func position(of node: DeclSyntax) -> AbsolutePosition {
-    if let d = node.as(StructDeclSyntax.self) { return d.name.positionAfterSkippingLeadingTrivia }
-    if let d = node.as(ClassDeclSyntax.self) { return d.name.positionAfterSkippingLeadingTrivia }
-    if let d = node.as(EnumDeclSyntax.self) { return d.name.positionAfterSkippingLeadingTrivia }
-    if let d = node.as(ActorDeclSyntax.self) { return d.name.positionAfterSkippingLeadingTrivia }
-    if let d = node.as(ProtocolDeclSyntax.self) { return d.name.positionAfterSkippingLeadingTrivia }
-    return node.positionAfterSkippingLeadingTrivia
+    (Lint.Scope.Declaration.type(node)?.name).map(\.positionAfterSkippingLeadingTrivia) ?? node.positionAfterSkippingLeadingTrivia
 }
 
 extension Lint.Rule {

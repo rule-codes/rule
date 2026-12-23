@@ -10,15 +10,7 @@ extension MemoryUncheckedSendableRevalidationAnchorVisitor {
     static func found(in tree: some SyntaxProtocol) -> [Lint.Rule.Site] {
         var matches: [Lint.Rule.Site] = []
         Lint.Syntax.walk(in: tree) { node in
-            if let decl = node.as(StructDeclSyntax.self) {
-                matches += check(declaration: decl, inheritanceClause: decl.inheritanceClause)
-            } else if let decl = node.as(ClassDeclSyntax.self) {
-                matches += check(declaration: decl, inheritanceClause: decl.inheritanceClause)
-            } else if let decl = node.as(EnumDeclSyntax.self) {
-                matches += check(declaration: decl, inheritanceClause: decl.inheritanceClause)
-            } else if let decl = node.as(ActorDeclSyntax.self) {
-                matches += check(declaration: decl, inheritanceClause: decl.inheritanceClause)
-            } else if let decl = node.as(ExtensionDeclSyntax.self) {
+            if let decl = Lint.Scope.Declaration.implementation(node) {
                 matches += check(declaration: decl, inheritanceClause: decl.inheritanceClause)
             }
             return .visitChildren

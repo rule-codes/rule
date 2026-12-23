@@ -54,17 +54,7 @@ private func rawConceptDeclaration(around node: Syntax) -> Swift::String {
     var names: [Swift::String] = []
     var current = node.parent
     while let node = current {
-        if let decl = node.as(ExtensionDeclSyntax.self) {
-            names.append(decl.extendedType.trimmedDescription)
-        } else if let decl = node.as(StructDeclSyntax.self) {
-            names.append(decl.name.text)
-        } else if let decl = node.as(ClassDeclSyntax.self) {
-            names.append(decl.name.text)
-        } else if let decl = node.as(EnumDeclSyntax.self) {
-            names.append(decl.name.text)
-        } else if let decl = node.as(ActorDeclSyntax.self) {
-            names.append(decl.name.text)
-        }
+        if let decl = Lint.Scope.Declaration.implementation(node) { names.append(Lint.Scope.Declaration.written(decl)) }
         current = node.parent
     }
     return names.reversed().joined(separator: ".")

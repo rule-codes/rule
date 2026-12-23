@@ -46,6 +46,7 @@ extension Rule.Inventory {
                     embeddedTarget: Swift.String(row["embedded-target"] as JSON?),
                     upstream: Swift.String(row["upstream"] as JSON?),
                     matches: Swift.String(row["matches"] as JSON?),
+                    baseline: Swift.String(row["baseline"] as JSON?),
                     ci: Swift.String(row["ci"] as JSON?),
                     depth: Swift.Int(row["depth"]).flatMap(Swift.UInt.init(exactly:)).map(Cardinal.init),
                     vendor: Swift.String(row["vendor"] as JSON?),

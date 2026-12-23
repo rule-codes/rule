@@ -56,11 +56,9 @@ extension Rule.Rename.Forwarder {
             return pattern.identifier.text.replacing("`", with: "")
         }
         if let d = declaration.as(TypeAliasDeclSyntax.self) { return d.name.text.replacing("`", with: "") }
-        if let d = declaration.as(StructDeclSyntax.self) { return d.name.text.replacing("`", with: "") }
-        if let d = declaration.as(ClassDeclSyntax.self) { return d.name.text.replacing("`", with: "") }
-        if let d = declaration.as(EnumDeclSyntax.self) { return d.name.text.replacing("`", with: "") }
-        if let d = declaration.as(ActorDeclSyntax.self) { return d.name.text.replacing("`", with: "") }
-        if let d = declaration.as(ProtocolDeclSyntax.self) { return d.name.text.replacing("`", with: "") }
+        if let d = declaration.asProtocol((any DeclGroupSyntax).self) as? any NamedDeclSyntax {
+            return d.name.text.replacing("`", with: "")
+        }
         if let d = declaration.as(EnumCaseDeclSyntax.self), d.elements.count == 1 {
             return d.elements.first?.name.text.replacing("`", with: "")
         }

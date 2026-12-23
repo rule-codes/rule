@@ -391,11 +391,7 @@ extension Lint.Rule {
     public static let `capital type name` = Lint.Rule(.`capital type name`) { source in
         guard let place = ProductPlace(source), !place.test else { return [] }
         return source.tree.statements.compactMap { item -> Lint.Rule.Site? in
-            guard let declaration = item.item.as(DeclSyntax.self), !declaration.is(TypeAliasDeclSyntax.self),
-                declaration.is(StructDeclSyntax.self) || declaration.is(ClassDeclSyntax.self)
-                    || declaration.is(EnumDeclSyntax.self) || declaration.is(ActorDeclSyntax.self)
-                    || declaration.is(ProtocolDeclSyntax.self),
-                let name = declaration.asProtocol((any NamedDeclSyntax).self)?.name.text,
+            guard let declaration = item.item.as(DeclSyntax.self), let name = Lint.Scope.Declaration.type(declaration)?.name.text,
                 name.count(where: \.isUppercase) >= 2, !name.contains(where: \.isLowercase)
             else { return nil }
             return Lint.Rule.Site(

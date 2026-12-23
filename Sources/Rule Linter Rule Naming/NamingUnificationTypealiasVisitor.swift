@@ -21,13 +21,7 @@ extension NamingUnificationTypealiasVisitor {
     private func enclosingTypeName(of node: Syntax) -> Swift::String? {
         var current = node.parent
         while let candidate = current {
-            if let decl = candidate.as(ExtensionDeclSyntax.self) {
-                return decl.extendedType.trimmedDescription
-            }
-            if let decl = candidate.as(StructDeclSyntax.self) { return decl.name.text }
-            if let decl = candidate.as(EnumDeclSyntax.self) { return decl.name.text }
-            if let decl = candidate.as(ClassDeclSyntax.self) { return decl.name.text }
-            if let decl = candidate.as(ActorDeclSyntax.self) { return decl.name.text }
+            if let decl = Lint.Scope.Declaration.implementation(candidate) { return Lint.Scope.Declaration.written(decl) }
             current = candidate.parent
         }
         return nil

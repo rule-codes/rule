@@ -36,11 +36,7 @@ internal func namingCompoundSuiteFallback(_ name: Swift::String) -> Swift::Strin
 }
 
 private func namingCompoundSuiteDeclaration(_ decl: DeclSyntax) -> (attributes: AttributeListSyntax, name: TokenSyntax)? {
-    if let node = decl.as(StructDeclSyntax.self) { return (node.attributes, node.name) }
-    if let node = decl.as(ClassDeclSyntax.self) { return (node.attributes, node.name) }
-    if let node = decl.as(EnumDeclSyntax.self) { return (node.attributes, node.name) }
-    if let node = decl.as(ActorDeclSyntax.self) { return (node.attributes, node.name) }
-    return nil
+    Lint.Scope.Declaration.nominal(decl).map { ($0.attributes, $0.name) }
 }
 
 private final class NamingCompoundSuiteRewriter: SyntaxRewriter {

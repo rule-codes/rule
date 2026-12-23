@@ -43,11 +43,7 @@ private func nestedTagIsEmptyTag(_ node: DeclSyntax, typesWithConformance: Swift
 private func nestedTagIsNested(_ node: Syntax) -> Swift::Bool {
     var current: Syntax? = node.parent
     while let candidate = current {
-        if candidate.is(StructDeclSyntax.self) { return true }
-        if candidate.is(ClassDeclSyntax.self) { return true }
-        if candidate.is(EnumDeclSyntax.self) { return true }
-        if candidate.is(ActorDeclSyntax.self) { return true }
-        if candidate.is(ExtensionDeclSyntax.self) { return true }
+        if Lint.Scope.Declaration.implementation(candidate) != nil { return true }
         current = candidate.parent
     }
     return false
@@ -70,17 +66,9 @@ private func nestedTagQualifiedName(of node: Syntax, name: Swift::String) -> Swi
     var components: [Swift::String] = [name]
     var current: Syntax? = node.parent
     while let candidate = current {
-        if let decl = candidate.as(StructDeclSyntax.self) {
-            components.insert(decl.name.text, at: 0)
-        } else if let decl = candidate.as(EnumDeclSyntax.self) {
-            components.insert(decl.name.text, at: 0)
-        } else if let decl = candidate.as(ClassDeclSyntax.self) {
-            components.insert(decl.name.text, at: 0)
-        } else if let decl = candidate.as(ActorDeclSyntax.self) {
-            components.insert(decl.name.text, at: 0)
-        } else if let decl = candidate.as(ExtensionDeclSyntax.self) {
-            components.insert(decl.extendedType.trimmedDescription, at: 0)
-            return components.joined(separator: ".")
+        if let decl = Lint.Scope.Declaration.implementation(candidate) {
+            components.insert(Lint.Scope.Declaration.written(decl), at: 0)
+            if decl.is(ExtensionDeclSyntax.self) { break }
         }
         current = candidate.parent
     }

@@ -47,11 +47,7 @@ internal func structureMinimalTypeBodyIsPropertyWrapperRequirement(
     in block: MemberBlockSyntax
 ) -> Swift::Bool {
     guard !structureMinimalTypeBodyIsStaticOrClassMember(variable.modifiers) else { return false }
-    let attributes: AttributeListSyntax? =
-        block.parent?.as(StructDeclSyntax.self)?.attributes
-        ?? block.parent?.as(ClassDeclSyntax.self)?.attributes
-        ?? block.parent?.as(EnumDeclSyntax.self)?.attributes
-        ?? block.parent?.as(ActorDeclSyntax.self)?.attributes
+    let attributes = block.parent.flatMap { Lint.Scope.Declaration.nominal($0) }?.attributes
     guard let attributes,
         attributes.contains(where: {
             $0.as(AttributeSyntax.self)?.attributeName.trimmedDescription == "propertyWrapper"
@@ -166,9 +162,7 @@ extension StructureMinimalTypeBodyVisitor {
     }
 
     private func checkedBlock(_ node: Syntax) -> MemberBlockSyntax? {
-        guard let group = node.asProtocol((any DeclGroupSyntax).self),
-            node.is(StructDeclSyntax.self) || node.is(ClassDeclSyntax.self) || node.is(ActorDeclSyntax.self)
-                || node.is(EnumDeclSyntax.self),
+        guard let group = Lint.Scope.Declaration.nominal(node),
             !structureMinimalTypeBodyIsLocal(node),
             !structureMinimalTypeBodyHasExtensionPatternAttribute(group.attributes)
         else { return nil }
@@ -219,32 +213,10 @@ extension StructureMinimalTypeBodyVisitor {
                 emit(at: typealiasDecl.typealiasKeyword.positionAfterSkippingLeadingTrivia)
                 continue
             }
-            if let nested = decl.as(StructDeclSyntax.self) {
-                if structureMinimalTypeBodyHasExtensionPatternAttribute(nested.attributes) {
-                    continue
+            if let nested = Lint.Scope.Declaration.nominal(decl) {
+                if !structureMinimalTypeBodyHasExtensionPatternAttribute(nested.attributes) {
+                    emit(at: nested.introducer.positionAfterSkippingLeadingTrivia)
                 }
-                emit(at: nested.structKeyword.positionAfterSkippingLeadingTrivia)
-                continue
-            }
-            if let nested = decl.as(ClassDeclSyntax.self) {
-                if structureMinimalTypeBodyHasExtensionPatternAttribute(nested.attributes) {
-                    continue
-                }
-                emit(at: nested.classKeyword.positionAfterSkippingLeadingTrivia)
-                continue
-            }
-            if let nested = decl.as(EnumDeclSyntax.self) {
-                if structureMinimalTypeBodyHasExtensionPatternAttribute(nested.attributes) {
-                    continue
-                }
-                emit(at: nested.enumKeyword.positionAfterSkippingLeadingTrivia)
-                continue
-            }
-            if let nested = decl.as(ActorDeclSyntax.self) {
-                if structureMinimalTypeBodyHasExtensionPatternAttribute(nested.attributes) {
-                    continue
-                }
-                emit(at: nested.actorKeyword.positionAfterSkippingLeadingTrivia)
                 continue
             }
             if let nested = decl.as(ProtocolDeclSyntax.self) {

@@ -29,11 +29,7 @@ internal func platformSwiftQualificationDeclaredShadowNames(
 }
 
 private func platformSwiftQualificationDeclaredName(_ node: Syntax) -> TokenSyntax? {
-    if let node = node.as(ProtocolDeclSyntax.self) { return node.name }
-    if let node = node.as(StructDeclSyntax.self) { return node.name }
-    if let node = node.as(ClassDeclSyntax.self) { return node.name }
-    if let node = node.as(ActorDeclSyntax.self) { return node.name }
-    if let node = node.as(EnumDeclSyntax.self) { return node.name }
+    if let node = Lint.Scope.Declaration.type(node) { return node.name }
     if let node = node.as(TypeAliasDeclSyntax.self) { return node.name }
     if let node = node.as(AssociatedTypeDeclSyntax.self) { return node.name }
     if let node = node.as(GenericParameterSyntax.self) { return node.name }

@@ -22,13 +22,7 @@ extension TestingUncheckedTestVisitor {
                 found += self.function(function)
                 return .skipChildren
             }
-            guard
-                node.is(StructDeclSyntax.self) || node.is(EnumDeclSyntax.self)
-                    || node.is(ClassDeclSyntax.self) || node.is(ActorDeclSyntax.self),
-                let attributes = node.asProtocol((any WithAttributesSyntax).self)?.attributes,
-                let name = node.asProtocol((any NamedDeclSyntax).self)?.name
-            else { return .visitChildren }
-            if let finding = suite(attributes, name: name) { found.append(finding) }
+            if let type = Lint.Scope.Declaration.nominal(node), let finding = suite(type.attributes, name: type.name) { found.append(finding) }
             return .visitChildren
         }
         return found
@@ -116,9 +110,7 @@ extension TestingUncheckedTestVisitor {
     private func suitesNameIssue(_ node: Syntax) -> Swift::Bool {
         var current = node.parent
         while let candidate = current {
-            let attributes =
-                candidate.as(StructDeclSyntax.self)?.attributes ?? candidate.as(ClassDeclSyntax.self)?.attributes
-                ?? candidate.as(EnumDeclSyntax.self)?.attributes ?? candidate.as(ActorDeclSyntax.self)?.attributes
+            let attributes = Lint.Scope.Declaration.nominal(candidate)?.attributes
             if let attributes, let suite = Self.attribute(attributes, named: "Suite"), Self.names(suite) { return true }
             current = candidate.parent
         }

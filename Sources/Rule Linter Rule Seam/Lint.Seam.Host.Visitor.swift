@@ -9,13 +9,7 @@ extension Lint.Seam.Host {
 
         init(in tree: some SyntaxProtocol) {
             for node in Lint.Syntax.collect(Syntax.self, in: tree) {
-                if let declaration = node.as(StructDeclSyntax.self) {
-                    check(declaration.name, modifiers: declaration.modifiers, inheritance: declaration.inheritanceClause)
-                } else if let declaration = node.as(ClassDeclSyntax.self) {
-                    check(declaration.name, modifiers: declaration.modifiers, inheritance: declaration.inheritanceClause)
-                } else if let declaration = node.as(EnumDeclSyntax.self) {
-                    check(declaration.name, modifiers: declaration.modifiers, inheritance: declaration.inheritanceClause)
-                } else if let declaration = node.as(ActorDeclSyntax.self) {
+                if let declaration = Lint.Scope.Declaration.nominal(node) {
                     check(declaration.name, modifiers: declaration.modifiers, inheritance: declaration.inheritanceClause)
                 } else if let call = node.as(FunctionCallExprSyntax.self) {
                     visit(call)

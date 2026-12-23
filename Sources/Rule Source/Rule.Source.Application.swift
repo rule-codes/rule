@@ -904,7 +904,8 @@ extension Rule.Source.Application {
             }
             let sources = Self.files(root: subject.root)
             let root = subject.root.hasSuffix("/") ? subject.root : subject.root + "/"
-            let measured = Self.following(await execution.measure(subject, profile: profile, engines: engines), root: root)
+            let found = await execution.measure(subject, profile: profile, engines: engines)
+            let measured = Self.following(passing(found, root: root), root: root)
                 .map { measurement in
                     guard measurement.engine.token == "swift-format" else { return measurement }
                     return measurement.admitting { path in
@@ -1119,6 +1120,32 @@ extension Rule.Source.Application {
             return measurement.suppressing { finding in
                 guard let followed = Rule::Rule.Source.Policy.followedRules[finding.rule.token] else { return false }
                 return suppressed.contains(place(finding, rule: followed))
+            }
+        }
+    }
+}
+
+extension Rule.Source.Application {
+    package func passing(
+        _ measurements: [Rule.Source.Measurement],
+        root: Swift.String
+    ) -> [Rule.Source.Measurement] {
+        guard let standing, standing.fork, let upstream = standing.upstream else { return measurements }
+        var pages: [Swift.String: Rule.Source.Surface.Page] = [:]
+        return measurements.map { measurement in
+            guard measurement.engine.token == "swift-linter" else { return measurement }
+            return measurement.suppressing { finding in
+                let location = finding.diagnostic.location
+                let path = location.file.path?.string ?? location.file.id
+                let relative = path.hasPrefix(root) ? Swift.String(path.dropFirst(root.count)) : path
+                guard let page = pages[relative] ?? Rule.Source.Surface.Page.read(relative, at: root) else { return false }
+                pages[relative] = page
+                return page.passes(
+                    rule: finding.rule.token,
+                    line: Swift.Int(location.line.underlying),
+                    column: Swift.Int(clamping: location.column.underlying),
+                    in: upstream
+                )
             }
         }
     }

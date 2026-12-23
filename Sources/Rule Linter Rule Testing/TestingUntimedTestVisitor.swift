@@ -91,13 +91,7 @@ extension TestingUntimedTestVisitor {
     }
 
     private static func type(_ node: Syntax) -> (attributes: AttributeListSyntax, name: TokenSyntax)? {
-        guard
-            node.is(StructDeclSyntax.self) || node.is(EnumDeclSyntax.self)
-                || node.is(ClassDeclSyntax.self) || node.is(ActorDeclSyntax.self),
-            let attributes = node.asProtocol((any WithAttributesSyntax).self)?.attributes,
-            let name = node.asProtocol((any NamedDeclSyntax).self)?.name
-        else { return nil }
-        return (attributes, name)
+        Lint.Scope.Declaration.nominal(node).map { ($0.attributes, $0.name) }
     }
 
     private static func context(of node: Syntax, including: Swift::Bool = false) -> [Swift::String] {

@@ -30,14 +30,7 @@ internal func uncheckedIsExtensionInitBottomOut(
             initializer = found
             break
         }
-        if candidate.is(ClosureExprSyntax.self)
-            || candidate.is(FunctionDeclSyntax.self)
-            || candidate.is(AccessorDeclSyntax.self)
-            || candidate.is(SubscriptDeclSyntax.self)
-            || candidate.is(DeinitializerDeclSyntax.self)
-        {
-            return false
-        }
+        if candidate.is(ClosureExprSyntax.self) || Lint.Scope.Declaration.isCallable(candidate) { return false }
         current = candidate.parent
     }
     guard let initializer else { return false }
@@ -48,13 +41,7 @@ internal func uncheckedIsExtensionInitBottomOut(
             extended = extensionDecl.extendedType
             break
         }
-        if candidate.is(StructDeclSyntax.self)
-            || candidate.is(ClassDeclSyntax.self)
-            || candidate.is(EnumDeclSyntax.self)
-            || candidate.is(ActorDeclSyntax.self)
-        {
-            return false
-        }
+        if Lint.Scope.Declaration.nominal(candidate) != nil { return false }
         owning = candidate.parent
     }
     guard let extended else { return false }
@@ -97,10 +84,7 @@ internal func uncheckedIsOwnConstant(
         var owner: Swift::String?
         if let extensionDecl = candidate.as(ExtensionDeclSyntax.self) {
             owner = uncheckedTypeNameTail(extensionDecl.extendedType.trimmedDescription)
-        } else if let decl = candidate.asProtocol((any NamedDeclSyntax).self),
-            candidate.is(StructDeclSyntax.self) || candidate.is(EnumDeclSyntax.self)
-                || candidate.is(ClassDeclSyntax.self) || candidate.is(ActorDeclSyntax.self)
-        {
+        } else if let decl = Lint.Scope.Declaration.nominal(candidate) {
             owner = decl.name.text
         }
         if let owner {
@@ -146,10 +130,7 @@ internal func uncheckedIsOwnConstruction(
         var owner: Swift::String?
         if let extensionDecl = candidate.as(ExtensionDeclSyntax.self) {
             owner = uncheckedTypeNameTail(extensionDecl.extendedType.trimmedDescription)
-        } else if let decl = candidate.asProtocol((any NamedDeclSyntax).self),
-            candidate.is(StructDeclSyntax.self) || candidate.is(EnumDeclSyntax.self)
-                || candidate.is(ClassDeclSyntax.self) || candidate.is(ActorDeclSyntax.self)
-        {
+        } else if let decl = Lint.Scope.Declaration.nominal(candidate) {
             owner = decl.name.text
         }
         if let owner {

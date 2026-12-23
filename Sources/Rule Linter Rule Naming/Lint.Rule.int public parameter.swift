@@ -67,7 +67,9 @@ private func namingIntParameterSites(in tree: SourceFileSyntax) -> [Lint.Rule.Si
 
     Lint.Syntax.walk(in: tree) { node in
         if let function = node.as(FunctionDeclSyntax.self) {
-            guard Naming.hasPublicOrOpenEffective(node, modifiers: function.modifiers) else { return .visitChildren }
+            guard Lint.Visibility.isDeclared(minimum: .public, in: function.modifiers, orExtensionAround: node) else {
+                return .visitChildren
+            }
             if Naming.Build.methods.contains(function.name.text), Naming.isInsideExtensionPattern(node) {
                 return .visitChildren
             }
@@ -76,7 +78,9 @@ private func namingIntParameterSites(in tree: SourceFileSyntax) -> [Lint.Rule.Si
                 sites.append(Lint.Rule.Site(returnClause.type, case: "return"))
             }
         } else if let initializer = node.as(InitializerDeclSyntax.self) {
-            guard Naming.hasPublicOrOpenEffective(node, modifiers: initializer.modifiers) else { return .visitChildren }
+            guard Lint.Visibility.isDeclared(minimum: .public, in: initializer.modifiers, orExtensionAround: node) else {
+                return .visitChildren
+            }
             let parameters = initializer.signature.parameterClause.parameters
             if let first = parameters.first, namingIntParameterWitnessLabels.contains(first.firstName.text) {
                 return .visitChildren
@@ -86,7 +90,9 @@ private func namingIntParameterSites(in tree: SourceFileSyntax) -> [Lint.Rule.Si
             }
             checkParameters(parameters)
         } else if let subscriptDecl = node.as(SubscriptDeclSyntax.self) {
-            guard Naming.hasPublicOrOpenEffective(node, modifiers: subscriptDecl.modifiers) else { return .visitChildren }
+            guard Lint.Visibility.isDeclared(minimum: .public, in: subscriptDecl.modifiers, orExtensionAround: node) else {
+                return .visitChildren
+            }
             checkParameters(subscriptDecl.parameterClause.parameters)
             if namingIntParameterIsBareInt(subscriptDecl.returnClause.type) {
                 sites.append(Lint.Rule.Site(subscriptDecl.returnClause.type, case: "return"))

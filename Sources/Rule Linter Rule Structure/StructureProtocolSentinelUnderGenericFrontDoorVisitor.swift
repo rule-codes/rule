@@ -32,32 +32,11 @@ private func psgfdLeafIdentifierName(_ type: TypeSyntax) -> Swift::String? {
 }
 
 private func psgfdProtocolSentinelPosition(_ decl: DeclSyntax) -> AbsolutePosition? {
-    if let typealiasDecl = decl.as(TypeAliasDeclSyntax.self),
-        structureIsProtocolSentinelName(typealiasDecl.name.text)
-    {
-        return typealiasDecl.name.positionAfterSkippingLeadingTrivia
-    }
-    if let structDecl = decl.as(StructDeclSyntax.self),
-        structureIsProtocolSentinelName(structDecl.name.text)
-    {
-        return structDecl.name.positionAfterSkippingLeadingTrivia
-    }
-    if let enumDecl = decl.as(EnumDeclSyntax.self),
-        structureIsProtocolSentinelName(enumDecl.name.text)
-    {
-        return enumDecl.name.positionAfterSkippingLeadingTrivia
-    }
-    if let classDecl = decl.as(ClassDeclSyntax.self),
-        structureIsProtocolSentinelName(classDecl.name.text)
-    {
-        return classDecl.name.positionAfterSkippingLeadingTrivia
-    }
-    if let protocolDecl = decl.as(ProtocolDeclSyntax.self),
-        structureIsProtocolSentinelName(protocolDecl.name.text)
-    {
-        return protocolDecl.name.positionAfterSkippingLeadingTrivia
-    }
-    return nil
+    guard !decl.is(ActorDeclSyntax.self),
+        let name = decl.as(TypeAliasDeclSyntax.self)?.name ?? Lint.Scope.Declaration.type(decl)?.name,
+        structureIsProtocolSentinelName(name.text)
+    else { return nil }
+    return name.positionAfterSkippingLeadingTrivia
 }
 
 extension StructureProtocolSentinelUnderGenericFrontDoorVisitor {

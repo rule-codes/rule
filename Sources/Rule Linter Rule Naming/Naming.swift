@@ -1,3 +1,4 @@
+internal import Lint
 internal import SwiftSyntax
 
 internal enum Naming {}
@@ -6,18 +7,7 @@ extension Naming {
     internal static func isInsideExtensionPattern(_ node: Syntax) -> Bool {
         var current: Syntax? = node.parent
         while let candidate = current {
-            if let typeDecl = candidate.as(StructDeclSyntax.self) {
-                return hasExtensionPattern(typeDecl.attributes)
-            }
-            if let typeDecl = candidate.as(EnumDeclSyntax.self) {
-                return hasExtensionPattern(typeDecl.attributes)
-            }
-            if let typeDecl = candidate.as(ClassDeclSyntax.self) {
-                return hasExtensionPattern(typeDecl.attributes)
-            }
-            if let typeDecl = candidate.as(ActorDeclSyntax.self) {
-                return hasExtensionPattern(typeDecl.attributes)
-            }
+            if let typeDecl = Lint.Scope.Declaration.nominal(candidate) { return hasExtensionPattern(typeDecl.attributes) }
             current = candidate.parent
         }
         return false
@@ -54,26 +44,7 @@ extension Naming {
         }
         var current: Syntax? = node.parent
         while let candidate = current {
-            if let decl = candidate.as(StructDeclSyntax.self),
-                hasAttribute(decl.attributes, named: "Suite")
-            {
-                return true
-            }
-            if let decl = candidate.as(ClassDeclSyntax.self),
-                hasAttribute(decl.attributes, named: "Suite")
-            {
-                return true
-            }
-            if let decl = candidate.as(EnumDeclSyntax.self),
-                hasAttribute(decl.attributes, named: "Suite")
-            {
-                return true
-            }
-            if let decl = candidate.as(ActorDeclSyntax.self),
-                hasAttribute(decl.attributes, named: "Suite")
-            {
-                return true
-            }
+            if let decl = Lint.Scope.Declaration.nominal(candidate), hasAttribute(decl.attributes, named: "Suite") { return true }
             if let ext = candidate.as(ExtensionDeclSyntax.self) {
                 if let leaf = extendedTypeLeafName(ext.extendedType),
                     suiteTypeNames(in: ext.root).contains(leaf)
@@ -99,23 +70,7 @@ extension Naming {
     private static func suiteTypeNames(in root: Syntax) -> Swift::Set<Swift::String> {
         var names: Swift::Set<Swift::String> = []
         func collect(_ node: Syntax) {
-            if let decl = node.as(StructDeclSyntax.self),
-                hasAttribute(decl.attributes, named: "Suite")
-            {
-                names.insert(decl.name.text)
-            } else if let decl = node.as(ClassDeclSyntax.self),
-                hasAttribute(decl.attributes, named: "Suite")
-            {
-                names.insert(decl.name.text)
-            } else if let decl = node.as(EnumDeclSyntax.self),
-                hasAttribute(decl.attributes, named: "Suite")
-            {
-                names.insert(decl.name.text)
-            } else if let decl = node.as(ActorDeclSyntax.self),
-                hasAttribute(decl.attributes, named: "Suite")
-            {
-                names.insert(decl.name.text)
-            }
+            if let decl = Lint.Scope.Declaration.nominal(node), hasAttribute(decl.attributes, named: "Suite") { names.insert(decl.name.text) }
             for child in node.children(viewMode: .sourceAccurate) { collect(child) }
         }
         collect(root)
@@ -125,21 +80,7 @@ extension Naming {
     internal static func isInsideConformingContext(_ node: Syntax) -> Bool {
         var current: Syntax? = node.parent
         while let candidate = current {
-            if let ext = candidate.as(ExtensionDeclSyntax.self) {
-                return ext.inheritanceClause != nil
-            }
-            if let typeDecl = candidate.as(StructDeclSyntax.self) {
-                return typeDecl.inheritanceClause != nil
-            }
-            if let typeDecl = candidate.as(ClassDeclSyntax.self) {
-                return typeDecl.inheritanceClause != nil
-            }
-            if let typeDecl = candidate.as(EnumDeclSyntax.self) {
-                return typeDecl.inheritanceClause != nil
-            }
-            if let typeDecl = candidate.as(ActorDeclSyntax.self) {
-                return typeDecl.inheritanceClause != nil
-            }
+            if let decl = Lint.Scope.Declaration.implementation(candidate) { return decl.inheritanceClause != nil }
             current = candidate.parent
         }
         return false
@@ -153,18 +94,7 @@ extension Naming {
                 immediateExtension = ext
                 break
             }
-            if let typeDecl = candidate.as(StructDeclSyntax.self) {
-                return Visitor.inheritanceLeaves(typeDecl.inheritanceClause)
-            }
-            if let typeDecl = candidate.as(ClassDeclSyntax.self) {
-                return Visitor.inheritanceLeaves(typeDecl.inheritanceClause)
-            }
-            if let typeDecl = candidate.as(EnumDeclSyntax.self) {
-                return Visitor.inheritanceLeaves(typeDecl.inheritanceClause)
-            }
-            if let typeDecl = candidate.as(ActorDeclSyntax.self) {
-                return Visitor.inheritanceLeaves(typeDecl.inheritanceClause)
-            }
+            if let typeDecl = Lint.Scope.Declaration.nominal(candidate) { return Visitor.inheritanceLeaves(typeDecl.inheritanceClause) }
             if let protocolDecl = candidate.as(ProtocolDeclSyntax.self) {
                 return [protocolDecl.name.text]
             }
@@ -229,49 +159,13 @@ extension Naming {
             }
             return
         }
-        if let structDecl = item.as(StructDeclSyntax.self) {
-            Self.collectFromTypeDecl(
-                name: structDecl.name.text,
-                inheritanceClause: structDecl.inheritanceClause,
-                memberBlock: structDecl.memberBlock,
+        if let decl = item.as(DeclSyntax.self) {
+            Self.collectConformancesFromDecl(
+                decl,
                 targetPath: targetPath,
                 currentPrefix: currentPrefix,
                 into: &collected
             )
-            return
-        }
-        if let classDecl = item.as(ClassDeclSyntax.self) {
-            Self.collectFromTypeDecl(
-                name: classDecl.name.text,
-                inheritanceClause: classDecl.inheritanceClause,
-                memberBlock: classDecl.memberBlock,
-                targetPath: targetPath,
-                currentPrefix: currentPrefix,
-                into: &collected
-            )
-            return
-        }
-        if let enumDecl = item.as(EnumDeclSyntax.self) {
-            Self.collectFromTypeDecl(
-                name: enumDecl.name.text,
-                inheritanceClause: enumDecl.inheritanceClause,
-                memberBlock: enumDecl.memberBlock,
-                targetPath: targetPath,
-                currentPrefix: currentPrefix,
-                into: &collected
-            )
-            return
-        }
-        if let actorDecl = item.as(ActorDeclSyntax.self) {
-            Self.collectFromTypeDecl(
-                name: actorDecl.name.text,
-                inheritanceClause: actorDecl.inheritanceClause,
-                memberBlock: actorDecl.memberBlock,
-                targetPath: targetPath,
-                currentPrefix: currentPrefix,
-                into: &collected
-            )
-            return
         }
     }
 
@@ -281,50 +175,15 @@ extension Naming {
         currentPrefix: Swift::String,
         into collected: inout [Swift::String]
     ) {
-        if let structDecl = decl.as(StructDeclSyntax.self) {
-            Self.collectFromTypeDecl(
-                name: structDecl.name.text,
-                inheritanceClause: structDecl.inheritanceClause,
-                memberBlock: structDecl.memberBlock,
-                targetPath: targetPath,
-                currentPrefix: currentPrefix,
-                into: &collected
-            )
-            return
-        }
-        if let classDecl = decl.as(ClassDeclSyntax.self) {
-            Self.collectFromTypeDecl(
-                name: classDecl.name.text,
-                inheritanceClause: classDecl.inheritanceClause,
-                memberBlock: classDecl.memberBlock,
-                targetPath: targetPath,
-                currentPrefix: currentPrefix,
-                into: &collected
-            )
-            return
-        }
-        if let enumDecl = decl.as(EnumDeclSyntax.self) {
-            Self.collectFromTypeDecl(
-                name: enumDecl.name.text,
-                inheritanceClause: enumDecl.inheritanceClause,
-                memberBlock: enumDecl.memberBlock,
-                targetPath: targetPath,
-                currentPrefix: currentPrefix,
-                into: &collected
-            )
-            return
-        }
-        if let actorDecl = decl.as(ActorDeclSyntax.self) {
-            Self.collectFromTypeDecl(
-                name: actorDecl.name.text,
-                inheritanceClause: actorDecl.inheritanceClause,
-                memberBlock: actorDecl.memberBlock,
-                targetPath: targetPath,
-                currentPrefix: currentPrefix,
-                into: &collected
-            )
-            return
-        }
+        guard let type = Lint.Scope.Declaration.nominal(decl) else { return }
+        Self.collectFromTypeDecl(
+            name: type.name.text,
+            inheritanceClause: type.inheritanceClause,
+            memberBlock: type.memberBlock,
+            targetPath: targetPath,
+            currentPrefix: currentPrefix,
+            into: &collected
+        )
     }
 
     fileprivate static func collectFromTypeDecl(
@@ -375,18 +234,8 @@ extension Naming {
         }
         var current: Syntax? = node.parent
         while let candidate = current {
-            if let typeDecl = candidate.as(StructDeclSyntax.self) {
-                if hasFileprivateOrPrivate(typeDecl.modifiers) { return true }
-            } else if let typeDecl = candidate.as(ClassDeclSyntax.self) {
-                if hasFileprivateOrPrivate(typeDecl.modifiers) { return true }
-            } else if let typeDecl = candidate.as(EnumDeclSyntax.self) {
-                if hasFileprivateOrPrivate(typeDecl.modifiers) { return true }
-            } else if let typeDecl = candidate.as(ActorDeclSyntax.self) {
-                if hasFileprivateOrPrivate(typeDecl.modifiers) { return true }
-            } else if let ext = candidate.as(ExtensionDeclSyntax.self) {
-                if hasFileprivateOrPrivate(ext.modifiers) { return true }
-                if extendsFilePrivateType(ext) { return true }
-            }
+            if let decl = Lint.Scope.Declaration.implementation(candidate), hasFileprivateOrPrivate(decl.modifiers) { return true }
+            if let ext = candidate.as(ExtensionDeclSyntax.self), extendsFilePrivateType(ext) { return true }
             current = candidate.parent
         }
         return false
@@ -410,52 +259,11 @@ extension Naming {
     private static func filePrivateTypeNames(in root: Syntax) -> Swift::Set<Swift::String> {
         var names: Swift::Set<Swift::String> = []
         func collect(_ node: Syntax) {
-            if let decl = node.as(StructDeclSyntax.self), hasFileprivateOrPrivate(decl.modifiers) {
-                names.insert(decl.name.text)
-            } else if let decl = node.as(ClassDeclSyntax.self),
-                hasFileprivateOrPrivate(decl.modifiers)
-            {
-                names.insert(decl.name.text)
-            } else if let decl = node.as(EnumDeclSyntax.self),
-                hasFileprivateOrPrivate(decl.modifiers)
-            {
-                names.insert(decl.name.text)
-            } else if let decl = node.as(ActorDeclSyntax.self),
-                hasFileprivateOrPrivate(decl.modifiers)
-            {
-                names.insert(decl.name.text)
-            }
+            if let decl = Lint.Scope.Declaration.nominal(node), hasFileprivateOrPrivate(decl.modifiers) { names.insert(decl.name.text) }
             for child in node.children(viewMode: .sourceAccurate) { collect(child) }
         }
         collect(root)
         return names
-    }
-
-    internal static func hasPublicOrOpen(_ modifiers: DeclModifierListSyntax) -> Bool {
-        for modifier in modifiers {
-            let kind = modifier.name.tokenKind
-            if kind == .keyword(.public) || kind == .keyword(.open) {
-                return true
-            }
-        }
-        return false
-    }
-
-    internal static func hasPublicOrOpenEffective(
-        _ node: Syntax,
-        modifiers: DeclModifierListSyntax
-    ) -> Bool {
-        if hasPublicOrOpen(modifiers) {
-            return true
-        }
-        var current: Syntax? = node.parent
-        while let candidate = current {
-            if let ext = candidate.as(ExtensionDeclSyntax.self) {
-                return hasPublicOrOpen(ext.modifiers)
-            }
-            current = candidate.parent
-        }
-        return false
     }
 }
 

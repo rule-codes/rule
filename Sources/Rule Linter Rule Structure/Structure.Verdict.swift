@@ -175,11 +175,3 @@ private func structureExtensionFileNamingConformanceMatches(
     if candidate == conformance { return true }
     return conformance.hasSuffix(".\(candidate)")
 }
-
-internal func structureExtensionFileNamingIsPrimaryTypeDecl(_ decl: DeclSyntax) -> Swift::Bool {
-    decl.is(StructDeclSyntax.self)
-        || decl.is(ClassDeclSyntax.self)
-        || decl.is(EnumDeclSyntax.self)
-        || decl.is(ActorDeclSyntax.self)
-        || decl.is(ProtocolDeclSyntax.self)
-}

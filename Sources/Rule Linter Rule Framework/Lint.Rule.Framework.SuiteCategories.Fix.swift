@@ -46,21 +46,7 @@ private func frameworkSuiteCategoriesHasTestAttribute(
 }
 
 private func frameworkSuiteCategoriesDeclaredNames(_ decl: DeclSyntax) -> [Swift::String] {
-    if let d = decl.as(StructDeclSyntax.self) {
-        return [Lint.Syntax.Identifier.unescaped(d.name.text)]
-    }
-    if let d = decl.as(ClassDeclSyntax.self) {
-        return [Lint.Syntax.Identifier.unescaped(d.name.text)]
-    }
-    if let d = decl.as(EnumDeclSyntax.self) {
-        return [Lint.Syntax.Identifier.unescaped(d.name.text)]
-    }
-    if let d = decl.as(ActorDeclSyntax.self) {
-        return [Lint.Syntax.Identifier.unescaped(d.name.text)]
-    }
-    if let d = decl.as(ProtocolDeclSyntax.self) {
-        return [Lint.Syntax.Identifier.unescaped(d.name.text)]
-    }
+    if let d = Lint.Scope.Declaration.type(decl) { return [Lint.Syntax.Identifier.unescaped(d.name.text)] }
     if let d = decl.as(TypeAliasDeclSyntax.self) {
         return [Lint.Syntax.Identifier.unescaped(d.name.text)]
     }

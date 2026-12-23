@@ -13,6 +13,7 @@ extension Rule.Inventory {
         public let embeddedTarget: Swift.String?
         public let upstream: Swift.String?
         public let matches: Swift.String?
+        public let baseline: Swift.String?
         public let ci: Swift.String?
         public let depth: Cardinal?
         public let vendor: Swift.String?
@@ -32,6 +33,7 @@ extension Rule.Inventory {
             embeddedTarget: Swift.String? = nil,
             upstream: Swift.String? = nil,
             matches: Swift.String? = nil,
+            baseline: Swift.String? = nil,
             ci: Swift.String? = nil,
             depth: Cardinal? = nil,
             vendor: Swift.String? = nil,
@@ -50,6 +52,7 @@ extension Rule.Inventory {
             self.embeddedTarget = embeddedTarget
             self.upstream = upstream
             self.matches = matches
+            self.baseline = baseline
             self.ci = ci
             self.depth = depth
             self.vendor = vendor

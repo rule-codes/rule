@@ -120,7 +120,7 @@ extension PlatformCTypeInPublicAPI {
         modifiers: DeclModifierListSyntax,
         signature: FunctionSignatureSyntax
     ) -> Swift::Bool {
-        guard platformIsPublicAPIEffective(node, modifiers: modifiers) else {
+        guard Lint.Visibility.isDeclared(minimum: .public, in: modifiers, orExtensionAround: node) else {
             return false
         }
         if signature.parameterClause.parameters.contains(where: { platformCTypeInPublicAPIContainsCType($0.type) }) {

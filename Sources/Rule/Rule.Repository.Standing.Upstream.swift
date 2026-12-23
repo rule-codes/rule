@@ -1,0 +1,20 @@
+extension Rule.Repository.Standing {
+    public struct Upstream: Swift.Sendable, Swift.Equatable {
+        public var declarations: Swift.Set<Swift.String>
+        public var renamed: Swift.Set<Swift.String>
+        public var imports: [Swift.String: Swift.Set<Swift.String>]
+        public var targets: Swift.Set<Swift.String>
+
+        public init(
+            declarations: Swift.Set<Swift.String> = [],
+            renamed: Swift.Set<Swift.String> = [],
+            imports: [Swift.String: Swift.Set<Swift.String>] = [:],
+            targets: Swift.Set<Swift.String> = []
+        ) {
+            self.declarations = declarations
+            self.renamed = renamed
+            self.imports = imports
+            self.targets = targets
+        }
+    }
+}

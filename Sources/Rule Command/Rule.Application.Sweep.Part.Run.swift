@@ -70,6 +70,7 @@ extension Rule.Application.Sweep.Part {
 extension Rule.Application.Sweep.Part.Run {
     mutating func test(fleet: Swift.String, logs: Swift.String) async throws(Rule::Rule.Error) {
         let composed = File.Directory(try Rule.Application.Compose.path("\(work)/composed"))
+        let asked = Swift.ContinuousClock.now
         let listing = try await tool.swift(
             ["test", "--skip-build"] + tool.configurationArguments + ["--list-tests"],
             in: composed,
@@ -77,6 +78,7 @@ extension Rule.Application.Sweep.Part.Run {
             timeout: .seconds(command.listing),
             silence: .seconds(command.silence)
         )
+        print("listing: \(listing.status) after \((Swift.ContinuousClock.now - asked).components.seconds) s")
         if case .signaled = listing.status {
             notrun(Self.silent(listing.text) ? "listing the tests wrote no output for \(command.silence) s" : "listing the tests did not end within \(command.listing) s")
             return
@@ -106,6 +108,8 @@ extension Rule.Application.Sweep.Part.Run {
                 say(name, "green", "it builds; no test of it was found")
                 continue
             }
+            let tests = listed.count { line in found.contains { line.hasPrefix("\($0).") } }
+            print("listed \(name): \(tests) tests")
             map.append((name, found))
         }
         var reported: Swift.Set<Swift.String> = []

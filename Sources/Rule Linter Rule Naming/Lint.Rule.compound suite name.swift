@@ -75,28 +75,12 @@ private func compoundSuiteIsLawful(_ node: Syntax, name: TokenSyntax) -> Swift::
         if isCategory { return extensionDecl.extendedType.is(MemberTypeSyntax.self) }
         return !compoundSuiteIsConcatenated(name)
     }
-    guard
-        container.is(StructDeclSyntax.self)
-            || container.is(EnumDeclSyntax.self)
-            || container.is(ClassDeclSyntax.self)
-            || container.is(ActorDeclSyntax.self)
-    else { return false }
+    guard Lint.Scope.Declaration.nominal(container) != nil else { return false }
     return !isCategory && !compoundSuiteIsConcatenated(name)
 }
 
 private func compoundSuiteUnlawfulName(_ declaration: DeclSyntax) -> TokenSyntax? {
-    let suite: (attributes: AttributeListSyntax, name: TokenSyntax)? =
-        if let node = declaration.as(StructDeclSyntax.self) {
-            (node.attributes, node.name)
-        } else if let node = declaration.as(ClassDeclSyntax.self) {
-            (node.attributes, node.name)
-        } else if let node = declaration.as(ActorDeclSyntax.self) {
-            (node.attributes, node.name)
-        } else if let node = declaration.as(EnumDeclSyntax.self) {
-            (node.attributes, node.name)
-        } else {
-            nil
-        }
+    let suite = Lint.Scope.Declaration.nominal(declaration)
     guard let suite, compoundSuiteHasSuiteAttribute(suite.attributes),
         !compoundSuiteIsLawful(Syntax(declaration), name: suite.name)
     else { return nil }

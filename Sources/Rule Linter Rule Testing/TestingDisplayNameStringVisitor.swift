@@ -80,13 +80,7 @@ extension TestingDisplayNameStringVisitor {
             if let function = node.as(FunctionDeclSyntax.self) {
                 return check(name: function.name, attributes: function.attributes)
             }
-            guard
-                node.is(StructDeclSyntax.self) || node.is(EnumDeclSyntax.self) || node.is(ClassDeclSyntax.self)
-                    || node.is(ActorDeclSyntax.self),
-                let group = node.asProtocol((any DeclGroupSyntax).self),
-                let name = node.asProtocol((any NamedDeclSyntax).self)?.name
-            else { return nil }
-            return check(name: name, attributes: group.attributes)
+            return Lint.Scope.Declaration.nominal(node).flatMap { check(name: $0.name, attributes: $0.attributes) }
         }
     }
 

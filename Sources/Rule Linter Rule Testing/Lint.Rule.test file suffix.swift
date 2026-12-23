@@ -50,9 +50,7 @@ internal func testingFileSuffixFirstDeclaration(in tree: some SyntaxProtocol) ->
     Lint.Syntax.walk(in: tree) { node in
         if first != nil { return .skipChildren }
         let isFunction = node.is(FunctionDeclSyntax.self)
-        let isType =
-            node.is(StructDeclSyntax.self) || node.is(EnumDeclSyntax.self)
-            || node.is(ClassDeclSyntax.self) || node.is(ActorDeclSyntax.self)
+        let isType = Lint.Scope.Declaration.nominal(node) != nil
         guard isFunction || isType,
             let attributes = node.asProtocol((any WithAttributesSyntax).self)?.attributes
         else { return .visitChildren }

@@ -36,13 +36,10 @@ extension Lint.Feature.Computed {
     package static func isInState(_ node: some SyntaxProtocol) -> Swift::Bool {
         var current = node.parent
         while let parent = current {
-            if let type = parent.as(StructDeclSyntax.self) { return type.name.text == "State" }
+            if let type = Lint.Scope.Declaration.nominal(parent) { return type.is(StructDeclSyntax.self) && type.name.text == "State" }
             if let type = parent.as(ExtensionDeclSyntax.self) {
                 let name = type.extendedType.trimmedDescription
                 return name == "State" || name.hasSuffix(".State")
-            }
-            if parent.is(ClassDeclSyntax.self) || parent.is(EnumDeclSyntax.self) || parent.is(ActorDeclSyntax.self) {
-                return false
             }
             current = parent.parent
         }

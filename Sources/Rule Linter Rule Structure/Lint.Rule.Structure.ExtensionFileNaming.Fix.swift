@@ -172,7 +172,6 @@ internal func structurePrivateNames(_ node: Syntax) -> Swift::Set<Swift::String>
 
 internal func structureDeclaredNames(_ node: Syntax) -> [Swift::String] {
     if let named = node.asProtocol((any NamedDeclSyntax).self) { return [named.name.text] }
-    if let function = node.as(FunctionDeclSyntax.self) { return [function.name.text] }
     if let variable = node.as(VariableDeclSyntax.self) {
         return variable.bindings.flatMap { binding in
             binding.pattern.tokens(viewMode: .sourceAccurate).compactMap { token in

@@ -90,10 +90,7 @@ extension Naming.Witness {
         }
         if let associated = decl.as(AssociatedTypeDeclSyntax.self) { return spelling(associated.name) }
         if let alias = decl.as(TypeAliasDeclSyntax.self) { return spelling(alias.name) }
-        if let type = decl.as(StructDeclSyntax.self) { return spelling(type.name) }
-        if let type = decl.as(EnumDeclSyntax.self) { return spelling(type.name) }
-        if let type = decl.as(ClassDeclSyntax.self) { return spelling(type.name) }
-        if let type = decl.as(ActorDeclSyntax.self) { return spelling(type.name) }
+        if let type = Lint.Scope.Declaration.nominal(decl) { return spelling(type.name) }
         return nil
     }
 

@@ -26,21 +26,7 @@ internal func structureIsFileSignificant(_ node: some SyntaxProtocol) -> Swift::
             current = ancestor.parent
             continue
         }
-        if ancestor.is(StructDeclSyntax.self)
-            || ancestor.is(ClassDeclSyntax.self)
-            || ancestor.is(EnumDeclSyntax.self)
-            || ancestor.is(ActorDeclSyntax.self)
-            || ancestor.is(ProtocolDeclSyntax.self)
-            || ancestor.is(FunctionDeclSyntax.self)
-            || ancestor.is(InitializerDeclSyntax.self)
-            || ancestor.is(DeinitializerDeclSyntax.self)
-            || ancestor.is(SubscriptDeclSyntax.self)
-            || ancestor.is(AccessorDeclSyntax.self)
-            || ancestor.is(AccessorBlockSyntax.self)
-            || ancestor.is(ClosureExprSyntax.self)
-        {
-            return false
-        }
+        if Lint.Syntax.Scope.opens(ancestor) { return false }
         current = ancestor.parent
     }
     return false

@@ -222,13 +222,7 @@ extension Lint.Rule.Sugar {
         if let node = owner.as(ExtensionDeclSyntax.self) {
             return .extension(node.extendedType.trimmedDescription, named: Self.conformances(node.inheritanceClause))
         }
-        if let node = owner.as(StructDeclSyntax.self) {
-            return .type(node.name.text, named: Self.conformances(node.inheritanceClause))
-        }
-        if let node = owner.as(EnumDeclSyntax.self) {
-            return .type(node.name.text, named: Self.conformances(node.inheritanceClause))
-        }
-        if let node = owner.as(ClassDeclSyntax.self) {
+        if let node = Lint.Scope.Declaration.nominal(owner) {
             return .type(node.name.text, named: Self.conformances(node.inheritanceClause))
         }
         return nil
