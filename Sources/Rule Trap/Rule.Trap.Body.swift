@@ -1,0 +1,16 @@
+#if Command
+    package import Rule
+
+    extension Rule.Trap {
+        struct Body {
+            let usr: Swift.String
+            let file: Swift.String
+            let module: Swift.String
+            let own: Swift.Bool
+            let start: Swift.Int
+            let end: Swift.Int
+            var found: [Found] = []
+            var calls: [Found] = []
+        }
+    }
+#endif

@@ -1,0 +1,16 @@
+#if Command
+    internal import Product_Macro
+    package import Rule
+
+    extension Rule {
+        @Memberwise
+        package struct Waiver: Sendable, Hashable {
+            package let kind: Kind
+            package let file: Swift.String
+            package let line: Swift.Int
+            package let subject: Swift.String
+            package let text: Swift.String
+            package let key: Swift.String
+        }
+    }
+#endif

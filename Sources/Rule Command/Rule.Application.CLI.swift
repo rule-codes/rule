@@ -15,6 +15,7 @@
             case coverage(Rule::Rule.Application.Coverage)
             case conformances(Rule::Rule.Application.Conformances)
             case unused(Rule::Rule.Application.Unused)
+            case waivers(Rule::Rule.Application.Waivers)
             case growth(Rule::Rule.Application.Growth)
             case hops(Rule::Rule.Application.Hops)
             case hidden(Rule::Rule.Application.Hidden)
@@ -30,6 +31,7 @@
             case test(Rule::Rule.Application.Test)
             case errors(Rule::Rule.Application.Errors)
             case `break`(Rule::Rule.Application.Break)
+            case traps(Rule::Rule.Application.Traps)
         }
     }
 
@@ -110,6 +112,12 @@
                         help: .init(abstract: "List the public names of the package's library targets that no other repository of the fleet uses."),
                         initial: { .init() },
                         map: Self.unused
+                    )
+                    Command::Command.Subcommand.Case(
+                        "waivers",
+                        help: .init(abstract: "List each place where the package's own code opts out of the check for data races."),
+                        initial: { .init() },
+                        map: Self.waivers
                     )
                     Command::Command.Subcommand.Case(
                         "growth",
@@ -201,6 +209,12 @@
                         initial: { .init() },
                         map: Self.`break`
                     )
+                    Command::Command.Subcommand.Case(
+                        "traps",
+                        help: .init(abstract: "List each place where the package's own code can trap."),
+                        initial: { .init() },
+                        map: Self.traps
+                    )
                 }
             }
         }
@@ -250,6 +264,10 @@
             case .unused(var command):
                 try await command.run()
                 self = .unused(command)
+
+            case .waivers(var command):
+                try await command.run()
+                self = .waivers(command)
 
             case .growth(var command):
                 try await command.run()
@@ -310,6 +328,10 @@
             case .`break`(var command):
                 try await command.run()
                 self = .`break`(command)
+
+            case .traps(var command):
+                try await command.run()
+                self = .traps(command)
             }
         }
     }
