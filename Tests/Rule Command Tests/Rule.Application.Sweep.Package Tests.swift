@@ -25,6 +25,13 @@ extension Rule.Application.Sweep.Package {
             #expect(!Run.targetless("error: no manifest"))
         }
 
+        @Test
+        func `a repository's address with and without .git leads to the same checkout`() {
+            let mirrors = Run.mirrors(["rule-codes/oci-image"], in: "/w/fleet")["object"].array ?? []
+            #expect(mirrors.map { Swift.String($0["original"]) } == ["https://github.com/rule-codes/oci-image", "https://github.com/rule-codes/oci-image.git"])
+            #expect(mirrors.map { Swift.String($0["mirror"]) } == ["/w/fleet/oci-image", "/w/fleet/oci-image"])
+        }
+
         @Test(arguments: [-1_073_741_819, -1_073_741_795, 132, 139] as [Swift.Int32])
         func `an exit code that states a crash is a crash, on Windows too`(code: Swift.Int32) {
             #expect(Run.crashed(.exited(code: code)))

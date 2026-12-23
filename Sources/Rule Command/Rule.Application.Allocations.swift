@@ -629,7 +629,7 @@ extension Rule.Application.Allocations {
         }
         var known: [Swift.String: (types: Rule::Rule.Counted.Types, passed: [Swift.String])] = [:]
         for index in countings.indices {
-            var pending = countings[index].imports + countings[index].guarded
+            var pending = countings[index].imports + countings[index].guarded + countings[index].passed
             var reached: Swift.Set<Swift.String> = []
             while let module = pending.popLast() {
                 guard let found = modules[module], reached.insert(module).inserted else { continue }
@@ -649,6 +649,23 @@ extension Rule.Application.Allocations {
             for module in reached.sorted() { more.merge(known[module]?.types ?? .init()) }
             if !more.declarations.isEmpty || !more.conformances.isEmpty { countings[index].replan(knowing: more) }
         }
+    }
+
+    static func passed(through imports: Swift.Set<Swift.String>, among targets: [Swift.String: [Swift.String]]) -> [Swift.String] {
+        let own = Swift.Dictionary(
+            targets.map { (Rule::Rule.Counted.Scratch.module($0.key), $0.value) },
+            uniquingKeysWith: { first, _ in first }
+        )
+        var pending = Swift.Array(imports)
+        var reached: Swift.Set<Swift.String> = []
+        var passed: Swift.Set<Swift.String> = []
+        while let module = pending.popLast() {
+            guard let texts = own[module], reached.insert(module).inserted else { continue }
+            let shown = texts.flatMap(Rule::Rule.Counted.passed(in:))
+            passed.formUnion(shown)
+            pending += shown
+        }
+        return passed.subtracting(own.keys).sorted()
     }
 
     static func copy(_ files: [Swift.String], from root: Swift.String, into directory: Swift.String) throws(Rule::Rule.Error) {
@@ -752,6 +769,7 @@ extension Rule.Application.Allocations {
             var counting = Counting(library: library, declarations: declarations, types: types, written: written, recorded: recorded)
             counting.imports = imports.sorted()
             counting.guarded = guarded.subtracting(imports).sorted()
+            counting.passed = Self.passed(through: imports.union(guarded), among: texts)
             counting.modules = modules
             counting.limit = limit
             countings.append(counting)

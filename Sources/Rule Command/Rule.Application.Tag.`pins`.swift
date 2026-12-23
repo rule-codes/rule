@@ -48,13 +48,8 @@ extension Rule.Application.Tag {
         }
         let table = Table(version: version, snapshot: snapshot, takes: takes, reasons: reasons)
         for line in table.lines { print(line) }
-        let code: Swift.Int32 = table.wanted.allSatisfy(\.may) ? 0 : 1
-        guard push else {
-            print("dry run: no tag was made; --push makes the tags")
-            return code
-        }
-        try await Self.push(table, of: members, release: release, as: reference, in: fleet)
-        return code
+        print("dry run: no tag was made")
+        return table.wanted.allSatisfy(\.may) ? 0 : 1
     }
 
     static func pins(

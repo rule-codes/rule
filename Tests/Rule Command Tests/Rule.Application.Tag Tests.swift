@@ -67,10 +67,10 @@ extension Rule.Application.Tag {
         }
 
         @Test
-        func `the closed rows that are ready are tagged while an open row of the same set is not`() throws {
+        func `the closed rows that are ready may be tagged while an open row of the same set is not`() throws {
             let table = Self.table(readiness: try Self.readiness())
-            #expect(table.tags.map(\.name) == ["either", "pair"])
-            #expect(table.tags.map(\.sha) == [Self.either, Self.pair])
+            #expect(table.rows.filter(\.may).map(\.pin.name) == ["either", "pair"])
+            #expect(table.rows.filter(\.may).map(\.pin.sha) == [Self.either, Self.pair])
             #expect(
                 table.lines == [
                     "either \(Self.either) closed, may be tagged",
@@ -96,7 +96,7 @@ extension Rule.Application.Tag {
             #expect(closure.reach(of: "json") == ["pair", "either", "testing"])
             #expect(closure.open(of: "json") == ["pair", "testing"])
             let table = Rule.Application.Tag.Table(version: "0.1.0", snapshot: snapshot, takes: takes, reasons: [:])
-            #expect(table.tags.map(\.name) == ["either"])
+            #expect(table.rows.filter(\.may).map(\.pin.name) == ["either"])
             #expect(table.rows[1].line("0.1.0") == "json \(Self.json) open, may not be tagged: it takes pair, testing, not tagged 0.1.0 and not closed")
 
             var released = snapshot
@@ -105,7 +105,7 @@ extension Rule.Application.Tag {
             #expect(half.open(of: "json") == ["pair"])
             released[2].role = .released
             let whole = Rule.Application.Tag.Table(version: "0.1.0", snapshot: released, takes: takes, reasons: [:])
-            #expect(whole.tags.map(\.name) == ["either", "json"])
+            #expect(whole.rows.filter(\.may).map(\.pin.name) == ["either", "json"])
             #expect(whole.rows[2].line("0.1.0") == "pair \(Self.pair) has the tag 0.1.0")
             #expect(whole.summary == "2 of 2 rows are closed; 2 may be tagged 0.1.0; 2 more have the tag already")
         }
@@ -119,7 +119,7 @@ extension Rule.Application.Tag {
                     pair: #"{"repository":"rule-codes/pair","head":"2222222222222222222222222222222222222222","ready":false,"missing":["allocations: red"]}"#
                 )
             )
-            #expect(red.tags.map(\.name) == ["either"])
+            #expect(red.rows.filter(\.may).map(\.pin.name) == ["either"])
             #expect(red.rows.map(\.closed) == [true, true, true, false])
             #expect(red.rows[2].line("0.1.0") == "pair \(Self.pair) closed, may not be tagged: census: allocations: red")
             #expect(red.rows[1].line("0.1.0") == "json \(Self.json) closed, may not be tagged: it takes pair, not to be tagged in this run")
@@ -140,11 +140,11 @@ extension Rule.Application.Tag {
             #expect(unread.rows[2].reasons == ["census: no head read"])
 
             let failed = Self.table(snapshot: snapshot, results: Self.results(["json": .red]), readiness: try Self.readiness())
-            #expect(failed.tags.map(\.name) == ["either", "pair"])
+            #expect(failed.rows.filter(\.may).map(\.pin.name) == ["either", "pair"])
             #expect(failed.rows[1].reasons == ["the composition: red: its detail"])
 
             let manifest = Self.table(snapshot: snapshot, readiness: try Self.readiness(), manifests: ["either": ["its manifest names byte by branch"]])
-            #expect(manifest.tags.isEmpty)
+            #expect(manifest.rows.filter(\.may).map(\.pin.name) == [])
             #expect(manifest.rows[0].reasons == ["its manifest names byte by branch"])
             #expect(manifest.rows[2].waits == ["either"])
             #expect(manifest.rows[1].waits == ["either", "pair"])
@@ -163,7 +163,7 @@ extension Rule.Application.Tag {
                 takes: ["either": ["pair", "testing"], "pair": ["either"], "testing": []],
                 reasons: ["testing": ["the composition: notbuilt: its detail"]]
             )
-            #expect(table.tags.isEmpty)
+            #expect(table.rows.filter(\.may).map(\.pin.name) == [])
             #expect(table.rows[0].open == ["pair"])
             #expect(table.rows[1].open == ["either"])
             #expect(table.rows[2].line("0.1.0") == "testing \(Self.testing) has the tag 0.1.0, and it fails: the composition: notbuilt: its detail")
@@ -241,7 +241,7 @@ extension Rule.Application.Tag {
             let snapshot = Self.snapshot.map { Rule.Application.Tag.Pin(name: $0.name, sha: $0.sha) }
             let reasons = Swift.Dictionary(uniqueKeysWithValues: snapshot.map { ($0.name, swept.reasons($0.name, at: $0.sha)) })
             let table = Rule.Application.Tag.Table(version: "0.1.0", snapshot: snapshot, takes: Self.takes, reasons: reasons)
-            #expect(table.tags.map(\.name) == ["either"])
+            #expect(table.rows.filter(\.may).map(\.pin.name) == ["either"])
             #expect(table.rows[2].line("0.1.0") == "pair \(Self.pair) closed, may not be tagged: allocations: red: 3 over")
 
             let command = try Command.parse(
@@ -251,11 +251,10 @@ extension Rule.Application.Tag {
             )
             #expect(command.sweep)
             #expect(command.checks == "checks.json")
-            #expect(!command.push)
         }
 
         @Test
-        func `tag takes a version and a set, makes no tag without --push, and refuses a name that is no tag or no repository`() throws {
+        func `tag takes a version and a set, and refuses a name that is no tag or no repository`() throws {
             let command = try Command.parse(
                 Rule.Application.Tag.self,
                 from: ["--version", "0.1.0", "--ready", "ready.json", "--closed", "either", "pair"],
@@ -265,12 +264,21 @@ extension Rule.Application.Tag {
             #expect(command.repositories == ["either", "pair"])
             #expect(command.ready == "ready.json")
             #expect(command.closed)
-            #expect(!command.push)
             #expect(try Rule.Application.Tag.reference("0.1.0").description == "refs/tags/0.1.0")
             #expect(throws: Rule.Error.self) { try Rule.Application.Tag.reference("") }
             #expect(throws: Rule.Error.self) { try Rule.Application.Tag.reference("a b") }
             #expect(throws: Rule.Error.self) { try Rule.Application.Tag.names(["either", "either"]) }
             #expect(throws: Rule.Error.self) { try Rule.Application.Tag.names(["rule-codes/either"]) }
+        }
+
+        @Test
+        func `tag refuses --push as an unknown option`() throws {
+            let error = #expect(throws: (any Swift.Error).self) {
+                try Command.parse(Rule.Application.Tag.self, from: ["--version", "0.1.0", "--push", "either"], initial: .init())
+            }
+            let refusal = "\(try #require(error))"
+            #expect(refusal.contains("push"), "\(refusal)")
+            #expect(refusal.lowercased().contains("unknown"), "\(refusal)")
         }
     }
 }

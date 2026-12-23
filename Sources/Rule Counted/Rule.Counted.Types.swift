@@ -7,6 +7,7 @@ extension Rule.Counted {
         package var primaries: [Swift.String: [Swift.String]]
         package var conformances: [Conformance]
         package var aliases: [Swift.String: (type: Swift.String, scope: Swift.String?)]
+        package var generic: [Swift.String: [Swift.String]]
         package var declarations: [Declaration]
         package var modules: [Swift.String: Swift.String]
         package var values: [Swift.String: Swift.String]
@@ -17,6 +18,7 @@ extension Rule.Counted {
             primaries: [Swift.String: [Swift.String]] = [:],
             conformances: [Conformance] = [],
             aliases: [Swift.String: (type: Swift.String, scope: Swift.String?)] = [:],
+            generic: [Swift.String: [Swift.String]] = [:],
             declarations: [Declaration] = [],
             modules: [Swift.String: Swift.String] = [:],
             values: [Swift.String: Swift.String] = [:]
@@ -26,6 +28,7 @@ extension Rule.Counted {
             self.primaries = primaries
             self.conformances = conformances
             self.aliases = aliases
+            self.generic = generic
             self.declarations = declarations
             self.modules = modules
             self.values = values
@@ -72,6 +75,7 @@ extension Rule.Counted.Types {
         primaries.merge(other.primaries) { first, _ in first }
         conformances += other.conformances
         aliases.merge(other.aliases) { first, _ in first }
+        generic.merge(other.generic) { first, _ in first }
         declarations += other.declarations
         modules.merge(other.modules) { first, _ in first }
         values.merge(other.values) { first, _ in first }
