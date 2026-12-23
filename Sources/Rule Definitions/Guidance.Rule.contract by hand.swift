@@ -26,7 +26,8 @@
                 check: .detector(
                     sees: "outside tests, an `HTTP.Routable` conformance written over an `@Interface` contract, and in a "
                         + "`Remote` target an `HTTP.Interface` contract built from closures; a derived router and a client "
-                        + "built with `sending:` are passed over",
+                        + "built with `sending:` are passed over, and so is a router in a `Routing` target, whose pages and "
+                        + "forms a server answers with HTML or a redirect",
                     repair: .cheap
                 ),
                 examples: [
@@ -34,6 +35,18 @@
                         "router written over a contract",
                         at: Lint.Place(
                             "Sources/Census API/Census.Directory+HTTP.Routable.swift",
+                            beside: Lint.Place.Surroundings(files: [
+                                "Sources/Census/Census.Directory.swift": "extension Census {\n    @Interface\n"
+                                    + "    public struct Directory: Directory.Interface {\n        public protocol Interface {\n"
+                                    + "            func home() async throws(Absence) -> Home\n        }\n    }\n}"
+                            ])
+                        ),
+                        "extension Census.Directory: HTTP.Routable {}"
+                    ),
+                    .passes(
+                        "page routes of a site",
+                        at: Lint.Place(
+                            "Sources/Census Routing/Census.Directory+HTTP.Routable.swift",
                             beside: Lint.Place.Surroundings(files: [
                                 "Sources/Census/Census.Directory.swift": "extension Census {\n    @Interface\n"
                                     + "    public struct Directory: Directory.Interface {\n        public protocol Interface {\n"
