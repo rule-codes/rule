@@ -699,6 +699,13 @@ extension Rule.Application.Allocations {
         if File(values).stat.isFile {
             stated.values = Rule::Rule.Counted.values(in: try Rule.Application.Rename.text(at: values))
         }
+        for support in manifest.supporting {
+            let module = Rule::Rule.Counted.Scratch.module(support.target)
+            for file in try Self.swiftFiles(under: inside(support.path.description)) {
+                let text = try Rule.Application.Rename.text(at: Rule.Application.Compose.path(file))
+                stated.merge(.known(in: text, module: module, traits: Swift.Set(traits)))
+            }
+        }
         var countings: [Counting] = []
         for library in manifest.libraries {
             var declarations: [Rule::Rule.Counted.Declaration] = []
