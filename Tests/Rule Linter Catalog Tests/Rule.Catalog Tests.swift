@@ -169,7 +169,7 @@ extension Rule.Catalog.Test.Unit {
         ("Tests/Support/Package.swift", .manifest),
     ])
     func `the kind of a file is read from its path`(path: Swift::String, kind: Rule.Source.Kind) {
-        #expect(Rule.Catalog.kind(of: .init(path)) == kind)
+        #expect(Rule.Catalog.kind(of: Path::Path(stringLiteral: path)) == kind)
     }
 
     @Test

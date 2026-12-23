@@ -6,7 +6,7 @@ extension Guidance.Condition<Lint.Place> {
             Guidance.Fact(
                 "in a Feature test target",
                 test: Predicate { place in
-                    let components = place.path.underlying.split(separator: "/").filter { $0 != "." }
+                    let components = place.path.portable.split(separator: "/").filter { $0 != "." }
                     return components.count >= 3 && components[0] == "Tests" && components[1].hasSuffix(" Feature Tests")
                 }
             )

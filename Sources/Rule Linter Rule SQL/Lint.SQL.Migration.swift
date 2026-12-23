@@ -18,7 +18,7 @@ extension Lint.SQL.Migration {
 
     internal static func lock(beside source: borrowing Lint.Source.Parsed) -> Swift::String? {
         guard let root = Lint.Rule.Scope.File.root(of: source) else { return nil }
-        let path = source.path.underlying
+        let path = source.path.portable
         guard let slash = path.lastIndex(of: "/") else { return nil }
         return Lint.Rule.Scope.File.text(at: root + "/" + path[..<slash] + "/" + lock)
     }

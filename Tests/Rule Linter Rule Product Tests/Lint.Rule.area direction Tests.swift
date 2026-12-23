@@ -25,7 +25,7 @@ extension `Lint.Rule.area direction Tests` {
             try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
             try Data(text.utf8).write(to: url)
         }
-        let parsed = Lint.Source.parsed(from: source, file: Lint.Source.Name(root + "/" + path), path: Lint.Source.Path(path))
+        let parsed = Lint.Source.parsed(from: source, file: Lint.Source.Name(root + "/" + path), path: Path::Path(stringLiteral: path))
         return Lint.Rule.`area direction`.observe(parsed, .warning).findings
     }
 

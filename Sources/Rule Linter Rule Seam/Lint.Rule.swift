@@ -132,7 +132,7 @@ extension Lint.Rule {
     public static let `host boundary` = Lint.Rule(
         .`host boundary`,
         observe: { source, severity in
-            if Lint.Seam.Manifest.prefix(of: source.path.underlying) == nil {
+            if Lint.Seam.Manifest.prefix(of: source.path.portable) == nil {
                 return Lint.Seam.Host.observation(of: source, severity: severity, identifier: "host boundary")
             }
             return Lint.Seam.observation(of: source, severity: severity, identifier: "host boundary") { site in

@@ -29,7 +29,7 @@ private func namingPathGrammarRule(
         namingPathGrammarSites(
             path: source.file.name.id,
             tree: source.tree,
-            files: source.index.imports.keys.map(\.underlying),
+            files: source.index.imports.keys.map(\.portable),
             words: words,
             scope: scope
         )
@@ -55,7 +55,7 @@ private func namingPathGrammarRepair(
     scope: NamingPathGrammarScope
 ) -> Lint.Rule.Repair.Proposal {
     guard scope == .directoriesAndFiles else { return .unchanged }
-    let path = source.path.underlying
+    let path = source.path.portable
     let parts = path.split(separator: "/", omittingEmptySubsequences: true).map(Swift::String.init)
     guard parts.count >= 2, parts.contains(where: { $0 == "Sources" || $0 == "Tests" }),
         let filename = parts.last, filename.hasSuffix(".swift")
@@ -81,13 +81,14 @@ private func namingPathGrammarRepair(
     let target = directory + declared + suffix + ".swift"
     let folded = target.lowercased()
     let module = folded.split(separator: "/")
-    for other in source.index.imports.keys.map(\.underlying) where other != path {
+    for other in source.index.imports.keys.map(\.portable) where other != path {
         let candidate = other.lowercased()
         if candidate == folded { return .unchanged }
         let components = candidate.split(separator: "/")
         if components.prefix(2).elementsEqual(module.prefix(2)), components.last == module.last { return .unchanged }
     }
-    return .edits([.move(from: source.path, to: Lint.Source.Path(target))])
+    guard let moved = try? Path::Path(validating: target) else { return .unchanged }
+    return .edits([.move(from: source.path, to: moved)])
 }
 
 internal func namingPathGrammarDirectoryIsExempt(_ segment: Swift::String) -> Swift::Bool {

@@ -30,7 +30,7 @@ extension `Lint.Rule Tests`.`platform one system Tests`.Unit {
     @Test
     func `each control of the standard yields its declared count`() {
         for control in `Lint.Rule Tests`.`platform one system Tests`.rule.controls {
-            let findings = `Lint.Rule Tests`.`platform one system Tests`.findings(in: control.source, file: control.path.underlying)
+            let findings = `Lint.Rule Tests`.`platform one system Tests`.findings(in: control.source, file: control.path.portable)
             #expect(findings.count == control.expectation.count, "\(control.id.underlying)")
         }
     }
@@ -96,7 +96,7 @@ extension `Lint.Rule Tests`.`platform one system Tests`.`Edge Case` {
         let parsed = Lint.Source.parsed(
             from: source,
             file: "/__w/.github/.github/work/lintfleet/iso-9945/Sources/ISO 9945 Kernel File/Flush.swift",
-            path: Lint.Source.Path("Sources/ISO 9945 Kernel File/Flush.swift")
+            path: Path::Path(stringLiteral: "Sources/ISO 9945 Kernel File/Flush.swift")
         )
         let rule = Lint.Rule.`platform one system`(in: Rule.Repository.Standing(layer: .standard))
         #expect(rule.observe(parsed, .warning).findings.count == 1)

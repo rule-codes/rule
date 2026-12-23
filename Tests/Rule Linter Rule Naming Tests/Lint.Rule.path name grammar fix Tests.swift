@@ -17,19 +17,19 @@ extension `Lint.Rule Tests` {
             let control = Lint.Rule.Control(
                 id: "probe",
                 source: source,
-                path: Lint.Source.Path(file),
+                path: Path::Path(stringLiteral: file),
                 expectation: .clean,
-                files: Dictionary(uniqueKeysWithValues: files.map { (Lint.Source.Path($0.key), $0.value) })
+                files: Dictionary(uniqueKeysWithValues: files.map { (Path::Path(stringLiteral: $0.key), $0.value) })
             )
             let index = control.index(tree: Parser.parse(source: source)) { Parser.parse(source: $0) }
             return Lint.Rule.`path name grammar`.repair(
-                Lint.Source.parsed(from: source, file: Lint.Source.Name(file), path: Lint.Source.Path(file), index: index)
+                Lint.Source.parsed(from: source, file: Lint.Source.Name(file), path: Path::Path(stringLiteral: file), index: index)
             )
         }
 
         static func findings(_ source: Swift::String, file: Swift::String) -> Swift::Int {
             Lint.Rule.`path name grammar`.observe(
-                Lint.Source.parsed(from: source, file: Lint.Source.Name(file), path: Lint.Source.Path(file)),
+                Lint.Source.parsed(from: source, file: Lint.Source.Name(file), path: Path::Path(stringLiteral: file)),
                 .warning
             ).findings.count
         }

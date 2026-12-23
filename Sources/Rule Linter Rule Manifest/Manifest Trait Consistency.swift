@@ -6,10 +6,10 @@ extension Lint.Rule {
     public static let `trait consistency` = Lint.Rule(
         .`trait consistency`,
         observe: { source, severity in
-            guard manifestIsPackageManifest(source.file.name.id, path: source.path.underlying, text: source.tree.description) else {
+            guard manifestIsPackageManifest(source.file.name.id, path: source.path.portable, text: source.tree.description) else {
                 return Lint.Rule.Observation(findings: [], coverage: .measured, applicability: .inapplicable)
             }
-            let analysis = `Manifest Trait Consistency`(tree: source.tree, path: source.path.underlying, index: source.index)
+            let analysis = `Manifest Trait Consistency`(tree: source.tree, path: source.path.portable, index: source.index)
             let findings = analysis.issues.map { issue in
                 return source.record(
                     at: issue.position,
@@ -71,7 +71,7 @@ internal struct `Manifest Trait Consistency` {
                                     "dependency": dependency.name,
                                     "traits": Self.list(conditioned),
                                     "target": target.name,
-                                    "path": use.path.underlying,
+                                    "path": use.path.portable,
                                     "line": "\(use.import.line)",
                                     "module": module,
                                 ]

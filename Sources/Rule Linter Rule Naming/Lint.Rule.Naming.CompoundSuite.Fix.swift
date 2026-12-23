@@ -16,12 +16,13 @@ internal func namingCompoundSuiteRepair(_ source: borrowing Lint.Source.Parsed) 
     for file in files where taken.contains(where: { file.tree.description.contains($0) }) {
         return .unchanged
     }
-    var edits: [Lint.Rule.Repair.Edit<Lint.Source.Path, Swift::String>] = []
+    var edits: [Lint.Rule.Repair.Edit<Path::Path, Swift::String>] = []
     for file in files {
         let rewriter = NamingCompoundSuiteRewriter(renames: renames)
         let rewritten = rewriter.visit(file.tree)
         guard rewriter.changed else { continue }
-        edits.append(.rewrite(path: Lint.Source.Path(file.path), contents: rewritten.description))
+        guard let path = try? Path::Path(validating: file.path) else { return .unchanged }
+        edits.append(.rewrite(path: path, contents: rewritten.description))
     }
     return edits.isEmpty ? .unchanged : .edits(edits)
 }

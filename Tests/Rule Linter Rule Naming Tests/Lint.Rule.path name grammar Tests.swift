@@ -323,14 +323,14 @@ extension `Lint.Rule Tests`.`path name grammar Tests`.`Edge Case` {
         let control = Lint.Rule.Control(
             id: "probe",
             source: tested,
-            path: Lint.Source.Path(file),
+            path: Path::Path(stringLiteral: file),
             expectation: .clean,
-            files: [Lint.Source.Path("Sources/Fixture/\(source).swift"): "extension Clip {}"]
+            files: [Path::Path(stringLiteral: "Sources/Fixture/\(source).swift"): "extension Clip {}"]
         )
         let parsed = Lint.Source.parsed(
             from: tested,
             file: Lint.Source.Name(file),
-            path: Lint.Source.Path(file),
+            path: Path::Path(stringLiteral: file),
             index: control.index(tree: Parser.parse(source: tested)) { Parser.parse(source: $0) }
         )
         #expect(Lint.Rule.`path name grammar`.observe(parsed, .warning).findings.count == count, "\(test)")

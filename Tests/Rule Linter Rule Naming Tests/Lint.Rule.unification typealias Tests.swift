@@ -273,7 +273,7 @@ extension `Lint.Rule Tests`.`unification typealias Tests`.Integration {
         }
         var rewritten: [Swift::String: Swift::String] = [:]
         for edit in edits {
-            if case .rewrite(let path, let contents) = edit { rewritten[path.underlying] = contents }
+            if case .rewrite(let path, let contents) = edit { rewritten[path.portable] = contents }
         }
         #expect(rewritten["Sources/Core/Alias.swift"] == "func first() -> Text.Location { Text.Location(line: 1) }\n")
         #expect(rewritten["Sources/Core/Use.swift"] == "struct Mark {\n    let at: Text.Location\n    let all: [Text.Location]\n}\n")

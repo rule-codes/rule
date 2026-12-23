@@ -34,7 +34,7 @@ extension Manifest.Test {
         }
         self.folders = path.dropFirst(base.count + 1).split(separator: "/").dropLast().map(Swift::String.init)
         self.stem = Self.plain(Swift::String(file.dropLast(".swift".count)))
-        self.sources = Self.sources(of: target, in: graph, among: source.index.imports.keys.map(\.underlying))
+        self.sources = Self.sources(of: target, in: graph, among: source.index.imports.keys.map(\.portable))
     }
 
     package var live: Swift::Bool { target.hasSuffix(" Live Tests") }

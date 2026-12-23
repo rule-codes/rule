@@ -130,14 +130,15 @@ internal func structureRename(
     _ source: borrowing Lint.Source.Parsed,
     to basename: Swift::String
 ) -> Lint.Rule.Repair.Proposal {
-    let path = source.path.underlying
+    let path = source.path.portable
     guard !basename.isEmpty, !basename.contains("/"), !basename.contains("\\"), !basename.hasPrefix(".") else {
         return .unchanged
     }
     let directory = path.lastIndex(of: "/").map { Swift::String(path[...$0]) } ?? ""
     let target = directory + basename + ".swift"
     guard target != path, structurePathIsFree(target, besides: path, in: source.index) else { return .unchanged }
-    return .edits([.move(from: source.path, to: Lint.Source.Path(target))])
+    guard let moved = try? Path::Path(validating: target) else { return .unchanged }
+    return .edits([.move(from: source.path, to: moved)])
 }
 
 internal func structureIsEntryPointFile(_ source: borrowing Lint.Source.Parsed) -> Swift::Bool {
@@ -173,7 +174,7 @@ internal func structurePathIsFree(
 ) -> Swift::Bool {
     let folded = target.lowercased()
     let parts = folded.split(separator: "/")
-    for other in index.imports.keys.map(\.underlying) where other != own {
+    for other in index.imports.keys.map(\.portable) where other != own {
         let candidate = other.lowercased()
         if candidate == folded { return false }
         let components = candidate.split(separator: "/")

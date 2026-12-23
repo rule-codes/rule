@@ -24,7 +24,7 @@ extension Lint.Rule {
             else {
                 return []
             }
-            guard !Lint.Framework.isGlue(at: Lint.Source.Path(source.file.name.id)) else {
+            guard (try? Path::Path(validating: source.file.name.id)).map(Lint.Framework.isGlue(at:)) != true else {
                 return []
             }
             guard !architectureFoundationTypeIsOutsideMainTarget(source.file.name.id) else {

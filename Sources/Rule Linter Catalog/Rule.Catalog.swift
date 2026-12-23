@@ -65,7 +65,7 @@ extension Rule.Catalog {
         guard let example = entry.examples.first(where: { $0.kind == kind }) ?? entry.examples.first else {
             return lines + ["  passes: no example: the rule has no control that expects a clean result", ""]
         }
-        lines.append("  passes, as \(example.path.underlying):")
+        lines.append("  passes, as \(example.path.portable):")
         lines += indented(example.source)
         for path in example.files.keys.sorted() {
             lines.append("  with \(path):")
@@ -80,8 +80,8 @@ extension Rule.Catalog {
 }
 
 extension Rule.Catalog {
-    static func kind(of path: Lint.Source.Path) -> Rule.Source.Kind {
-        let components = path.underlying.split(separator: "/", omittingEmptySubsequences: true)
+    static func kind(of path: Path::Path) -> Rule.Source.Kind {
+        let components = path.portable.split(separator: "/", omittingEmptySubsequences: true)
         let name = components.last ?? ""
         return if name == "Package.swift" || (name.hasPrefix("Package@swift-") && name.hasSuffix(".swift")) {
             .manifest
@@ -92,7 +92,7 @@ extension Rule.Catalog {
         }
     }
 
-    static func relocating(_ path: Lint.Source.Path, to kind: Rule.Source.Kind) -> Lint.Source.Path {
+    static func relocating(_ path: Path::Path, to kind: Rule.Source.Kind) -> Path::Path {
         let own = Self.kind(of: path)
         guard own != kind else { return path }
         switch (own, kind) {
@@ -103,13 +103,13 @@ extension Rule.Catalog {
         default:
             let from: Swift::Substring = kind == .test ? "Sources" : "Tests"
             let to: Swift::Substring = kind == .test ? "Tests" : "Sources"
-            var components = path.underlying.split(separator: "/", omittingEmptySubsequences: true)
+            var components = path.portable.split(separator: "/", omittingEmptySubsequences: true)
             if let index = components.firstIndex(of: from) {
                 components[index] = to
             } else {
                 components.insert(to, at: 0)
             }
-            return .init(components.joined(separator: "/"))
+            return (try? Path::Path(validating: components.joined(separator: "/"))) ?? path
         }
     }
 }

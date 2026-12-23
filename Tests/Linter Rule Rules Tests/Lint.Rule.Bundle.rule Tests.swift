@@ -286,7 +286,7 @@ extension Lint.Rule.Bundle.Test.Unit {
                 let observation = entry.rule.observe(
                     Lint.Source.parsed(
                         from: control.source,
-                        file: Lint.Source.Name(control.path.underlying),
+                        file: Lint.Source.Name(control.path.portable),
                         types: Lint.Brand.types(in: Parser.parse(source: control.source)),
                         index: Lint.Source.Index(control: control)
                     ),
@@ -307,7 +307,7 @@ extension Lint.Rule.Bundle.Test.Unit {
                 let observation = entry.rule.observe(
                     Lint.Source.parsed(
                         from: control.source,
-                        file: Lint.Source.Name(control.path.underlying),
+                        file: Lint.Source.Name(control.path.portable),
                         types: Lint.Brand.types(in: Parser.parse(source: control.source)),
                         index: Lint.Source.Index(control: control)
                     ),
@@ -411,7 +411,7 @@ extension Lint.Rule.Bundle.Test.Unit {
                 let observation = entry.rule.observe(
                     Lint.Source.parsed(
                         from: control.source,
-                        file: Lint.Source.Name(control.path.underlying),
+                        file: Lint.Source.Name(control.path.portable),
                         types: Lint.Brand.types(in: Parser.parse(source: control.source)),
                         index: Lint.Source.Index(control: control)
                     ),
@@ -480,7 +480,7 @@ extension Lint.Rule.Bundle.Test.Unit {
         let fork = Lint.Rule.Bundle.Test.located("comment in source", standing: .init(kind: "fork"))
         #expect(fork?.controls.contains { $0.id.underlying == "comment in source in fork upstream licence header" } == true)
         for control in fork?.controls ?? [] where control.applicability == .applicable {
-            let parsed = Lint.Source.parsed(from: control.source, file: Lint.Source.Name(control.path.underlying))
+            let parsed = Lint.Source.parsed(from: control.source, file: Lint.Source.Name(control.path.portable))
             #expect(
                 fork?.observe(parsed, .error).findings.count == control.expectation.count,
                 "control \(control.id.underlying)"

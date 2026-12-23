@@ -5,7 +5,7 @@ internal import SwiftSyntax
 
 extension Lint.Rule {
     public static let `declarative manifest` = Lint.Rule(.`declarative manifest`) { source in
-        guard manifestIsPackageManifest(source.file.name.id, path: source.path.underlying, text: source.tree.description) else {
+        guard manifestIsPackageManifest(source.file.name.id, path: source.path.portable, text: source.tree.description) else {
             return nil
         }
         let visitor = ManifestDeclarativeVisitor()

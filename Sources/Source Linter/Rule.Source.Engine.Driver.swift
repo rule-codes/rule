@@ -59,7 +59,7 @@ extension Rule.Source.Engine.Driver {
                         paths: [rootPath],
                         capturing: .all,
                         configuration: Lint.Configuration { selected },
-                        including: { listed.contains($0.underlying) }
+                        including: { listed.contains($0.portable) }
                     )
                 } catch {
                     return unmeasured("\(error)")

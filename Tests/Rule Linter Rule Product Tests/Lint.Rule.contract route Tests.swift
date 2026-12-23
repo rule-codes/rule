@@ -63,7 +63,7 @@ extension `Lint.Rule Tests`.`contract route Tests` {
             try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
             try Data(text.utf8).write(to: url)
         }
-        let parsed = Lint.Source.parsed(from: contract, file: Lint.Source.Name(root + "/" + path), path: Lint.Source.Path(path))
+        let parsed = Lint.Source.parsed(from: contract, file: Lint.Source.Name(root + "/" + path), path: Path::Path(stringLiteral: path))
         return Lint.Rule.`contract route`.observe(parsed, .warning).findings
     }
 }

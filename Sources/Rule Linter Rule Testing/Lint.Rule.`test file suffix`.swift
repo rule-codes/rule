@@ -7,7 +7,7 @@ internal import SwiftSyntax
 extension Lint.Rule {
     public static let `test file suffix` = Lint.Rule(.`test file suffix`) { source in
         if Manifest.isUpstream(source.index.license) { return [] }
-        let components = source.path.underlying.split(separator: "/", omittingEmptySubsequences: true)
+        let components = source.path.portable.split(separator: "/", omittingEmptySubsequences: true)
         guard components.contains("Tests") else { return [] }
         guard !components.contains(where: { $0.hasPrefix(".") }) else { return [] }
         guard

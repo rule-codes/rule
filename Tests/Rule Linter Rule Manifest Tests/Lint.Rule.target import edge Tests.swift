@@ -65,7 +65,7 @@ extension `Lint.Rule Tests`.`target import edge Tests`.Fixture {
         let parsed = Lint.Source.parsed(
             from: text,
             file: Lint.Source.Name(manifestPath),
-            path: Lint.Source.Path("Package.swift")
+            path: Path::Path(stringLiteral: "Package.swift")
         )
         return Lint.Rule.`target import edge`.observe(parsed, .warning).findings
     }
@@ -387,7 +387,7 @@ extension `Lint.Rule Tests`.`target import edge Tests`.Unit {
         let parsed = Lint.Source.parsed(
             from: "import Anything\n",
             file: "Sources/A/File.swift",
-            path: Lint.Source.Path("Sources/A/File.swift")
+            path: Path::Path(stringLiteral: "Sources/A/File.swift")
         )
         #expect(Lint.Rule.`target import edge`.observe(parsed, .warning).findings.isEmpty)
     }

@@ -49,7 +49,7 @@ internal func unimportedProductSites(source: borrowing Lint.Source.Parsed) -> [L
             }
         } else {
             let base = (target.kind == .testTarget ? "Tests/" : "Sources/") + target.name + "/"
-            let paths = source.index.imports.keys.filter { $0.underlying.hasPrefix(base) }
+            let paths = source.index.imports.keys.filter { $0.portable.hasPrefix(base) }
             guard !paths.isEmpty else { continue }
             for path in paths { imported.formUnion((source.index.imports[path] ?? []).map(\.module)) }
         }

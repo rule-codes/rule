@@ -71,7 +71,7 @@ extension ManifestPackageSources {
     }
 
     package static func relative(_ source: borrowing Lint.Source.Parsed) -> Swift::String {
-        source.path.underlying.split(separator: "/", omittingEmptySubsequences: true).filter { $0 != "." }
+        source.path.portable.split(separator: "/", omittingEmptySubsequences: true).filter { $0 != "." }
             .joined(separator: "/")
     }
 
