@@ -59,6 +59,37 @@ extension `Lint.Rule Tests`.`do throws for typed catch Tests`.Unit {
     }
 
     @Test
+    func `a stated existential do over an untyped callee is permitted`() {
+        let source = """
+            func f() {
+                do throws(any Swift.Error) {
+                    try x()
+                } catch {
+                    print(error)
+                }
+            }
+            """
+        let findings = `Lint.Rule Tests`.`do throws for typed catch Tests`.findings(in: source)
+        #expect(findings.isEmpty)
+    }
+
+    @Test
+    func `a stated existential do over a callee the file declares typed is flagged`() {
+        let source = """
+            func load() throws(MyError) {}
+            func f() {
+                do throws(any Error) {
+                    try load()
+                } catch {
+                    print(error)
+                }
+            }
+            """
+        let findings = `Lint.Rule Tests`.`do throws for typed catch Tests`.findings(in: source)
+        #expect(findings.count == 1)
+    }
+
+    @Test
     func `do without try is not flagged`() {
         let source = """
             func f() {
