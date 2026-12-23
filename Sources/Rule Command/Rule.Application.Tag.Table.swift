@@ -56,8 +56,6 @@ extension Rule.Application.Tag.Table {
         return reasons
     }
 
-    var tags: [Rule.Application.Tag.Pin] { rows.filter(\.may).map(\.pin) }
-
     var wanted: [Rule.Application.Tag.Row] { rows.filter { $0.pin.role == .row } }
 
     var summary: Swift.String {

@@ -30,7 +30,9 @@ extension Rule.Application.Test {
             discussion: """
                 In release, with every trait on: when Package.swift declares a test target it first builds the sources \
                 and the tests as rule codes errors does, which names every compile error at once, and stops there when \
-                there is one; then swift test runs what was built. Without a test target it is swift build. The \
+                there is one; then swift test runs what was built. Without a test target it is swift build. After a failed \
+                build it names further errors for at most \(Rule.Application.Errors.Found.Bound.naming.components.seconds / 60) minutes, and not later than \
+                \(Rule.Application.Errors.Found.Bound.whole.components.seconds / 60) minutes after its start, and names each target it did not look at. The \
                 second package of tests follows when Tests/Package.swift is there. Each step \
                 writes its output line by line, so a test that hangs leaves a line that names it. The exit status is \
                 that of the first step that fails, or 0.
@@ -114,9 +116,10 @@ extension Rule.Application.Test {
         guard built.isEmpty else { return await count() }
         let manifest = try Rule::Rule.Composition.text(at: try Rule.Application.Compose.path("Package.swift"))
         let tests = File.System.Stat.exists(at: try Rule.Application.Compose.path("Tests/Package.swift"))
+        let started = Swift.ContinuousClock.now
         for step in Self.steps(manifest: manifest, tests: tests, limits: limits) {
             if step.arguments == Limits.build {
-                let found = try await Rule.Application.Errors.Found(in: step.directory)
+                let found = try await Rule.Application.Errors.Found(in: step.directory, bound: .init(started: started))
                 found.show()
                 if !found.isClean { Process.Exit.normal(1) }
                 continue

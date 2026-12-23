@@ -107,6 +107,7 @@ extension Rule.Counted.Standard {
         "ArraySlice": .init(parameters: ["Element"], requirements: []),
         "Set": .init(parameters: ["Element"], requirements: [.init(subject: "Element", protocols: ["Hashable"])]),
         "Dictionary": .init(parameters: ["Key", "Value"], requirements: [.init(subject: "Key", protocols: ["Hashable"])]),
+        "KeyValuePairs": .init(parameters: ["Key", "Value"], requirements: []),
         "Optional": .init(parameters: ["Wrapped"], requirements: []),
         "Result": .init(parameters: ["Success", "Failure"], requirements: [.init(subject: "Failure", protocols: ["Error"])]),
         "Range": .init(parameters: ["Bound"], requirements: [.init(subject: "Bound", protocols: ["Comparable"])]),
@@ -117,7 +118,8 @@ extension Rule.Counted.Standard {
         "Int": "1", "Int8": "1", "Int16": "1", "Int32": "1", "Int64": "1", "Int128": "1",
         "UInt": "1", "UInt8": "1", "UInt16": "1", "UInt32": "1", "UInt64": "1", "UInt128": "1",
         "Double": "1.5", "Float": "1.5", "Bool": "true", "Void": "()", "()": "()",
-        "String": "\"a\"", "Substring": "\"a\"", "Character": "\"a\"", "StaticString": "\"a\"", "Unicode.Scalar": "\"a\"", "CancellationError": "Swift.CancellationError()", "Hasher": "Swift.Hasher()",
+        "String": "\"a\"", "Substring": "\"a\"", "Character": "\"a\"", "StaticString": "\"a\"", "Unicode.Scalar": "\"a\"", "UnicodeScalar": "\"a\"", "IntegerLiteralType": "1",
+        "FloatLiteralType": "1.5", "CancellationError": "Swift.CancellationError()", "Hasher": "Swift.Hasher()",
         "SystemRandomNumberGenerator": "Swift.SystemRandomNumberGenerator()",
         "[UInt8]": "[1, 2, 3]", "[Int]": "[1, 2, 3]", "[String]": "[\"a\", \"b\"]",
     ]
