@@ -1,5 +1,6 @@
 import Product_Macro
 package import Rule
+internal import Standard_Library_Extensions
 
 extension Rule.Sweep.XUnit {
     @Memberwise

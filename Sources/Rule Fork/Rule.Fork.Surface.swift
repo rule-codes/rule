@@ -1,6 +1,7 @@
 package import Compiler
 package import Compiler_Symbol_Graph
 package import Rule
+internal import Standard_Library_Extensions
 internal import SwiftParser
 internal import SwiftSyntax
 internal import Text
