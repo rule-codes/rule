@@ -87,20 +87,28 @@ private func namingMacroExpansionShortNameUnescaped(
     return result
 }
 
+private func namingMacroExpansionShortNameAliases(in source: Swift::String) -> [Swift::String] {
+    source.matches(of: /typealias\s+(\w+)\s*=/).map { Swift::String($0.output.1) }
+}
+
 extension NamingMacroExpansionShortNameFinder {
 
     func walk(_ root: some SyntaxProtocol) {
+        var generated: [(literal: StringLiteralExprSyntax, source: Swift::String)] = []
         Lint.Syntax.walk(in: root) { node in
             if node.is(FunctionDeclSyntax.self) { return .skipChildren }
             guard let literal = node.as(StringLiteralExprSyntax.self) else { return .visitChildren }
             if namingMacroExpansionShortNameIsMessage(literal) { return .skipChildren }
-            let parsed = Parser.parse(source: namingMacroExpansionShortNameGeneratedSource(literal))
-            var reported: Swift::Set<Swift::String> = []
-            for name in NamingMacroExpansionShortNameTypeFinder.names(in: parsed)
+            generated.append((literal, namingMacroExpansionShortNameGeneratedSource(literal)))
+            return .skipChildren
+        }
+        let declared = Swift::Set(generated.flatMap { namingMacroExpansionShortNameAliases(in: $0.source) })
+        for (literal, source) in generated {
+            var reported = declared
+            for name in NamingMacroExpansionShortNameTypeFinder.names(in: Parser.parse(source: source))
             where reported.insert(name).inserted {
                 matches.append((literal: literal, name: name))
             }
-            return .skipChildren
         }
     }
 }

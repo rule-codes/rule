@@ -115,6 +115,23 @@ extension `Lint.Rule Tests`.`macro expansion short name Tests`.`Edge Case` {
     }
 
     @Test
+    func `an alias declared in another literal of the expansion is lawful`() {
+        let source = #"""
+            struct ValueMacro: PeerMacro {
+                static func expansion() -> [DeclSyntax] {
+                    var members: [String] = []
+                    members.append("\(access)typealias Value = \(type)")
+                    members.append("\(access)static var testValue: Value { \(value) }")
+                    members.append("static var other: Other { \(value) }")
+                    return []
+                }
+            }
+            """#
+        let findings = `Lint.Rule Tests`.`macro expansion short name Tests`.findings(in: source)
+        #expect(findings.map(\.message) == [namingMacroExpansionShortNameMessage("Other")])
+    }
+
+    @Test
     func `non macro expansion function is out of scope`() {
         let source = """
             struct Builder {

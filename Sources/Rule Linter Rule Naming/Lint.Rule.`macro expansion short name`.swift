@@ -70,6 +70,19 @@ extension Lint.Rule {
                 expectation: .findings(1)
             ),
             .init(
+                id: "macro expansion short name alias the expansion declares",
+                source: """
+                    struct KeyMacro: PeerMacro {
+                        static func expansion() -> [DeclSyntax] {
+                            let alias = "\\(access)typealias Value = \\(type)"
+                            return ["\\(raw: alias)\\nstatic var testValue: Value { \\(raw: value) }"]
+                        }
+                    }
+                    """,
+                path: "Sources/Key Macros/KeyMacro.swift",
+                expectation: .clean
+            ),
+            .init(
                 id: "macro expansion short name non macro code",
                 source: """
                     struct Builder {
