@@ -1,5 +1,6 @@
 package import Command
 import File_System
+import Git
 import Git_Client
 import Process
 package import Rule
