@@ -19,7 +19,10 @@ extension Lint.Rule {
 }
 
 internal func throwsDoCatchIsReported(_ node: DoStmtSyntax, typed: Swift::Set<Swift::String>) -> Swift::Bool {
-    if node.throwsClause != nil { return false }
+    if let clause = node.throwsClause {
+        guard let type = clause.type, ThrowsUntyped.isAnyError(type) else { return false }
+        return throwsDoCallsTypedCallee(node, typed: typed)
+    }
     guard !node.catchClauses.isEmpty else { return false }
     guard
         Lint.Syntax.contains(
@@ -65,6 +68,10 @@ internal func throwsIsTypedRethrow(_ node: DoStmtSyntax, typed: Swift::Set<Swift
         let enclosing = throwsEnclosingThrowsClause(of: Syntax(node)),
         let type = enclosing.type, !ThrowsUntyped.isAnyError(type)
     else { return false }
+    return !throwsDoCallsTypedCallee(node, typed: typed)
+}
+
+internal func throwsDoCallsTypedCallee(_ node: DoStmtSyntax, typed: Swift::Set<Swift::String>) -> Swift::Bool {
     var names: Swift::Set<Swift::String> = []
     var others: Swift::Set<Swift::String> = []
     for call in Lint.Syntax.collect(FunctionCallExprSyntax.self, in: node.body) {
@@ -77,7 +84,7 @@ internal func throwsIsTypedRethrow(_ node: DoStmtSyntax, typed: Swift::Set<Swift
         }
     }
     let own = throwsEnclosingFunctionName(of: Syntax(node))
-    return !names.contains { typed.contains($0) } && !others.contains { $0 != own && typed.contains($0) }
+    return names.contains { typed.contains($0) } || others.contains { $0 != own && typed.contains($0) }
 }
 
 private func throwsEnclosingFunctionName(of node: Syntax) -> Swift::String? {
