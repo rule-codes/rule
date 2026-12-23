@@ -25,6 +25,7 @@
 
     extension Rule.Source.Surface.Page {
         static let importing: Swift.Set<Swift.String> = ["foundation import", "platform framework import"]
+        static let inheriting: Swift.Set<Swift.String> = ["foundation import"]
         static let filing: Swift.Set<Swift.String> = ["extension file naming"]
         static let witnessing: Swift.Set<Swift.String> = ["existential parameter"]
 
@@ -42,7 +43,7 @@
                 return Self.witnessing.contains(rule) && witnesses(at: position, in: upstream)
             }
             let imported = walker.imports.first { Rule.Source.Surface.Declaration.holds($0.node, position) }
-            guard let imported, imported.exposed, let target else { return false }
+            guard let imported, imported.exposed || Self.inheriting.contains(rule), let target else { return false }
             return upstream.imports[target]?.contains(imported.module) ?? false
         }
     }

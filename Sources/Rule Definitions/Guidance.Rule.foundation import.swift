@@ -11,7 +11,8 @@
                     + "separately-declared `* Foundation Integration` subtarget that consumers opt into, never the main "
                     + "target; foundation-extensions' `Foundation Extensions` target is the one exception. A file of a "
                     + "package plugin (it imports `PackagePlugin`) is not reported: a plugin can take no package's "
-                    + "library, and `PluginContext` hands it Foundation's `URL`.",
+                    + "library, and `PluginContext` hands it Foundation's `URL`. In a fork, an import that the "
+                    + "same target of its upstream has at the stated baseline is not reported; one the fork added is.",
                 basis: .judgement("ARCH-LAYER-007"),
                 fix: nil,
                 applies: .always,

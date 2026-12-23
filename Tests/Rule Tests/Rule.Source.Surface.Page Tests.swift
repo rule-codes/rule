@@ -158,11 +158,19 @@
             #expect(!Self.passes("extension file naming", at: "public", in: "public import Foundation\n"))
         }
 
-        @Test func `a public import that the upstream has passes, and an internal or an own import is found`() {
+        @Test func `a Foundation import passes when the upstream's target has it, and an own one is found`() {
             #expect(Self.passes("foundation import", at: "Foundation", in: "public import Foundation\n"))
-            #expect(!Self.passes("foundation import", at: "Foundation", in: "internal import Foundation\n"))
+            #expect(Self.passes("foundation import", at: "Foundation", in: "internal import Foundation\n"))
+            #expect(Self.passes("foundation import", at: "Foundation", in: "import Foundation\n"))
+            #expect(!Self.passes("foundation import", at: "Foundation", in: "import FoundationNetworking\n"))
+            let shim = "Sources/Shim/Shim.swift"
+            #expect(!Self.passes("foundation import", at: "Foundation", in: "import Foundation\n", path: shim))
+        }
+
+        @Test func `a platform import passes only when it is public and the upstream has it`() {
             #expect(!Self.passes("platform framework import", at: "public", in: "public import UIKit\n"))
             #expect(Self.passes("platform framework import", at: "public", in: "public import Foundation\n"))
+            #expect(!Self.passes("platform framework import", at: "import", in: "import Foundation\n"))
         }
 
         @Test func `an empty target passes when the upstream has it`() {
