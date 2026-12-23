@@ -20,6 +20,8 @@ extension Rule.Application.Sweep {
         package var run: Swift.String
         package var deadline: Swift.Int
         package var container: Swift.String
+        package var tests: Swift.String
+        package var seccomp: Swift.String
 
         package init(
             shard: Swift.Int = 1,
@@ -28,7 +30,9 @@ extension Rule.Application.Sweep {
             census: Swift.String = "",
             run: Swift.String = "",
             deadline: Swift.Int = 18000,
-            container: Swift.String = ""
+            container: Swift.String = "",
+            tests: Swift.String = "",
+            seccomp: Swift.String = ""
         ) {
             self.shard = shard
             self.work = work
@@ -37,6 +41,8 @@ extension Rule.Application.Sweep {
             self.run = run
             self.deadline = deadline
             self.container = container
+            self.tests = tests
+            self.seccomp = seccomp
         }
     }
 }
@@ -56,10 +62,15 @@ extension Rule.Application.Sweep.Reports {
                 in the shape census record reads, and each command's output to <work>/reportlogs. With --census and \
                 --run, it also writes what census post sends: the interface to <work>/reports/interface/<name>.json \
                 and, with census report, the coverage and conformance records to <work>/reports/coverage and \
-                <work>/reports/conformances. A repository it reaches after --deadline seconds is notrun. With --container, the shard runs in that Docker \
+                <work>/reports/conformances. With --tests, the repositories it names and those below them in \
+                <work>/graph.json also get rule codes test --required --json, on the build coverage made (none when \
+                the coverage is notrun), and with --census and --run its record in <work>/reports/tests; it changes \
+                no line and no exit status. A repository it reaches after --deadline seconds is notrun. With --container, the shard runs in that Docker \
                 image (with the libraries the checks build against) at the same paths, and what it writes belongs to the \
                 user that runs the command; when a POSTGRES_HOST, _PORT, _USER, _PASSWORD or _DB variable is set, the \
-                container gets it and the host's network, so the tests reach that server. The exit \
+                container gets it and the host's network, so the tests reach that server. With --seccomp, the container has that \
+                profile, as the parts of a sweep have it, so that the io_uring tests run and coverage counts what they \
+                run. The exit \
                 status is 0 when the lines are written, 2 when the work directory could not be read.
                 """
         )
@@ -83,19 +94,36 @@ extension Rule.Application.Sweep.Reports {
                 placeholder: "image",
                 help: .init(abstract: "On Linux, run in this Docker image, with the working folder at its own path (default: here).")
             )
+            Command::Command.Option(
+                \.seccomp,
+                name: .long(.literal("seccomp")),
+                placeholder: "file",
+                help: .init(abstract: "With --container, the seccomp profile of the container (default: Docker's).")
+            )
+            Command::Command.Option(
+                \.tests,
+                name: .long(.literal("tests")),
+                placeholder: "names",
+                help: .init(abstract: "Count the tests of these repositories (separated by spaces) and of those below them.")
+            )
             Command::Command.Positional<Self, Swift.Int>(\.shard, name: "shard", placeholder: "shard", help: .init(abstract: "The shard, counted from 1."))
         }
+    }
+
+    package func contained(environment: [Swift.String]) -> Rule.Application.Sweep.Container {
+        .init(
+            image: container,
+            seccomp: seccomp,
+            packages: Rule.Application.Sweep.Container.reports,
+            naming: false,
+            environment: environment
+        )
     }
 
     package mutating func run() async throws(Rule::Rule.Error) {
         do throws(Rule::Rule.Error) {
             if !container.isEmpty {
-                let container = Rule.Application.Sweep.Container(
-                    image: container,
-                    packages: Rule.Application.Sweep.Container.reports,
-                    naming: false,
-                    environment: Rule.Application.Sweep.Container.passed { Environment.read($0) != nil }
-                )
+                let container = contained(environment: Rule.Application.Sweep.Container.passed { Environment.read($0) != nil })
                 Process.Exit.normal(try await container.run(CommandLine.arguments))
             }
             try await report()
@@ -126,6 +154,8 @@ extension Rule.Application.Sweep.Reports {
             conformances: "\(work)/conformances-\(shard).jsonl"
         )
         var written = (interface: "", coverage: "", conformances: "")
+        let counted = Self.counted(tests, work: work)
+        if !counted.isEmpty { try Rule.Application.Compose.make("\(records)/tests") }
         let started = Swift.ContinuousClock.now
         let end = started.advanced(by: .seconds(deadline))
         for name in names {
@@ -136,7 +166,17 @@ extension Rule.Application.Sweep.Reports {
                 let line = Rule::Rule.Sweep.Reports.notrun(name: name, sha: sha, detail: "the shard's time ran out before this repository")
                 lines = (line, line, line)
             } else {
-                lines = try await measure(name, head: head, rule: rule, census: census, fleet: fleet, logs: logs, build: build, records: records)
+                lines = try await measure(
+                    name,
+                    head: head,
+                    counting: counted.contains(name),
+                    rule: rule,
+                    census: census,
+                    fleet: fleet,
+                    logs: logs,
+                    build: build,
+                    records: records
+                )
             }
             written.interface += lines.interface.owned(by: head.owner).serialize() + "\n"
             written.coverage += lines.coverage.owned(by: head.owner).serialize() + "\n"
@@ -154,6 +194,7 @@ extension Rule.Application.Sweep.Reports {
     private func measure(
         _ name: Swift.String,
         head: Rule.Application.Sweep.Head,
+        counting: Swift.Bool,
         rule: Swift.String,
         census: Swift.String,
         fleet: Swift.String,
@@ -203,7 +244,51 @@ extension Rule.Application.Sweep.Reports {
                 if made.code != 0 { try Rule.Application.Compose.write(made.err, at: "\(logs)/\(name).\(kind).report.txt") }
             }
         }
+        if counting, Swift.String(coverage["state"]) != "notrun" {
+            do throws(Rule::Rule.Error) {
+                try await count(name, repository: repository, root: root, rule: rule, census: census, logs: logs, build: build, records: records)
+            } catch {
+                print("\(name): tests not counted: \(error)")
+            }
+        }
         return (interface, coverage, conformances)
+    }
+
+    private static func counted(_ tests: Swift.String, work: Swift.String) -> Swift.Set<Swift.String> {
+        let names = tests.split(separator: " ").map(Swift.String.init)
+        guard !names.isEmpty else { return [] }
+        do throws(Rule::Rule.Error) {
+            return Rule::Rule.Sweep.Reports.tested(names, in: try Rule.Application.Sweep.graph("\(work)/graph.json"))
+        } catch {
+            Console.Output.error("rule codes sweep reports: no tests are counted: \(error)\n")
+            return []
+        }
+    }
+
+    private func count(
+        _ name: Swift.String,
+        repository: Swift.String,
+        root: Swift.String,
+        rule: Swift.String,
+        census: Swift.String,
+        logs: Swift.String,
+        build: Swift.String,
+        records: Swift.String
+    ) async throws(Rule::Rule.Error) {
+        let started = Swift.ContinuousClock.now
+        let counted = try await Self.run([rule, "codes", "test", "--required", "--json", "--built", build], in: root)
+        try Rule.Application.Compose.write(counted.out, at: "\(logs)/\(name).tests.jsonl")
+        try Rule.Application.Compose.write(counted.err, at: "\(logs)/\(name).tests.txt")
+        print("\(name): tests counted in \((Swift.ContinuousClock.now - started).components.seconds) s, exit \(counted.code)")
+        guard !census.isEmpty, !run.isEmpty, !counted.out.isEmpty else { return }
+        let made = try await Self.run(
+            [
+                census, "report", "--kind", "tests", "--repository", repository, "--run", run, "--platform", "linux",
+                "--out", "\(records)/tests/\(name).json", root, "\(logs)/\(name).tests.jsonl",
+            ],
+            in: root
+        )
+        if made.code != 0 { try Rule.Application.Compose.write(made.err, at: "\(logs)/\(name).tests.report.txt") }
     }
 
     static func run(

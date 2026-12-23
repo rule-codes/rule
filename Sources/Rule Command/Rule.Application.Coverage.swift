@@ -198,7 +198,8 @@ extension Rule.Application.Coverage {
             Console.Output.error(
                 functions == nil ? "the tests gave no coverage record (swift test ended with \(failed))\n" : "the tests failed (swift test ended with \(failed))\n"
             )
-            for line in output.split(separator: "\n").suffix(20) { Console.Output.error(line + "\n") }
+            let failures = Rule.Application.Sweep.Failures.lines(output)
+            for line in failures.isEmpty ? output.split(separator: "\n").suffix(20).map(Swift.String.init) : failures { Console.Output.error(line + "\n") }
         }
         if json {
             print(

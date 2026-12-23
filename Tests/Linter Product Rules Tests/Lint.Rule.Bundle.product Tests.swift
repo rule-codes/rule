@@ -44,6 +44,7 @@ private let productRuleIDs: Swift::Set<Swift::String> = [
     "preconcurrency import",
     "xcode package reference",
     "live adapter in tests",
+    "area direction",
     "schema migration",
     "statement import",
     "test support sql",

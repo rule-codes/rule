@@ -1,5 +1,6 @@
 package import JSON
-internal import Rule
+package import Rule
+package import Rule_Composition
 
 extension Rule.Sweep {
     package enum Reports {}
@@ -45,6 +46,18 @@ extension Rule.Sweep.Reports {
             ? "no public value type"
             : "\(types) types: \(missing) possible and missing, \(redundant) declared and inferred, \(unknown) not asked"
         return line(name: name, sha: sha, state: state, detail: detail)
+    }
+
+    package static func tested(_ names: [Swift.String], in nodes: [Rule.Composition.Plan.Node]) -> Swift.Set<Swift.String> {
+        var dependencies: [Swift.String: [Swift.String]] = [:]
+        for node in nodes { dependencies[node.name] = node.dependencies }
+        var tested: Swift.Set<Swift.String> = []
+        var next = names
+        while let name = next.popLast() {
+            guard tested.insert(name).inserted else { continue }
+            next += dependencies[name] ?? []
+        }
+        return tested
     }
 
     package static func notrun(name: Swift.String, sha: Swift.String, detail: Swift.String) -> JSON {

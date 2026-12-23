@@ -46,6 +46,7 @@ extension Lint.Rule.Bundle {
         .enable(.`preconcurrency import`),
         .enable(.`xcode package reference`),
         .enable(.`live adapter in tests`),
+        .enable(.`area direction`),
     ]
 
     static let seams: [Lint.Rule.Configuration] = [

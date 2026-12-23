@@ -14,13 +14,14 @@ extension Rule.Application.Test {
     struct Required {
         let root: Swift.String
         let json: Swift.Bool
+        var build: Swift.String = ""
     }
 }
 
 extension Rule.Application.Test.Required {
-    static func here(json: Swift.Bool) throws(Rule::Rule.Error) -> Self {
+    static func here(json: Swift.Bool, build: Swift.String = "") throws(Rule::Rule.Error) -> Self {
         do throws(File.System.Canonical.Error) {
-            return .init(root: "\(try File.System.Canonical.resolve("."))", json: json)
+            return .init(root: "\(try File.System.Canonical.resolve("."))", json: json, build: build)
         } catch {
             throw .filesystem("cannot resolve the current directory: \(error)")
         }
@@ -28,7 +29,7 @@ extension Rule.Application.Test.Required {
 
     func report() async throws(Rule::Rule.Error) {
         let started = Swift.ContinuousClock.now
-        let graphs = try await Rule.Application.Unused.graphs(build: ".build", access: "package")
+        let graphs = try await Rule.Application.Unused.graphs(build: build.isEmpty ? ".build" : build, access: "package")
         let dumped = Swift.ContinuousClock.now
         let report = try await compared(graphs, isProduct: try await isProduct())
         let ended = Swift.ContinuousClock.now
@@ -45,7 +46,7 @@ extension Rule.Application.Test.Required {
         for directory in try Rule.Application.Sweep.Graph.entries(of: "\(root)/Sources") where directory.hasSuffix("Test Support") {
             tests.merge(try texts(under: "Sources/\(directory)")) { first, _ in first }
         }
-        let stores = [".build/out/v5", ".build/debug/index/store/v5", ".build/release/index/store/v5", "Tests/.build/out/v5"].map { "\(root)/\($0)" }
+        let stores = Self.stores(root: root, build: build)
         let present = try stores.filter { store throws(Rule::Rule.Error) in File(try Rule.Application.Compose.path("\(store)/units")).stat.isDirectory }
         guard !present.isEmpty else { throw .unmeasured("the build wrote no index: none of \(stores.joined(separator: ", ")) is there") }
         var units: [(store: Swift.String, unit: Rule::Rule.Index.Unit)] = []
@@ -66,6 +67,13 @@ extension Rule.Application.Test.Required {
             isProduct: isProduct
         )
         return .init(input, laws: try await Self.laws(of: input, units: units))
+    }
+
+    static func stores(root: Swift.String, build: Swift.String) -> [Swift.String] {
+        let own = build.isEmpty ? ".build" : build
+        let scratch = own.hasPrefix("/") ? own : "\(root)/\(own)"
+        let tests = build.isEmpty ? "\(root)/Tests/.build" : "\(scratch)/tests"
+        return ["\(scratch)/out/v5", "\(scratch)/debug/index/store/v5", "\(scratch)/release/index/store/v5", "\(tests)/out/v5"]
     }
 
     func texts(under directory: Swift.String) throws(Rule::Rule.Error) -> [Swift.String: Swift.String] {
