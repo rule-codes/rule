@@ -1762,4 +1762,153 @@
             #expect(plan.values.contains { $0.type == "KeyValuePairs<String, Int>" }, "\(plan.values.map(\.type))")
         }
     }
+
+    extension `Rule.Counted Tests` {
+        @Test func `an accessor type only a static property of another type returns is called on that property`() {
+            let source = """
+                public enum Numeric {
+                    public enum Math {
+                        public struct Accessor<T> {
+                            package init() {}
+                        }
+                    }
+                }
+                extension Numeric.Math.Accessor where T == Double {
+                    public func sine(_ x: Double) -> Double { x }
+                }
+                extension Swift::Double {
+                    public static var math: Numeric.Math.Accessor<Double> { .init() }
+                }
+                """
+            let types = Rule.Counted.types(in: source)
+            let plan = Rule.Counted.plan(Rule.Counted.declarations(in: source), types: types)
+            #expect(plan.values.contains { $0.expression == "Swift::Double.math" }, "\(plan.values.map(\.expression))")
+            #expect(plan.calls.contains { $0.declaration == "Numeric.Math.Accessor.sine(_:)" }, "\(plan.refusals.map(\.reason))")
+        }
+
+        @Test func `an operation type only a property of another type returns is made through a value of that type`() {
+            let source = """
+                public struct Disk {
+                    public init() {}
+                }
+                extension Disk {
+                    public struct Copy {
+                        internal init(_ disk: Disk) {}
+                        public func run() -> Int { 0 }
+                    }
+                    public var copy: Copy { Copy(self) }
+                }
+                """
+            let types = Rule.Counted.types(in: source)
+            let plan = Rule.Counted.plan(Rule.Counted.declarations(in: source), types: types)
+            #expect(plan.values.contains { $0.type == "Disk.Copy" && $0.expression.hasSuffix(".copy") }, "\(plan.values.map(\.expression))")
+            #expect(plan.calls.contains { $0.declaration == "Disk.Copy.run()" }, "\(plan.refusals.map(\.reason))")
+        }
+
+        @Test func `two types that only return each other have no value`() {
+            let source = """
+                public struct Left {
+                    public var right: Right { fatalError() }
+                }
+                public struct Right {
+                    public var left: Left { fatalError() }
+                }
+                """
+            let types = Rule.Counted.types(in: source)
+            let plan = Rule.Counted.plan(Rule.Counted.declarations(in: source), types: types)
+            #expect(plan.calls.isEmpty, "\(plan.values.map(\.expression))")
+        }
+
+        @Test func `a noncopyable value a property lends is not kept, and a literal comes before a member of another type`() {
+            let source = """
+                public struct Buffer {
+                    public init() {}
+                    public var view: View { fatalError() }
+                    public var name: Name { fatalError() }
+                }
+                public struct View: ~Copyable {
+                    public func length() -> Int { 0 }
+                }
+                public struct Name: ExpressibleByStringLiteral {
+                    public init(stringLiteral value: String) {}
+                    public func length() -> Int { 0 }
+                }
+                """
+            let types = Rule.Counted.types(in: source)
+            let plan = Rule.Counted.plan(Rule.Counted.declarations(in: source), types: types)
+            #expect(!plan.calls.contains { $0.declaration == "View.length()" }, "\(plan.values.map(\.expression))")
+            #expect(!plan.values.contains { $0.expression.hasSuffix(".name") }, "\(plan.values.map(\.expression))")
+        }
+
+        @Test func `a generic operation type is taken from the property whose type has the arguments asked for`() {
+            let source = """
+                public enum Decimal {}
+                extension Decimal {
+                    public struct Operation<Value> {
+                        internal init(_ base: Value) {}
+                    }
+                    public struct Narrow {
+                        public init() {}
+                    }
+                    public struct Wide {
+                        public init() {}
+                    }
+                }
+                extension Decimal.Operation where Value == Decimal.Narrow {
+                    public func add() -> Int { 0 }
+                }
+                extension Decimal.Operation where Value == Decimal.Wide {
+                    public func subtract() -> Int { 0 }
+                }
+                extension Decimal.Narrow {
+                    public var operation: Decimal.Operation<Self> { Decimal.Operation(self) }
+                }
+                extension Decimal.Wide {
+                    public var operation: Decimal.Operation<Self> { Decimal.Operation(self) }
+                }
+                """
+            let types = Rule.Counted.types(in: source)
+            let plan = Rule.Counted.plan(Rule.Counted.declarations(in: source), types: types)
+            #expect(plan.calls.count { $0.declaration.hasPrefix("Decimal.Operation.") } == 2, "\(plan.refusals.map(\.reason)) \(plan.values.map(\.expression))")
+        }
+
+        @Test func `an operation type nested in a generic type is made through a value of the generic type`() {
+            let source = """
+                public struct Complex<Scalar> {
+                    public init(_ real: Scalar) {}
+                }
+                extension Complex {
+                    public struct Math {
+                        internal init() {}
+                    }
+                    public var math: Math { Math() }
+                }
+                extension Complex.Math {
+                    public struct Root {
+                        internal init() {}
+                        public func square() -> Int { 0 }
+                    }
+                    public var root: Root { Root() }
+                }
+                """
+            let types = Rule.Counted.types(in: source)
+            let plan = Rule.Counted.plan(Rule.Counted.declarations(in: source), types: types)
+            #expect(plan.calls.contains { $0.declaration == "Complex.Math.Root.square()" }, "\(plan.refusals.map(\.reason)) \(plan.values.map(\.expression))")
+            #expect(plan.values.contains { $0.type == "Complex<Swift.Int>.Math.Root" || $0.type == "Complex<Int>.Math.Root" }, "\(plan.values.map(\.type))")
+        }
+
+        @Test func `a generic wrapper whose argument is a standard type with a conformance of the package is made`() {
+            let source = """
+                public protocol View {}
+                extension String: View {}
+                public struct Styled<Base: View> {
+                    public init(base: Base) {}
+                    public func color() -> Int { 0 }
+                }
+                """
+            let types = Rule.Counted.types(in: source)
+            let plan = Rule.Counted.plan(Rule.Counted.declarations(in: source), types: types)
+            #expect(plan.calls.contains { $0.declaration == "Styled.color()" }, "\(plan.refusals.map(\.reason))")
+        }
+    }
 #endif
