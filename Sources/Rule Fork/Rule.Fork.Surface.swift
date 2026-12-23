@@ -130,7 +130,8 @@
         ) -> [Swift.String] {
             var differences: [Swift.String] = []
             if upstream.kind != fork.kind { differences.append("the kind is \(fork.kind), upstream \(upstream.kind)") }
-            if upstream.access != fork.access { differences.append("the access is \(fork.access), upstream \(upstream.access)") }
+            let access = (upstream: indices.upstream.access(of: upstream), fork: indices.fork.access(of: fork))
+            if access.upstream != access.fork { differences.append("the access is \(access.fork), upstream \(access.upstream)") }
             if upstream.spi != fork.spi { differences.append(fork.spi ? "it is SPI, upstream not" : "it is not SPI, upstream is") }
             if Self.meaning(of: upstream, on: sides.upstream) != Self.meaning(of: fork, on: sides.fork) {
                 differences.append("the declaration differs")
@@ -153,6 +154,10 @@
             var text = Self.existential(symbol.signature.replacing("@frozen", with: ""))
             let words = symbol.declaration.split { !($0.isLetter || $0.isNumber || $0 == "_" || $0 == "@") }
             if words.contains("var"), !text.contains("{") { text += "{getset}" }
+            if words.contains("let"), !text.contains("{"), let range = text.firstRange(of: "staticlet") {
+                text = text[..<range.lowerBound] + "staticvar" + text[range.upperBound...] + "{get}"
+            }
+            if side.declares(symbol) { text = text.replacing(/#file(?![A-Za-z])/, with: side.concise ? "#fileID" : "#filePath") }
             guard words.contains("async"), words.contains("func") || words.contains("init") else { return text }
             var mark = Self.marks.first(where: { text.contains($0) }) ?? ""
             for explicit in Self.marks { text = text.replacing(explicit, with: "") }

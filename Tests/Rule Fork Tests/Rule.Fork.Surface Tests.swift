@@ -136,6 +136,46 @@
             #expect(Surface.gaps(upstream: stored, fork: [Self.graph([Self.value("var value: Int { get }")])]).count == 1)
         }
 
+        @Test func `open on a member of an extension is public, unless the member is @objc or its class is the package's own`() {
+            func member(_ access: Swift.String, _ identifier: Swift.String) -> [Symbol.Graph] {
+                let parent = Symbol.Relationship(kind: "memberOf", source: identifier, target: "s:3BoxAAV")
+                return [Self.graph([Self.value("var value: Int { get }", identifier: identifier, access: access)], [parent])]
+            }
+            func own(_ access: Swift.String) -> [Symbol.Graph] {
+                [Self.graph([Self.box])] + member(access, "s:3BoxAAV5valueSivp")
+            }
+            let swift = "s:3BoxAAV5OtherE5valueSivp"
+            let clang = "c:@CM@Other@@objc(cs)Box(py)value"
+            #expect(Surface.gaps(upstream: member("open", swift), fork: member("public", swift)).isEmpty)
+            #expect(Surface.gaps(upstream: member("open", clang), fork: member("public", clang)).map(\.message) == ["the access is public, upstream open"])
+            #expect(Surface.gaps(upstream: own("open"), fork: own("public")).map(\.message) == ["the access is public, upstream open"])
+        }
+
+        @Test func `a static let equals a static property to get only, and not one to get and set`() {
+            let stored = [Self.graph([Self.value("static let value: Int")])]
+            #expect(Surface.gaps(upstream: stored, fork: [Self.graph([Self.value("static var value: Int { get }")])]).isEmpty)
+            #expect(Surface.gaps(upstream: stored, fork: [Self.graph([Self.value("static var value: Int { get set }")])]).count == 1)
+            #expect(Surface.gaps(upstream: [Self.graph([Self.value("let value: Int")])], fork: [Self.graph([Self.value("var value: Int { get }")])]).count == 1)
+        }
+
+        @Test func `a default of #file is compared as what its package's language mode makes it`() {
+            func check(_ file: Swift.String) -> [Symbol.Graph] {
+                [Self.graph([Self.function("func check(file: StaticString = \(file), line: UInt = #line)")])]
+            }
+            let modes = (upstream: Surface.Side(roots: ["/box"]), fork: Surface.Side(concise: true, roots: ["/box"]))
+            #expect(Surface.gaps(upstream: check("#file"), fork: check("#filePath"), sides: modes).isEmpty)
+            #expect(Surface.gaps(upstream: check("#file"), fork: check("#file"), sides: modes).map(\.message) == ["the declaration differs"])
+            #expect(Surface.gaps(upstream: check("#file"), fork: check("#fileID"), sides: modes).count == 1)
+            #expect(Surface.gaps(upstream: check("#file"), fork: check("#fileID"), sides: (modes.fork, modes.fork)).isEmpty)
+        }
+
+        @Test func `a manifest's language modes, else its tools version, say what #file is`() {
+            #expect(!Surface.Side.concise(manifest: "// swift-tools-version:6.0\nlet package = Package(name: \"Box\", swiftLanguageModes: [.v5])"))
+            #expect(Surface.Side.concise(manifest: "// swift-tools-version: 6.4\nlet package = Package(name: \"Box\", swiftLanguageModes: [.v6])"))
+            #expect(Surface.Side.concise(manifest: "// swift-tools-version: 6.0\nlet package = Package(name: \"Box\")"))
+            #expect(!Surface.Side.concise(manifest: "// swift-tools-version:5.9\nlet package = Package(name: \"Box\")"))
+        }
+
         @Test func `a bare protocol type is the same existential as one spelled with any`() {
             func assert(_ declaration: Swift.String, _ signature: Swift.String, identifier: Swift.String = "s:3Box6assertyyF") -> Symbol {
                 Symbol(identifier: identifier, kind: "func", components: ["assert()"], declaration: declaration, signature: signature)

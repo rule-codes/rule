@@ -167,10 +167,7 @@
                 }
             }
             var sides = try await Rule.Application.Compose.blocking { () throws(Rule::Rule.Error) in
-                (
-                    upstream: Rule::Rule.Fork.Surface.Side(nonsending: try Self.nonsending(clone), roots: [clone]),
-                    fork: Rule::Rule.Fork.Surface.Side(nonsending: try Self.nonsending(package), roots: [package, checkout])
-                )
+                (upstream: try Self.side(of: clone, roots: [clone]), fork: try Self.side(of: package, roots: [package, checkout]))
             }
             let theirs = try await graphs(of: clone, named: "upstream", side: sides.upstream, logs: logs)
             let ours = try await graphs(of: package, named: "fork", side: sides.fork, logs: logs)
@@ -198,9 +195,13 @@
             return (written + readme, work, failed)
         }
 
-        static func nonsending(_ directory: Swift.String) throws(Rule::Rule.Error) -> Swift.Bool {
-            try Rule::Rule.Composition.text(at: try Rule.Application.Compose.path("\(directory)/Package.swift"))
-                .contains("enableUpcomingFeature(\"NonisolatedNonsendingByDefault\")")
+        static func side(of directory: Swift.String, roots: [Swift.String]) throws(Rule::Rule.Error) -> Rule::Rule.Fork.Surface.Side {
+            let manifest = try Rule::Rule.Composition.text(at: try Rule.Application.Compose.path("\(directory)/Package.swift"))
+            return Rule::Rule.Fork.Surface.Side(
+                nonsending: manifest.contains("enableUpcomingFeature(\"NonisolatedNonsendingByDefault\")"),
+                concise: Rule::Rule.Fork.Surface.Side.concise(manifest: manifest),
+                roots: roots
+            )
         }
 
         static func text(_ path: Swift.String) -> Swift.String? {
