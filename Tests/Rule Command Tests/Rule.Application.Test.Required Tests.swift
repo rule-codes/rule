@@ -308,5 +308,18 @@
             let product = try await Self.report("product", sources: sources, tests: tests, isProduct: true)
             #expect(Self.lines(product) == ["View.render(), law: met by part", "price(_:), example: unmet"])
         }
+
+        @Test
+        func `the graphs of a count are those of every Swift target that is no test`() throws {
+            let described = """
+                {"targets": [
+                    {"type": "library", "module_type": "SwiftTarget", "c99name": "Kit_Test_Support"},
+                    {"type": "test", "module_type": "SwiftTarget", "c99name": "Kit_Tests"},
+                    {"type": "library", "module_type": "ClangTarget", "c99name": "CKit"},
+                    {"type": "executable", "module_type": "SwiftTarget", "c99name": "Kit"}
+                ]}
+                """
+            #expect(try Rule.Application.Test.Required.modules(described: described) == ["Kit", "Kit_Test_Support"])
+        }
     }
 #endif

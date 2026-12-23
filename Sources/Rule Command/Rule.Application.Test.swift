@@ -45,7 +45,8 @@ extension Rule.Application.Test {
 
                 With --built, --required builds and tests nothing: it compares on what a debug build of the tests \
                 already wrote into that build directory, as rule codes coverage --build does (the package of tests \
-                at Tests/Package.swift in its tests folder).
+                at Tests/Package.swift in its tests folder), and extracts the symbol graphs from the modules there, so \
+                nothing is built a second time.
 
                 --limits builds the tests and then calls their runners itself, on Linux, one test at a time, and \
                 prints one line for each finding: the rule, what it is about, the file and line where known, and \

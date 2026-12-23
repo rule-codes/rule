@@ -220,27 +220,27 @@ extension Rule.Application.Fork.Surface {
 
     static let extract = ["symbolgraph-extract", "-include-spi-symbols", "-minimum-access-level", "public", "-skip-synthesized-members"]
 
-    static func products(of directory: Swift.String) -> [Swift.String] {
-        let products = "\(directory)/.build/out/Products"
+    static func products(in build: Swift.String) -> [Swift.String] {
+        let products = "\(build)/out/Products"
         do throws(Rule::Rule.Error) {
             let entries = try Rule.Application.Sweep.Graph.entries(of: products)
             return entries.filter { $0.hasPrefix("Debug") }.sorted().map { "\(products)/\($0)" }
         } catch {
-            return ["\(directory)/.build/debug/Modules", "\(directory)/.build/debug"]
+            return ["\(build)/debug/Modules", "\(build)/debug"]
         }
     }
 
-    static func clang(of directory: Swift.String) -> [Swift.String] {
+    static func clang(of directory: Swift.String, build: Swift.String) -> [Swift.String] {
         func entries(_ path: Swift.String) -> [Swift.String] {
             Self.entries(of: path).sorted().map { "\(path)/\($0)" }
         }
         var maps: [Swift.String] = []
-        let packages = [directory] + entries("\(directory)/.build/checkouts")
+        let packages = [directory] + entries("\(build)/checkouts")
         for target in packages.flatMap({ entries("\($0)/Sources") }) {
             maps += entries("\(target)/include").filter { $0.hasSuffix("/module.modulemap") }
         }
         let includes = maps.map { Swift.String($0.dropLast("/module.modulemap".count)) }
-        for generated in entries("\(directory)/.build/out/Intermediates.noindex") where generated.contains("/GeneratedModuleMaps") {
+        for generated in entries("\(build)/out/Intermediates.noindex") where generated.contains("/GeneratedModuleMaps") {
             maps += entries(generated).filter { $0.hasSuffix(".modulemap") }
         }
         return maps.flatMap { ["-Xcc", "-fmodule-map-file=\($0)"] } + includes.flatMap { ["-Xcc", "-I\($0)"] }
@@ -255,8 +255,8 @@ extension Rule.Application.Fork.Surface {
         let dumped = try await graphs(of: directory, named: name, logs: logs)
         let written = "\(logs)/\(name)-spi"
         try await Rule.Application.Compose.blocking { () throws(Rule::Rule.Error) in try Rule.Application.Compose.make(written) }
-        let products = Self.products(of: directory)
-        let includes = products.flatMap { ["-I", $0] } + Self.clang(of: directory)
+        let products = Self.products(in: "\(directory)/.build")
+        let includes = products.flatMap { ["-I", $0] } + Self.clang(of: directory, build: "\(directory)/.build")
         let importable = Swift.Set(products.flatMap { Self.entries(of: $0) })
         for module in Swift.Set(dumped.map(\.module)).sorted() where importable.contains("\(module).swiftmodule") {
             let log = "\(logs)/\(name)-spi-\(module).log"

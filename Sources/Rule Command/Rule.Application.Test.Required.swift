@@ -29,12 +29,12 @@ extension Rule.Application.Test.Required {
 
     func report() async throws(Rule::Rule.Error) {
         let started = Swift.ContinuousClock.now
-        let graphs = try await Rule.Application.Unused.graphs(build: build.isEmpty ? ".build" : build, access: "package")
-        let dumped = Swift.ContinuousClock.now
+        let graphs = build.isEmpty ? try await Rule.Application.Unused.graphs(build: ".build", access: "package") : try await extracted()
+        let read = Swift.ContinuousClock.now
         let report = try await compared(graphs, isProduct: try await isProduct())
         let ended = Swift.ContinuousClock.now
         show(report)
-        Console.Output.error("rule codes test --required: symbol graph \(dumped - started), comparison \(ended - dumped)\n")
+        Console.Output.error("rule codes test --required: symbol graph \(read - started), comparison \(ended - read)\n")
     }
 
     func compared(_ graphs: [Compiler.Symbol.Graph], isProduct: Swift.Bool) async throws(Rule::Rule.Error) -> Rule::Rule.Required.Report {
@@ -67,6 +67,47 @@ extension Rule.Application.Test.Required {
             isProduct: isProduct
         )
         return .init(input, laws: try await Self.laws(of: input, units: units))
+    }
+
+    func extracted() async throws(Rule::Rule.Error) -> [Compiler.Symbol.Graph] {
+        let text = try Rule.Application.Rename.text(at: Rule.Application.Compose.path("\(root)/Package.swift"))
+        let scratch = build.hasPrefix("/") ? build : "\(root)/\(build)"
+        let nested = File(try Rule.Application.Compose.path("\(root)/Tests/Package.swift")).stat.isFile
+        let compiled = Rule.Application.Coverage.suites(manifest: text, nested: nested, build: scratch).first?.arguments.last ?? scratch
+        let described = try await Rule.Application.Sweep.Lint.run(["swift", "package", "--package-path", root, "--scratch-path", compiled, "describe", "--type", "json"])
+        guard described.code == 0 else { throw .unmeasured("swift package describe failed: \(described.err.suffix(400))") }
+        let modules = try Self.modules(described: described.out)
+        let includes =
+            Rule.Application.Fork.Surface.products(in: compiled).flatMap { ["-I", $0] }
+            + Rule.Application.Fork.Surface.clang(of: root, build: compiled)
+        let written = "\(scratch)/required/graphs"
+        Rule.Application.Sweep.remove(written)
+        try Rule.Application.Compose.make(written)
+        for module in modules {
+            let run = try await Rule.Application.Sweep.Lint.run(
+                [
+                    "swift", "symbolgraph-extract", "-module-name", module, "-output-dir", written, "-minimum-access-level", "package",
+                    "-skip-synthesized-members", "-omit-extension-block-symbols",
+                ] + includes
+            )
+            guard run.code == 0 else {
+                throw .unmeasured("no symbol graph of \(module) from what \(compiled) holds: \(run.err.suffix(400))")
+            }
+        }
+        return try Rule.Application.Unused.graphs(in: written)
+    }
+
+    static func modules(described: Swift.String) throws(Rule::Rule.Error) -> [Swift.String] {
+        let package: JSON
+        do throws(JSON.Error) {
+            package = try JSON.parse(described)
+        } catch {
+            throw .unmeasured("cannot read what swift package describe printed: \(error)")
+        }
+        return (package["targets"].array ?? [])
+            .filter { Swift.String($0["type"]) != "test" && Swift.String($0["module_type"]) == "SwiftTarget" }
+            .map { Swift.String($0["c99name"]) }
+            .sorted()
     }
 
     static func stores(root: Swift.String, build: Swift.String) -> [Swift.String] {
