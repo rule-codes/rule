@@ -258,6 +258,21 @@
             )
         }
 
+        @Test func `an error that Xcode writes before its file is of the member too`() throws {
+            let composition = try Rule.Composition([`Rule.Composition Tests`.optics(), `Rule.Composition Tests`.prisms()])
+            let output = """
+                error: clang dependency scanning failure:
+                error: /checkouts/prisms/Sources/Prism/Prism.swift:3:12 unable to resolve module dependency: 'Glibc'
+                error: /elsewhere/Other.swift:1:1 not a member's file
+                error: /checkouts/prisms/Sources/Prism/Prism.swift names no line
+                """
+            #expect(
+                composition.failures(in: output, root: "/fleet/composed") == [
+                    .init(member: "prisms", inTests: false, message: "prisms/Sources/Prism/Prism.swift:3:12: error: unable to resolve module dependency: 'Glibc'")
+                ]
+            )
+        }
+
         @Test func `a compiler that crashes names the member of the first file it compiled`() throws {
             let composition = try Rule.Composition([`Rule.Composition Tests`.optics(), `Rule.Composition Tests`.prisms()])
             let output = """

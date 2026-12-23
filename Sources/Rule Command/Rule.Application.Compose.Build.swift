@@ -287,13 +287,15 @@
             among members: [Rule::Rule.Composition.Member]
         ) {
             var leaving: [Package.Name] = []
-            let unresolved = "Unable to resolve module dependency"
-            let first = failures.filter { !$0.message.contains(unresolved) }
-            let then = failures.filter { $0.message.contains(unresolved) }
+            func unresolved(_ failure: Rule::Rule.Composition.Failure) -> Swift.Bool {
+                failure.message.lowercased().contains("unable to resolve module dependency")
+            }
+            let first = failures.filter { !unresolved($0) }
+            let then = failures.filter(unresolved)
             let named = Dictionary(members.map { ($0.name, $0) }, uniquingKeysWith: { first, _ in first })
             for failure in first + then {
                 guard let member = named[failure.member] else { continue }
-                if failure.message.contains(unresolved),
+                if unresolved(failure),
                     leaving.contains(where: { leaving in
                         Rule::Rule.Composition.dependents(of: [leaving], among: members).contains(
                             member.name

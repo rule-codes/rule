@@ -29,6 +29,8 @@
             var results: [Sweep::Sweep.Result] = []
             var mirrors: Swift.String = ""
             var linking: [Swift.String] = []
+            var measuring: Rule.Application.Sweep.Measuring? = nil
+            let check: Swift.String
 
             init(_ command: Rule.Application.Sweep.Package) throws(Rule::Rule.Error) {
                 self.command = command
@@ -48,6 +50,7 @@
                 for node in try Rule.Application.Sweep.graph("\(work)/graph.json") { graph[node.name] = node }
                 self.graph = graph
                 self.tool = .init(platform: command.platform)
+                self.check = Rule.Application.Sweep.Measuring.check(.package, [command.platform] + command.flags)
             }
         }
     }
@@ -408,7 +411,13 @@
                 part: plan.id,
                 platform: command.platform,
                 testing: testSeconds.map { Cardinal(UInt(clamping: $0)) },
-                seconds: seconds.map { Cardinal(UInt(clamping: $0)) }
+                seconds: seconds.map { Cardinal(UInt(clamping: $0)) },
+                measurement: measuring?.measurement(
+                    of: name,
+                    check: check,
+                    roots: ["\(work)/fleet/\(name)", "\(work)/fleet/\(name)/Tests"],
+                    checkouts: "\(scratch)/checkouts"
+                )
             ).proved(by: proof)
             results.append(result)
             print("\(result.state) \(name) \(result.detail.prefix(200))")
@@ -421,8 +430,9 @@
             try Rule.Application.Compose.make(logs)
             try Rule.Application.Compose.make(fleet)
             let version = try await tool.swift(["--version"], in: File.Directory(try Rule.Application.Compose.path(work)), log: "\(logs)/swift.txt")
-            let swift = version.text.split(separator: "\n").first { $0.lowercased().contains("swift version") }.map(Swift.String.init) ?? ""
-            let toolchain = Sweep::Sweep.Toolchain(part: plan.id, swift: swift, image: command.image)
+            let measuring = Rule.Application.Sweep.Measuring(graph: graph, version: version.text, machine: command.image)
+            self.measuring = measuring
+            let toolchain = Sweep::Sweep.Toolchain(part: plan.id, swift: measuring.compiler, image: command.image)
             try Rule.Application.Compose.write(toolchain.json.serialize() + "\n", at: "\(work)/toolchain-\(plan.id).json")
             if command.platform == "embedded" {
                 let target = try await tool.swift(["-print-target-info"], in: File.Directory(try Rule.Application.Compose.path(work)), log: "\(logs)/target.json")

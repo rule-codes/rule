@@ -3,6 +3,8 @@
     package import Command
     import Console
     import File_System
+    import Git
+    import Git_Client
     import JSON
     import Process
     package import Rule
@@ -113,6 +115,11 @@
             return nodes.map { node in
                 var node = node
                 node.dependencies = node.dependencies.filter(known.contains)
+                node.nested = node.nested.filter(known.contains)
+                node.outside = node.outside.filter { repository in
+                    let parts = repository.split(separator: "/").map(Swift.String.init)
+                    return !(parts.count == 2 && organizations.contains(parts[0]) && known.contains(parts[1]))
+                }
                 return node
             }
         }
@@ -126,11 +133,21 @@
         ) throws(Rule::Rule.Error) -> Rule::Rule.Composition.Plan.Node {
             let root = "\(fleet)/\(name)"
             var named: Swift.Set<Swift.String> = []
+            var outside: Swift.Set<Swift.String> = []
             for entry in try entries(of: root) where entry.hasPrefix("Package") && entry.hasSuffix(".swift") {
                 let text = try Rule::Rule.Composition.text(at: try Rule.Application.Compose.path("\(root)/\(entry)"))
                 named.formUnion(Rule::Rule.Composition.repositories(of: organizations, namedIn: text))
+                outside.formUnion(Rule::Rule.Composition.repositories(namedIn: text))
             }
             named.remove(name)
+            var nested: Swift.Set<Swift.String> = []
+            let tests = try Rule.Application.Compose.path("\(root)/Tests/Package.swift")
+            if File.System.Stat.exists(at: tests) {
+                let text = try Rule::Rule.Composition.text(at: tests)
+                nested = Rule::Rule.Composition.repositories(of: organizations, namedIn: text)
+                nested.remove(name)
+                outside.formUnion(Rule::Rule.Composition.repositories(namedIn: text))
+            }
             return .init(
                 name: name,
                 kind: row?.kind.flatMap(Rule::Rule.Kind.init(name:)),
@@ -138,8 +155,21 @@
                 dependencies: named.sorted(),
                 sha: sha,
                 platforms: row?.platforms ?? [],
-                target: row?.embeddedTarget ?? ""
+                target: row?.embeddedTarget ?? "",
+                content: try content(of: sha, in: root),
+                nested: nested.sorted(),
+                outside: outside.sorted()
             )
+        }
+
+        static func content(of sha: Swift.String, in root: Swift.String) throws(Rule::Rule.Error) -> Swift.String {
+            guard let commit = Git.Object.ID(rawValue: sha) else { return sha }
+            let path = try Rule.Application.Compose.path(root)
+            do throws(Git.Client.Error) {
+                return try Git.Client().tree(of: commit, at: path).description
+            } catch {
+                throw .repository("cannot read the content of \(root) at \(sha): \(error)")
+            }
         }
 
         static func entries(of directory: Swift.String) throws(Rule::Rule.Error) -> [Swift.String] {

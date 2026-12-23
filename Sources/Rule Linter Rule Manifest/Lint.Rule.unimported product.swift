@@ -23,11 +23,14 @@
         let manifest = PackageTargetImportEdgeManifestVisitor(tree: source.tree).manifest
         var members: [Swift::String: Swift::Set<Swift::String>] = [:]
         var macros: Swift::Set<Swift::String> = []
+        var packages: [Swift::String: (root: Swift::String, targets: [Manifest.Target])] = [:]
         let manifests = onDisk ? packageTargetImportEdgeDependencyManifests(root: root, manifest: manifest).paths : []
         for path in manifests {
             guard let text = Lint.Rule.Scope.File.text(at: path) else { continue }
             let dependency = PackageTargetImportEdgeManifestVisitor(tree: Parser.parse(source: text)).manifest
             for (product, targets) in dependency.products { members[product, default: []].formUnion(targets) }
+            let package = (root: Swift::String(path.dropLast("/Package.swift".count)), targets: dependency.targets)
+            for target in dependency.targets { packages[packageTargetImportEdgeNormalize(target.name)] = package }
             for target in dependency.targets where target.kind == .macro {
                 macros.insert(packageTargetImportEdgeNormalize(target.name))
             }
@@ -67,6 +70,10 @@
                 let modules = members[name] ?? [packageTargetImportEdgeNormalize(name)]
                 let expands = !modules.isDisjoint(with: macros) || (members[name] == nil && (name.hasSuffix(" Macros") || name.hasSuffix(" Macro")))
                 guard !expands, modules.isDisjoint(with: imported) else { continue }
+                let foundByName = modules.contains { module in
+                    packages[module].map { unimportedProductFindsByName(module, root: $0.root, targets: $0.targets) } ?? false
+                }
+                guard !foundByName else { continue }
                 sites.append(
                     Lint.Rule.Site(
                         at: target.position,
@@ -77,5 +84,28 @@
             }
         }
         return sites
+    }
+
+    private func unimportedProductFindsByName(
+        _ module: Swift::String,
+        root: Swift::String,
+        targets: [Manifest.Target]
+    ) -> Swift::Bool {
+        let mangled = "\"$s\(module.utf8.count)\(module)"
+        for target in targets where target.kind != .testTarget {
+            let directory = root + "/" + (target.explicitPath ?? "Sources/" + target.name)
+            guard Lint.Rule.Scope.File.isDirectory(directory) else { continue }
+            let folder: File.Directory
+            do { folder = try File.Directory(validating: directory) } catch { continue }
+            let own = packageTargetImportEdgeNormalize(target.name) == module
+            for path in Lint.Rule.Scope.File.sources(under: folder) {
+                guard let text = Lint.Rule.Scope.File.text(at: path) else { continue }
+                if text.contains(mangled) { return true }
+                guard own, text.contains("@c") || text.contains("@_cdecl") else { continue }
+                let attributes = Lint.Syntax.collect(AttributeSyntax.self, in: Parser.parse(source: text))
+                if attributes.contains(where: { ["c", "_cdecl"].contains($0.attributeName.trimmedDescription) }) { return true }
+            }
+        }
+        return false
     }
 #endif

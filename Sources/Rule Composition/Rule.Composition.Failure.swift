@@ -17,7 +17,7 @@
     extension Rule.Composition {
         package func failures(in output: Swift.String, root: Swift.String) -> [Failure] {
             var found: [Package.Name: Failure] = [:]
-            let lines = Log.plain(output).split(separator: "\n")
+            let lines = Log.plain(output).split(separator: "\n").map(Self.located)
             for (index, line) in lines.enumerated() {
                 if let path = Self.path(inError: line) {
                     guard let (member, inside) = self.member(of: path, root: root), found[member.name] == nil else {
@@ -99,6 +99,20 @@
                 return Swift.String(crash.trimmingPrefix("*** ").drop { $0 == " " })
             }
             return "swift-frontend crashed"
+        }
+
+        static func located(_ line: Swift.Substring) -> Swift.Substring {
+            let mark = "error: "
+            guard line.hasPrefix(mark + "/"), !line.contains(": error: ") else { return line }
+            let digit = { (character: Swift.Character) in character.isASCII && character.isNumber }
+            let text = line.dropFirst(mark.count)
+            for index in text.indices where text[index] == ":" {
+                let numbers = text[text.index(after: index)...].prefix { digit($0) || $0 == ":" }
+                let parts = numbers.split(separator: ":", omittingEmptySubsequences: false)
+                guard parts.count == 2, parts.allSatisfy({ !$0.isEmpty }), numbers.endIndex < text.endIndex, text[numbers.endIndex] == " " else { continue }
+                return "\(text[..<numbers.endIndex]): \(mark)\(text[numbers.endIndex...].dropFirst())"
+            }
+            return line
         }
 
         package static func path(inError line: Swift.Substring) -> Swift.String? {
