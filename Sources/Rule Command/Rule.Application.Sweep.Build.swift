@@ -46,7 +46,7 @@ extension Rule.Application.Sweep.Build {
             abstract: "Build one product of a repository at one commit, as a file that runs on the runner.",
             discussion: """
                 It fetches --repository (owner/name, on GitHub) at --commit into --source, builds --product of the \
-                package at --path in that checkout, with --configuration, and copies the executable to --into. On \
+                package at --path in that checkout, with --configuration and every trait on, and copies the executable to --into. On \
                 Linux the Swift standard library is linked in, so the file runs on a runner without a toolchain; \
                 with --image the build runs in that Docker image (with libsqlite3-dev), and the file belongs to \
                 the user that runs the command. On macOS, --xcode names the Xcode version to build with. The \
@@ -145,7 +145,7 @@ extension Rule.Application.Sweep.Build {
     }
 
     package func script(package: Swift.String, scratch: Swift.String, into: Swift.String, owner: Swift.String?) -> Swift.String {
-        var flags = "--package-path '\(package)' --scratch-path '\(scratch)' -c \(configuration)"
+        var flags = "--package-path '\(package)' --scratch-path '\(scratch)' -c \(configuration) --enable-all-traits"
         #if os(Linux)
             flags += " --static-swift-stdlib"
         #endif
