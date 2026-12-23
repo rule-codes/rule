@@ -64,7 +64,7 @@
                 }
                 guard seen.insert(name).inserted else { continue }
                 let modules = members[name] ?? [packageTargetImportEdgeNormalize(name)]
-                let expands = !modules.isDisjoint(with: macros) || (members[name] == nil && name.hasSuffix(" Macros"))
+                let expands = !modules.isDisjoint(with: macros) || (members[name] == nil && (name.hasSuffix(" Macros") || name.hasSuffix(" Macro")))
                 guard !expands, modules.isDisjoint(with: imported) else { continue }
                 sites.append(
                     Lint.Rule.Site(
