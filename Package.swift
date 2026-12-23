@@ -104,7 +104,7 @@ let package = Package(
         .package(url: "https://github.com/rule-codes/process", branch: "main"),
         .package(url: "https://github.com/rule-codes/product", branch: "main", traits: ["Macro"]),
         .package(url: "https://github.com/rule-codes/thread", branch: "main"),
-        .package(url: "https://github.com/rule-codes/version", branch: "main"),
+        .package(url: "https://github.com/rule-codes/version", branch: "main", traits: ["Parser"]),
         .package(url: "https://github.com/rule-codes/guidance", branch: "main"),
     ],
     targets: [
@@ -493,6 +493,7 @@ let package = Package(
                 .product(name: "SwiftParser", package: "swift-syntax"),
                 .product(name: "SwiftSyntax", package: "swift-syntax"),
                 .product(name: "Product Macro", package: "product"),
+                .product(name: "Version", package: "version"),
             ]
         ),
         .testTarget(

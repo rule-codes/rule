@@ -2,6 +2,7 @@ package import Command
 import Console
 import Environment
 import File_System
+import Git
 import JSON
 import Package_Manager
 import Package_Manager_Model
@@ -62,7 +63,10 @@ extension Rule.Application.Sweep.Reports {
                 in the shape census record reads, and each command's output to <work>/reportlogs. With --census and \
                 --run, it also writes what census post sends: the interface to <work>/reports/interface/<name>.json \
                 and, with census report, the coverage and conformance records to <work>/reports/coverage and \
-                <work>/reports/conformances. With --tests, the repositories it names and those below them in \
+                <work>/reports/conformances. A repository with a version tag census does not hold yet, by the readiness on \
+                rule.codes, is also read at its latest one, into <work>/reports/interface/<name>.tag.json: census \
+                compares each later head with it. A tag that could not be read is named in the output and read \
+                again by the next sweep. With --tests, the repositories it names and those below them in \
                 <work>/graph.json also get rule codes test --required --json, on the build coverage made (none when \
                 the coverage is notrun), and with --census and --run its record in <work>/reports/tests; it changes \
                 no line and no exit status. A repository it reaches after --deadline seconds is notrun. With --container, the shard runs in that Docker \
@@ -156,6 +160,7 @@ extension Rule.Application.Sweep.Reports {
         var written = (interface: "", coverage: "", conformances: "")
         let counted = Self.counted(tests, work: work)
         if !counted.isEmpty { try Rule.Application.Compose.make("\(records)/tests") }
+        let tags = census.isEmpty || run.isEmpty ? [:] : await Self.held()
         let started = Swift.ContinuousClock.now
         let end = started.advanced(by: .seconds(deadline))
         for name in names {
@@ -177,6 +182,13 @@ extension Rule.Application.Sweep.Reports {
                     build: build,
                     records: records
                 )
+                if !census.isEmpty, !run.isEmpty {
+                    do throws(Rule::Rule.Error) {
+                        try await tagged(name, owner: head.owner, held: tags["\(head.owner)/\(name)".lowercased()], census: census, fleet: fleet, logs: logs, records: records)
+                    } catch {
+                        print("\(name): the interface at its version tag is not read: \(error)")
+                    }
+                }
             }
             written.interface += lines.interface.owned(by: head.owner).serialize() + "\n"
             written.coverage += lines.coverage.owned(by: head.owner).serialize() + "\n"
@@ -252,6 +264,46 @@ extension Rule.Application.Sweep.Reports {
             }
         }
         return (interface, coverage, conformances)
+    }
+
+    private static func held() async -> [Swift.String: Rule::Rule.Sweep.Tag] {
+        do throws(Rule::Rule.Error) {
+            return Rule::Rule.Sweep.Tag.held(
+                in: try await Rule::Rule.Inventory.text("", from: Rule.Application.Tag.Readiness.location, as: "census's readiness", option: "--census")
+            )
+        } catch {
+            Console.Output.error("rule codes sweep reports: every version tag is read again: \(error)\n")
+            return [:]
+        }
+    }
+
+    private func tagged(
+        _ name: Swift.String,
+        owner: Swift.String,
+        held: Rule::Rule.Sweep.Tag?,
+        census: Swift.String,
+        fleet: Swift.String,
+        logs: Swift.String,
+        records: Swift.String
+    ) async throws(Rule::Rule.Error) {
+        let listed = try await Self.run(["git", "ls-remote", "--tags", "https://github.com/\(owner)/\(name)"], in: fleet)
+        guard listed.code == 0 else { throw .repository("its tags could not be listed: \(listed.err)") }
+        guard let tag = Rule::Rule.Sweep.Tag.latest(in: listed.out), tag != held else { return }
+        let tags = "\(fleet)/tags"
+        try Rule.Application.Compose.make(tags)
+        try await Rule.Application.Sweep.fetch(name, at: .init(sha: tag.head.description, owner: owner), into: tags)
+        let root = "\(tags)/\(name)"
+        defer { Rule.Application.Sweep.remove(root) }
+        let read = try await Self.run(
+            [
+                census, "interface", "--repository", "\(owner)/\(name)", "--run", run, "--platform", "linux", "--tag", tag.name,
+                "--out", "\(records)/interface/\(name).tag.json", root,
+            ],
+            in: root
+        )
+        try Rule.Application.Compose.write(read.err, at: "\(logs)/\(name).tag.txt")
+        guard read.code == 0 else { throw .process("census interface ended with \(read.code) at the tag \(tag.name)") }
+        print("\(name): the interface at the tag \(tag.name) is read")
     }
 
     private static func counted(_ tests: Swift.String, work: Swift.String) -> Swift.Set<Swift.String> {
