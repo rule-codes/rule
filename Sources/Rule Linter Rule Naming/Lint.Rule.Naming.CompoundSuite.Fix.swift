@@ -1,5 +1,6 @@
 #if Command
     internal import Lint
+    internal import Lint_Place
     internal import SwiftSyntax
 
     internal func namingCompoundSuiteRepair(_ source: borrowing Lint.Source.Parsed) -> Lint.Rule.Repair.Proposal {

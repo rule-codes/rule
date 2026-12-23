@@ -3,6 +3,7 @@
     import Git
     import Git_Client
     import Lint
+    import Lint_Place
     import Lint_Rule
     import Linter_Rule_Rules
     import Process

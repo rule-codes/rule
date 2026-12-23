@@ -1,5 +1,6 @@
 #if Command
     internal import JSON_Macros
+    package import Lint_Place
     internal import Product_Macro
 
     extension Rule.Source.Repair {

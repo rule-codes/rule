@@ -1,6 +1,7 @@
 #if Command
     internal import Byte
     package import Lint
+    package import Lint_Place
     internal import Path
     package import Rule
     internal import Rule_Definitions

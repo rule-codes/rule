@@ -10,7 +10,8 @@
                 heads: [Swift.String: Swift.String],
                 names: [Swift.String],
                 dependencies: [Swift.String: [Swift.String]],
-                state: JSON
+                state: JSON,
+                owed: Swift.Set<Swift.String> = []
             ) {
                 var kept: [Swift.String: Swift.String] = [:]
                 for (name, sha) in state["heads"].object ?? [] { kept[name] = Swift.String(sha) }
@@ -28,7 +29,7 @@
                     guard reached.insert(each).inserted else { continue }
                     next += users[each] ?? []
                 }
-                self.names = names.filter { reached.contains($0) }
+                self.names = names.filter { reached.contains($0) || owed.contains($0) }
             }
         }
     }

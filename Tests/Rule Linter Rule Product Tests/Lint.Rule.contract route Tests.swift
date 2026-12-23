@@ -1,6 +1,7 @@
 #if Command
     import Foundation
     import Lint
+    import Lint_Place
     import Lint_Rule_Test_Support
     import Rule_Linter_Rule_Product
     import Testing

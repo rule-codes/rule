@@ -1,6 +1,7 @@
 #if Command
     import File_System
     import Lint
+    import Lint_Place
     import Rule
     import Source_Linter
     import Source_Measurement

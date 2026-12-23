@@ -22,6 +22,7 @@
             package var tested: Swift.String = ""
             package var into: Swift.String = ""
             package var output: Swift.Bool = false
+            package var owed: Swift.String = "work/owed.txt"
 
             package init(
                 graph: Swift.String = "work/graph.json",
@@ -51,7 +52,8 @@
                     the part "excepted"; on embedded an atom, or a package whose row in rule.codes' inventory (in graph.json) names an Embedded target or embedded among its platforms, is built, and every other package is excepted. --only builds the packages it names only \
                     (repeat it, or give names separated by spaces). --tested adds the names a file holds, as rule codes \
                     sweep choose --output writes them; when neither it nor --only names one, there is no group and no \
-                    result. It prints {"parts": [{"id", "tested", "members", "files"}], "excepted": [{"name", \
+                    result. The packages --owed names did not run for lack of time in the last sweep: their groups come first, \
+                    and they first in their group. It prints {"parts": [{"id", "tested", "members", "files"}], "excepted": [{"name", \
                     "detail"}]}; --results writes one result line, with the state offplatform, for each excepted package; --ids prints only the ids of the groups to build. --into writes the groups to a file in place of printing \
                     them, and --output writes parts=<ids> to GITHUB_OUTPUT, for a workflow's step. The exit status is 0, or 2 when the graph could not be read.
                     """
@@ -107,6 +109,7 @@
                     placeholder: "file",
                     help: .init(abstract: "Build the packages this file names too; with none named, plan no group.")
                 )
+                Command::Command.Option(\.owed, name: .long(.literal("owed")), placeholder: "file", help: .init(abstract: "The packages to build first (default: work/owed.txt, when it is there)."))
                 Command::Command.Option(\.into, name: .long(.literal("into")), placeholder: "file", help: .init(abstract: "Write the groups to this file."))
                 Command::Command.Flag(\.output, name: .long(.literal("output")), help: .init(abstract: "Write parts=<ids> to GITHUB_OUTPUT."))
                 Command::Command.Option<Self, Swift.String>.Many(
@@ -136,16 +139,17 @@
                     most: most,
                     tested: names.isEmpty ? nil : Swift.Set(names)
                 )
-                let identities = JSON.array(groups.parts.filter { $0.id != "excepted" }.map { .string($0.id) }).serialize()
+                let parts = Rule::Rule.Composition.Plan.Part.first(try Rule.Application.Sweep.owed(owed), in: groups.parts)
+                let identities = JSON.array(parts.filter { $0.id != "excepted" }.map { .string($0.id) }).serialize()
                 if ids {
                     print(identities)
                     return
                 }
-                var plan = groups.json
+                var plan = groups.json(parts: parts)
                 do {
                     plan = plan.owned(by: try Rule.Application.Sweep.heads(self.heads).mapValues(\.owner))
                 } catch {}
-                for part in groups.parts {
+                for part in parts {
                     Console.Output.error("\(part.id): builds \(part.tested.count), fetches \(part.members.count), \(part.files) files\n")
                 }
                 var lines: [Swift.String] = []

@@ -1,6 +1,7 @@
 #if Command
     internal import Byte
     public import Lint
+    public import Lint_Place
     internal import Lint_Rule_Scope
     internal import Package_Manager_Model
     internal import Rule_Definitions

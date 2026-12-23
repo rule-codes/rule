@@ -1,5 +1,6 @@
 #if Command
     import Lint
+    import Lint_Place
     internal import SwiftSyntax
 
     internal struct NamingPathGrammarPrimaryTypeCollector {

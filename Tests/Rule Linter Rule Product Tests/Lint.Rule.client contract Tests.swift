@@ -1,5 +1,6 @@
 #if Command
     import Lint
+    import Lint_Place
     import Rule_Linter_Rule_Product
     import Testing
 
