@@ -37,7 +37,9 @@
                     extension Subscribers {
                         public struct Quota {
                             public static func plus(_ lhs: Quota, _ rhs: Int) -> Quota { lhs }
+                            public func join(_ ticket: Ticket, _ count: Int) {}
                         }
+                        public struct Ticket {}
                     }
                     """
                 ),
@@ -152,6 +154,28 @@
                     """
                 #expect(Self.passes("int public parameter", at: "Int", in: text))
             }
+        }
+
+        @Test func `a signature passes that qualifies a type beside the one it stands in`() {
+            for spelling in ["Ticket", "Subscribers.Ticket"] {
+                let text = """
+                    extension Subscribers.Quota {
+                        public func join(_ ticket: \(spelling), _ count: Int) {}
+                    }
+                    """
+                #expect(Self.passes("int public parameter", at: "Int", in: text))
+            }
+        }
+
+        @Test func `a signature with another type of the same last name is found`() {
+            let text = """
+                extension Subscribers.Quota {
+                    public func join(_ ticket: Publishers.Ticket, _ count: Int) {}
+                    public static func plus(_ lhs: Publishers.Quota, _ rhs: Int) -> Publishers.Quota { lhs }
+                }
+                """
+            #expect(!Self.passes("int public parameter", at: "Int", in: text))
+            #expect(!Self.passes("int public parameter", at: "rhs", in: text))
         }
 
         @Test func `a finding about the file that sits on an import line is found`() {

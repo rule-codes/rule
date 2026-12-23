@@ -143,11 +143,14 @@
         static func relative(_ shape: Swift.String, to type: Swift.String) -> Swift.String {
             let components = type.split(separator: ".")
             let spellings = components.indices.map { components[$0...].joined(separator: ".") }
+            let outer = components.indices.dropFirst().reversed().map { components[..<$0].joined(separator: ".") + "." }
             var text = ""
             var word = ""
             func close() {
                 if let spelling = spellings.first(where: { word == $0 || word.hasPrefix("\($0).") }) {
                     word = "Self" + word.dropFirst(spelling.count)
+                } else if let qualifier = outer.first(where: word.hasPrefix) {
+                    word.removeFirst(qualifier.count)
                 }
                 text += word
                 word = ""
