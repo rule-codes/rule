@@ -97,7 +97,7 @@ extension Rule.Application.Sweep.Package.Run {
         switch command.platform {
         case "windows", Rule::Rule.Sweep.defaults:
             let traits = command.platform == "windows" ? ["--enable-all-traits"] : []
-            let build = try await swiftpm(["build"] + traits + command.flags + scratch, in: directory, log: "\(logs)/\(name).build.log", seconds: 5400)
+            let build = try await swiftpm(["build"] + traits + command.flags + scratch, in: directory, log: "\(logs)/\(name).build.log", seconds: 2700)
             guard build.status == .exited(code: 0) else {
                 judge(name, step: "build", run: build, since: t0)
                 return nil
@@ -250,6 +250,26 @@ extension Rule.Application.Sweep.Package.Run {
 
     static func last(in text: Swift.String) -> Swift.String {
         Rule::Rule.Composition.Log.plain(text).split(whereSeparator: \.isNewline).last.map { Swift.String($0.prefix(300)) } ?? ""
+    }
+
+    static func mirrors(_ repositories: [Swift.String], in fleet: Swift.String) -> JSON {
+        .object([
+            (
+                "object",
+                .array(
+                    repositories.flatMap { repository in
+                        let name = repository.split(separator: "/").last.map(Swift.String.init) ?? repository
+                        return ["", ".git"].map { suffix in
+                            JSON.object([
+                                ("original", .string("https://github.com/\(repository)\(suffix)")),
+                                ("mirror", .string("\(fleet)/\(name)")),
+                            ])
+                        }
+                    }
+                )
+            ),
+            ("version", .number(1)),
+        ])
     }
 
     static func targetless(_ dump: Swift.String) -> Swift.Bool {
@@ -415,14 +435,7 @@ extension Rule.Application.Sweep.Package.Run {
         let failed = await Rule.Application.Sweep.fetch(plan.members, heads: heads, into: fleet)
         let unfetched = Swift.Dictionary(failed.map { ($0.name, $0.error) }, uniquingKeysWith: { first, _ in first })
         let fetched = plan.members.filter { unfetched[$0] == nil }
-        let mirrors: JSON = .object([
-            (
-                "object",
-                .array(fetched.map { .object([("original", .string("https://github.com/\(heads[$0]?.owner ?? Rule.organization)/\($0)")), ("mirror", .string("\(fleet)/\($0)"))]) })
-            ),
-            ("version", .number(1)),
-        ])
-        self.mirrors = mirrors.serialize()
+        self.mirrors = Self.mirrors(fetched.map { "\(heads[$0]?.owner ?? Rule.organization)/\($0)" }, in: fleet).serialize()
         do throws(Rule::Rule.Error) {
             try await measure(fleet: fleet, logs: logs, unfetched: unfetched)
         } catch {
