@@ -814,6 +814,7 @@ extension Rule.Application.Compose {
             return (output.status, text)
         #else
             try Self.write(command, at: log)
+            let program = Self.unnested + program
             let total = timeout.map { "\($0.components.seconds)" } ?? "0"
             let arguments =
                 silence.map { ["-c", Self.watchdog, log, "\($0.components.seconds)", total, watching] + program }
@@ -842,6 +843,8 @@ extension Rule.Application.Compose {
     }
 
     static let silent = "rule: no output for "
+
+    static let unnested = ["/usr/bin/env", "-u", "_", "-u", "SHLVL"]
 
     static let watchdog = """
         s=$1; t=$2; w=$3; shift 3
