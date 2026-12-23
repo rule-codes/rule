@@ -41,7 +41,9 @@ extension `Concurrency Lock Kind` {
     }
 
     internal init?(type: TypeSyntax) {
-        if let path = concurrencyTypePath(type), let kind = Self(path: path) {
+        if let path = concurrencyTypePath(type), let kind = Self(path: path),
+            path != ["Lock"] || type.as(IdentifierTypeSyntax.self)?.genericArgumentClause != nil
+        {
             self = kind
             return
         }
@@ -51,7 +53,9 @@ extension `Concurrency Lock Kind` {
 
     internal init?(call: FunctionCallExprSyntax) {
         guard let path = concurrencyCalleePath(call) else { return nil }
-        if let kind = Self(path: path) {
+        if let kind = Self(path: path),
+            path != ["Lock"] || (call.arguments.count == 1 && call.arguments.first?.label == nil)
+        {
             self = kind
         } else if concurrencyIsOnePermit(call), let leaf = path.last, leaf.hasSuffix("Semaphore") {
             self = leaf == "DispatchSemaphore" ? .dispatch : .other

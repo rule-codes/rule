@@ -1,4 +1,4 @@
-import Git
+package import Git
 package import Rule
 import SwiftParser
 import SwiftSyntax
@@ -46,6 +46,24 @@ extension Rule.Counted.Manifest {
             products.append(product)
         }
         return products
+    }
+
+    package var supporting: [(target: Swift.String, path: Git.Path)] {
+        let calls = Self.calls(in: Parser.parse(source: text))
+        let targets = calls.filter { Self.member($0) == "library" }.flatMap { call in
+            Self.argument(call, "targets")?.as(ArrayExprSyntax.self)?.elements.compactMap { Self.literal($0.expression) } ?? []
+        }
+        let declarations = Dictionary(
+            calls.compactMap { call in
+                Self.member(call) == "target" ? Self.argument(call, "name").flatMap(Self.literal).map { ($0, call) } : nil
+            },
+            uniquingKeysWith: { first, _ in first }
+        )
+        var seen: Swift.Set<Swift.String> = []
+        return targets.filter { $0.hasSuffix("Test Support") && seen.insert($0).inserted }.compactMap { name in
+            let path = declarations[name].flatMap { Self.argument($0, "path") }.flatMap(Self.literal)
+            return Git.Path(rawValue: Self.trimmed(path ?? "Sources/\(name)")).map { (name, $0) }
+        }
     }
 
     package var libraries: [Rule.Counted.Manifest.Library] {
