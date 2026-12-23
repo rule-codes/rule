@@ -1,15 +1,12 @@
 import JSON
+import Product_Macro
 package import Rule
 
 extension Rule.Readme {
+    @Memberwise
     package struct Interface: Sendable, Hashable {
         package let sha: Swift.String
         package let modules: [Module]
-
-        package init(sha: Swift.String, modules: [Module]) {
-            self.sha = sha
-            self.modules = modules
-        }
     }
 }
 

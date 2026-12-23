@@ -1,13 +1,11 @@
 package import Git
+import Product_Macro
 package import Rule
 
 extension Rule.Readme {
+    @Memberwise
     package struct Metadata: Sendable, Hashable {
         package let values: [Swift.String: Swift.String]
-
-        package init(values: [Swift.String: Swift.String]) {
-            self.values = values
-        }
     }
 }
 

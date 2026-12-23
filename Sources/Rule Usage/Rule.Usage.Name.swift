@@ -1,20 +1,15 @@
 package import Compiler
 package import Compiler_Symbol_Graph
+internal import Product_Macro
 internal import Rule
 
 extension Rule.Usage {
+    @Memberwise
     package struct Name: Sendable, Hashable {
         package let module: Swift.String
         package let symbol: Swift.String
         package let kind: Swift.String
         package let word: Swift.String
-
-        package init(module: Swift.String, symbol: Swift.String, kind: Swift.String, word: Swift.String) {
-            self.module = module
-            self.symbol = symbol
-            self.kind = kind
-            self.word = word
-        }
     }
 }
 

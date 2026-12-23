@@ -1,14 +1,11 @@
+internal import Product_Macro
 internal import Rule
 
 extension Rule.Required {
+    @Memberwise
     package struct Target: Hashable, Sendable {
         package let name: Swift.String
         package let directory: Swift.String
-
-        package init(name: Swift.String, directory: Swift.String) {
-            self.name = name
-            self.directory = directory
-        }
     }
 }
 

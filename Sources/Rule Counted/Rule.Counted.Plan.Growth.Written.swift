@@ -1,15 +1,11 @@
+internal import Product_Macro
 internal import Rule
 
 extension Rule.Counted.Plan.Growth {
+    @Memberwise
     package struct Written: Sendable, Hashable {
         package let expression: Swift.String
         package let uses: [Swift.String]
         package let setup: [Swift.String]
-
-        package init(expression: Swift.String, uses: [Swift.String], setup: [Swift.String]) {
-            self.expression = expression
-            self.uses = uses
-            self.setup = setup
-        }
     }
 }

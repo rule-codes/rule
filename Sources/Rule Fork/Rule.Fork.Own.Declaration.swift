@@ -1,19 +1,14 @@
 package import JSON
+internal import Product_Macro
 internal import Rule
 
 extension Rule.Fork.Own {
+    @Memberwise
     package struct Declaration: Swift.Sendable, Swift.Hashable {
         package var path: Swift.String
         package var line: Swift.Int
         package var name: Swift.String
         package var lines: Swift.Int
-
-        package init(path: Swift.String, line: Swift.Int, name: Swift.String, lines: Swift.Int) {
-            self.path = path
-            self.line = line
-            self.name = name
-            self.lines = lines
-        }
     }
 }
 

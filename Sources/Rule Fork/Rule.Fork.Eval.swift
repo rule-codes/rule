@@ -1,7 +1,9 @@
 package import JSON
+import Product_Macro
 package import Rule
 
 extension Rule.Fork {
+    @Memberwise
     package struct Eval: Swift.Sendable, Swift.Hashable {
         package var subject: Rule.Fork.Oracle.Subject
         package var platform: Swift.String
@@ -9,22 +11,6 @@ extension Rule.Fork {
         package var lines: Swift.Int
         package var steps: [Rule.Fork.Eval.Step]
         package var measures: [Rule.Fork.Eval.Measure]
-
-        package init(
-            subject: Rule.Fork.Oracle.Subject,
-            platform: Swift.String,
-            declarations: Swift.Int,
-            lines: Swift.Int,
-            steps: [Rule.Fork.Eval.Step],
-            measures: [Rule.Fork.Eval.Measure]
-        ) {
-            self.subject = subject
-            self.platform = platform
-            self.declarations = declarations
-            self.lines = lines
-            self.steps = steps
-            self.measures = measures
-        }
     }
 }
 

@@ -1,17 +1,14 @@
 package import Lint
 internal import Lint_Rule_Scope
+internal import Product_Macro
 package import SwiftSyntax
 
 extension Lint.Seam.Manifest {
 
+    @Memberwise
     package struct Finding: Sendable {
         package let node: Syntax
         package let message: Swift::String
-
-        package init(node: Syntax, message: Swift::String) {
-            self.node = node
-            self.message = message
-        }
     }
 }
 

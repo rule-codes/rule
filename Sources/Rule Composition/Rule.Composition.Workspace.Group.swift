@@ -1,15 +1,12 @@
 internal import File_System
+internal import Product_Macro
 package import Rule
 
 extension Rule.Composition.Workspace {
+    @Memberwise
     package struct Group: Swift.Sendable, Swift.Equatable {
         package let name: Swift.String
         package let locations: [Swift.String]
-
-        package init(name: Swift.String, locations: [Swift.String]) {
-            self.name = name
-            self.locations = locations
-        }
     }
 }
 

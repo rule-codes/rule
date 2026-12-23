@@ -1,12 +1,10 @@
+import Product_Macro
 package import Rule
 
 extension Rule.Index {
+    @Memberwise
     package struct Record: Hashable, Sendable {
         package let occurrences: [Occurrence]
-
-        package init(occurrences: [Occurrence]) {
-            self.occurrences = occurrences
-        }
     }
 }
 

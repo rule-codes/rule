@@ -1,16 +1,12 @@
+import Product_Macro
 package import Rule
 
 extension Rule.Conformance {
+    @Memberwise
     package struct Addition: Sendable, Hashable {
         package let subject: Subject
         package let conformance: Name
         package let parameters: [Swift.String]
-
-        package init(subject: Subject, conformance: Name, parameters: [Swift.String]) {
-            self.subject = subject
-            self.conformance = conformance
-            self.parameters = parameters
-        }
     }
 }
 

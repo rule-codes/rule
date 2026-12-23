@@ -1,13 +1,10 @@
+import Product_Macro
 package import Rule
 extension Rule.Usage {
+    @Memberwise
     package struct Use: Sendable, Hashable {
         package let name: Name
         package let dependents: [Swift.String]
-
-        package init(name: Name, dependents: [Swift.String]) {
-            self.name = name
-            self.dependents = dependents
-        }
     }
 }
 

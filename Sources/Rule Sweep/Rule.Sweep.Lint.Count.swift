@@ -1,19 +1,14 @@
 internal import JSON
+internal import Product_Macro
 package import Rule
 
 extension Rule.Sweep.Lint {
+    @Memberwise
     package struct Count: Swift.Sendable, Swift.Hashable {
         package var tool: Swift.String
         package var rule: Swift.String
         package var severity: Swift.String
         package var findings: Swift.Int
-
-        package init(tool: Swift.String, rule: Swift.String, severity: Swift.String, findings: Swift.Int) {
-            self.tool = tool
-            self.rule = rule
-            self.severity = severity
-            self.findings = findings
-        }
     }
 }
 

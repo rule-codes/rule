@@ -1,13 +1,11 @@
+internal import Product_Macro
 internal import SwiftParser
 internal import SwiftSyntax
 
 extension Manifest {
+    @Memberwise
     package struct Traits: Sendable, Equatable {
         package var dependencies: [Dependency]
-
-        package init(dependencies: [Dependency]) {
-            self.dependencies = dependencies
-        }
     }
 }
 

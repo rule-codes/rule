@@ -1,19 +1,14 @@
+import Product_Macro
 package import Rule
 package import SwiftSyntax
 
 extension Rule.Rename {
+    @Memberwise
     package struct Forwarder: Sendable, Hashable {
         package let name: Swift.String
         package let target: Swift.String
         package let rewrite: Swift.Bool
         package let line: Swift.Int
-
-        package init(name: Swift.String, target: Swift.String, rewrite: Swift.Bool, line: Swift.Int) {
-            self.name = name
-            self.target = target
-            self.rewrite = rewrite
-            self.line = line
-        }
     }
 }
 

@@ -1,17 +1,13 @@
 internal import JSON_Macros
+internal import Product_Macro
 
 extension Rule.Source.Repair {
     @Coded
+    @Memberwise
     package struct Evidence: Hashable, Sendable {
         package let file: Swift.String
         package let rule: Rule::Rule.Source.Check.ID
         package let disposition: Disposition
-
-        package init(file: Swift.String, rule: Rule::Rule.Source.Check.ID, disposition: Disposition) {
-            self.file = file
-            self.rule = rule
-            self.disposition = disposition
-        }
     }
 }
 

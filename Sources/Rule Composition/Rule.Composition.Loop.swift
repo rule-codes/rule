@@ -1,16 +1,13 @@
 internal import Package_Manager
 package import Package_Manager_Model
+internal import Product_Macro
 package import Rule
 
 extension Rule.Composition {
+    @Memberwise
     package struct Loop: Swift.Sendable, Swift.Equatable {
         package var members: [Package.Name]
         package var cycle: [Package.Name]
-
-        package init(members: [Package.Name], cycle: [Package.Name]) {
-            self.members = members
-            self.cycle = cycle
-        }
     }
 }
 

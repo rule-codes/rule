@@ -1,18 +1,13 @@
+import Product_Macro
 package import Rule
 
 extension Rule.Conformance {
+    @Memberwise
     package struct Diagnostic: Sendable, Hashable {
         package let file: Swift.String
         package let line: Swift.Int
         package let error: Swift.Bool
         package let message: Swift.String
-
-        package init(file: Swift.String, line: Swift.Int, error: Swift.Bool, message: Swift.String) {
-            self.file = file
-            self.line = line
-            self.error = error
-            self.message = message
-        }
     }
 }
 

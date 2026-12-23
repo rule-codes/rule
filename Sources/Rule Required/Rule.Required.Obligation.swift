@@ -1,6 +1,8 @@
+import Product_Macro
 package import Rule
 
 extension Rule.Required {
+    @Memberwise
     package struct Obligation: Hashable, Sendable {
         package let declaration: Swift.String
         package let kind: Kind
@@ -9,24 +11,6 @@ extension Rule.Required {
         package let line: Swift.Int
         package let place: Swift.String
         package let state: State
-
-        package init(
-            declaration: Swift.String,
-            kind: Kind,
-            detail: Swift.String,
-            file: Swift.String,
-            line: Swift.Int,
-            place: Swift.String,
-            state: State
-        ) {
-            self.declaration = declaration
-            self.kind = kind
-            self.detail = detail
-            self.file = file
-            self.line = line
-            self.place = place
-            self.state = state
-        }
     }
 }
 

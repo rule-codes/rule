@@ -1,12 +1,10 @@
+import Product_Macro
 package import Rule
 
 extension Rule.Index {
+    @Memberwise
     package struct Role: OptionSet, Hashable, Sendable {
         package let rawValue: Swift.UInt64
-
-        package init(rawValue: Swift.UInt64) {
-            self.rawValue = rawValue
-        }
     }
 }
 
