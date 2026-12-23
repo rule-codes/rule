@@ -53,7 +53,7 @@
     }
 
     private func structureHasOneFileName(_ first: Swift::String, _ second: Swift::String) -> Swift::Bool {
-        func letters(_ path: Swift::String) -> some Sequence<UInt8> {
+        func letters(_ path: Swift::String) -> some Swift::Sequence<UInt8> {
             path.utf8.reversed().lazy.prefix { $0 != UInt8(ascii: "/") }.filter { $0 != UInt8(ascii: "`") }
                 .map { (UInt8(ascii: "A")...UInt8(ascii: "Z")).contains($0) ? $0 | 0x20 : $0 }
         }

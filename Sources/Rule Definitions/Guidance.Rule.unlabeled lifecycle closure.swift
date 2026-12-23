@@ -14,7 +14,8 @@
                 fix: nil,
                 applies: .always,
                 check: .detector(
-                    sees: "a closure parameter of a function or initializer after the first closure whose label is `_`",
+                    sees: "a closure parameter of a function or initializer after the first closure whose label is `_`, "
+                        + "unless the file shows that the member witnesses a requirement of a protocol it declares",
                     repair: .cheap
                 ),
                 examples: [

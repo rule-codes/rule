@@ -116,4 +116,56 @@
             #expect(findings.isEmpty)
         }
     }
+
+    extension `Lint.Rule Tests`.`unlabeled lifecycle closure Tests`.Integration {
+        static let requirement = """
+            public protocol AssertionEffect {
+                func callAsFunction(_ condition: @autoclosure () -> Bool, _ message: @autoclosure () -> String)
+            }
+            """
+
+        static func lines(of members: String) -> [UInt] {
+            `Lint.Rule Tests`.`unlabeled lifecycle closure Tests`.findings(in: requirement + "\n" + members)
+                .map { $0.location.line.underlying }
+        }
+
+        @Test(arguments: [
+            "private struct Live: AssertionEffect {",
+            "extension Live: AssertionEffect {",
+            "extension AssertionEffect {",
+            "protocol Test: AssertionEffect {}\nstruct Live: Test {",
+        ])
+        func `a witness passes and the requirement is reported`(of head: String) {
+            let members = """
+                \(head)
+                    func callAsFunction(_ condition: @autoclosure () -> Bool, _ message: @autoclosure () -> String) {}
+                }
+                """
+            #expect(Self.lines(of: members) == [2])
+        }
+
+        @Test
+        func `a witness in another extension of a conforming type passes`() {
+            let members = """
+                struct Live: AssertionEffect {}
+                extension Live {
+                    func callAsFunction(_ condition: () -> Bool, _ message: () -> String) {}
+                }
+                """
+            #expect(Self.lines(of: members) == [2])
+        }
+
+        @Test(arguments: [
+            "struct Live { func callAsFunction(_ c: () -> Bool, _ m: () -> String) {} }",
+            "struct Live: Other { func callAsFunction(_ c: () -> Bool, _ m: () -> String) {} }",
+            "struct Live: AssertionEffect { func other(_ c: () -> Bool, _ m: () -> String) {} }",
+            "struct Live: AssertionEffect { func callAsFunction(_ c: () -> Int, _ m: () -> String) {} }",
+            "struct Live: AssertionEffect { static func callAsFunction(_ c: () -> Bool, _ m: () -> String) {} }",
+            "struct Live: AssertionEffect { func f() { func callAsFunction(_ c: () -> Bool, _ m: () -> String) {} } }",
+            "func callAsFunction(_ c: () -> Bool, _ m: () -> String) {}",
+        ])
+        func `a function that witnesses nothing is reported`(member: String) {
+            #expect(Self.lines(of: member) == [2, 4])
+        }
+    }
 #endif

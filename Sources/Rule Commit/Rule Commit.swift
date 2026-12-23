@@ -16,7 +16,7 @@ extension `Rule Commit` {
             .buildCommand(
                 displayName: "Record the commit \(target.name) is built from",
                 executable: tool.url,
-                arguments: [read.commit, Self.path(of: output)],
+                arguments: [read.commit, Self.path(of: context.package.directoryURL), Self.path(of: output)],
                 inputFiles: read.inputs,
                 outputFiles: [output]
             )
