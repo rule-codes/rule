@@ -8,8 +8,8 @@ extension Guidance.Rule<Lint.Place> {
             reason: "The database reads and drops every row before an offset, so each page costs more than the one before "
                 + "it, and a row that arrives in between is shown twice or not at all.",
             basis: .link("https://sqlite.org/rowvalue.html#scrolling_window_queries"),
-            fix: "keep the same order and ask for one row more: `Record.all.after(last).order { ($0.at, $0.id) "
-                + "}.limit(limit + 1)`, where the extra row says that more follow.",
+            fix: "name the order and hand back the start that the last page gave: `Record.all.fetch.page(connection, by: { "
+                + "$0.at.desc() }, after: last, limit: limit)`, which adds the key and says in `next` where the next page starts.",
             applies: .not(.tests),
             check: .detector(
                 sees: "an `.offset(…)` that takes a value which is no literal, in a chain with a `.limit(…)` other than 1",
@@ -27,7 +27,7 @@ extension Guidance.Rule<Lint.Place> {
                     "after a row",
                     at: "Sources/Controls SQL/After.swift",
                     """
-                    let page = Item.where { $0.id > last }.order { $0.id }.limit(size + 1)
+                    let page = try Item.all.fetch.page(connection, after: last, limit: size)
                     """
                 ),
                 .passes(
