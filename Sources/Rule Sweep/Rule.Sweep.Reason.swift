@@ -1,6 +1,6 @@
-package import JSON
 import Rule
 import Rule_Composition
+package import Sweep
 
 extension Rule.Sweep {
     package struct Reason: Swift.Sendable, Swift.Hashable {
@@ -114,10 +114,11 @@ extension Rule.Sweep.Reason {
 }
 
 extension Rule.Sweep.Reason {
-    package static func result(_ result: JSON, log: Swift.String) -> JSON {
-        guard Swift.String(result["state"]) == "red", let members = result.object else { return result }
-        guard !Swift.String(result["detail"]).contains(" hung: "), let text = Self(log: log).text else { return result }
-        return .object(members.map { ($0.key, $0.key == "detail" ? .string(text) : $0.value) })
+    package static func result(_ result: Sweep::Sweep.Result, log: Swift.String) -> Sweep::Sweep.Result {
+        guard result.state == .red, !result.detail.contains(" hung: "), let text = Self(log: log).text else { return result }
+        var result = result
+        result.detail = text
+        return result
     }
 }
 

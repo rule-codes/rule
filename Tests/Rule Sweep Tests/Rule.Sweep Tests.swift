@@ -1,12 +1,16 @@
+import Git
 import JSON
 import Rule
 import Rule_Composition
+import Sweep
 import Testing
 
 @testable import Rule_Sweep
 
 @Suite struct `Rule.Sweep Tests` {
     typealias Node = Rule.Composition.Plan.Node
+
+    let sha = Git.Object.ID(rawValue: "000000000000000000000000000000000000000a")!
 
     @Test func `the groups build the costliest package first, each in the lightest group, and except other platforms`() {
         let nodes: [Node] = [
@@ -134,12 +138,12 @@ import Testing
         #expect(lint.reason == "swift-format: tool not found")
         #expect(!lint.complete)
         #expect(lint.counted == ["swift-linter bare": 1, "swift-linter forwarder": 2])
-        let line = lint.line(name: "a", owner: "rule-works", sha: "0a", source: 0, package: 1, first: "", packageFirst: "README", seconds: 4)
-        #expect(line["owner"] == .string("rule-works"))
-        #expect(line["measured"] == .bool(false))
-        #expect(line["findings"].serialize() == #"{"swift-linter":3,"swiftlint":0}"#)
-        #expect(Int(line["unmeasured"]) == 1)
-        #expect(String(line["first_unmeasured"]) == "swift-format: tool not found")
+        let line = lint.line(name: "a", owner: "rule-works", sha: sha, source: 0, package: 1, first: "", packageFirst: "README", seconds: 4)
+        #expect(line.owner == "rule-works")
+        #expect(line.measured == false)
+        #expect(line.findings == ["swift-linter": 3, "swiftlint": 0])
+        #expect(line.unmeasured == 1)
+        #expect(line.reason == "swift-format: tool not found")
     }
 
     @Test func `the lint keeps the sites of warnings and errors in order, inside the repository, and leaves notes and suppressions out`() throws {
@@ -161,13 +165,13 @@ import Testing
         let lint = Rule.Sweep.Lint(report: report, root: "/w/lintfleet/a")
         let sites = lint.sites.map { "\($0.severity) \($0.file):\($0.line):\($0.column) \($0.message)" }
         #expect(sites == ["error Sources/A.swift:3:1 first", "warning Sources/B.swift:9:2 late", "warning Sources/B.swift:10:1 later"])
-        let line = lint.line(name: "a", owner: "rule-codes", sha: "0a", source: 0, package: 0, first: "", packageFirst: "", seconds: 1)
-        let first = try #require(line["sites"].array?.first)
-        #expect(first.serialize() == #"{"tool":"swift-linter","rule":"forwarder","severity":"error","file":"Sources/A.swift","line":3,"column":1,"message":"first"}"#)
+        let line = lint.line(name: "a", owner: "rule-codes", sha: sha, source: 0, package: 0, first: "", packageFirst: "", seconds: 1)
+        let first = try #require(line.sites?.first)
+        #expect(first.json.serialize() == #"{"tool":"swift-linter","rule":"forwarder","severity":"error","file":"Sources/A.swift","line":3,"column":1,"message":"first"}"#)
         let clean = Rule.Sweep.Lint(report: try JSON.parse(#"{"measurements": [{"engine": "swiftlint", "verdict": {"state": "clean"}}]}"#), root: "/w")
-        #expect(clean.line(name: "a", owner: "o", sha: "0a", source: 0, package: 0, first: "", packageFirst: "", seconds: 1)["sites"] == .array([]))
-        #expect(Rule.Sweep.Lint.excepted(name: "a", owner: "o", sha: "0a", detail: "x", package: 0, packageFirst: "")["sites"].isNull)
-        #expect(Rule.Sweep.Lint.unfetched(name: "a", owner: "o", sha: "0a")["sites"].isNull)
+        #expect(clean.line(name: "a", owner: "o", sha: sha, source: 0, package: 0, first: "", packageFirst: "", seconds: 1).sites == [])
+        #expect(Rule.Sweep.Lint.excepted(name: "a", owner: "o", sha: sha, detail: "x", package: 0, packageFirst: "").json["sites"].isNull)
+        #expect(Rule.Sweep.Lint.unfetched(name: "a", owner: "o", sha: sha).json["sites"].isNull)
     }
 
     @Test func `the lint keeps at most the ceiling of sites per rule and severity, the first by file and line, and cuts a long message`() throws {
@@ -187,11 +191,11 @@ import Testing
     }
 
     @Test func `an excepted repository is unmeasured with why, and keeps the status of its repository rules`() {
-        let line = Rule.Sweep.Lint.excepted(name: "issues", owner: "rule-codes", sha: "0a", detail: "excepted: per-issue", package: 1, packageFirst: "x")
-        #expect(line["measured"] == .bool(false))
-        #expect(line["findings"].isNull)
-        #expect(line["first_unmeasured"] == .string("excepted: per-issue"))
-        #expect(line["package_status"] == .number(1))
+        let line = Rule.Sweep.Lint.excepted(name: "issues", owner: "rule-codes", sha: sha, detail: "excepted: per-issue", package: 1, packageFirst: "x")
+        #expect(line.measured == false)
+        #expect(line.json["findings"].isNull)
+        #expect(line.reason == "excepted: per-issue")
+        #expect(line.package == 1)
     }
 
     @Test func `the xUnit reading counts each module's test cases, failures and longest case`() {
@@ -244,18 +248,19 @@ extension `Rule.Sweep Tests` {
     @Test func `a count whose dependency does not compile is notbuilt, and a repository of other platforms is offplatform`() {
         let notbuilt = Rule.Sweep.Checks.allocations(
             name: "particles",
-            sha: "1",
+            owner: "stack",
+            sha: sha,
             status: 1,
             output: #"{"package":"particles","state":"notbuilt","counted":0,"over":0,"not counted":0}"#,
             error: "it depends on picture, which does not compile\n/x/checkouts/picture/Sources/A.swift:1:1: error: no\n"
         )
-        #expect(Swift.String(notbuilt["state"]) == "notbuilt")
-        #expect(Swift.String(notbuilt["detail"]) == "it depends on picture, which does not compile")
-        let apple = Rule.Sweep.Checks.offplatform(name: "mockup", sha: "1", platforms: ["apple"], os: "linux")
-        #expect(apple.map { Swift.String($0["state"]) } == "offplatform")
-        #expect(Rule.Sweep.Checks.offplatform(name: "mockup", sha: "1", platforms: ["apple"], os: "macos") == nil)
-        #expect(Rule.Sweep.Checks.offplatform(name: "kit", sha: "1", platforms: [], os: "linux") == nil)
-        #expect(Rule.Sweep.Checks.offplatform(name: "kit", sha: "1", platforms: ["linux", "apple"], os: "linux") == nil)
+        #expect(notbuilt.state == .notbuilt)
+        #expect(notbuilt.detail == "it depends on picture, which does not compile")
+        let apple = Rule.Sweep.Checks.offplatform(name: "mockup", owner: "stack", sha: sha, platforms: ["apple"], os: "linux")
+        #expect(apple?.state == .offplatform)
+        #expect(Rule.Sweep.Checks.offplatform(name: "mockup", owner: "stack", sha: sha, platforms: ["apple"], os: "macos") == nil)
+        #expect(Rule.Sweep.Checks.offplatform(name: "kit", owner: "stack", sha: sha, platforms: [], os: "linux") == nil)
+        #expect(Rule.Sweep.Checks.offplatform(name: "kit", owner: "stack", sha: sha, platforms: ["linux", "apple"], os: "linux") == nil)
     }
 
     @Test func `a count whose only uncounted declarations are the tool's failures is notrun`() {
@@ -263,17 +268,17 @@ extension `Rule.Sweep Tests` {
             {"target":"Kit","call":"Kit.a()","count":0,"expected":0,"verdict":"held","written":"generated"}
             {"target":"Kit","call":"Kit.b()","count":0,"expected":0,"verdict":"held","written":"generated"}
             {"target":"Kit","call":"Kit.c()","count":1,"expected":1,"verdict":"held","written":"generated"}
-            {"target":"Kit","declaration":"Kit.d()","reason":"its call printed no count"}
-            {"target":"Kit","declaration":"Kit.e()","reason":"its call printed no count"}
+            {"target":"Kit","declaration":"Kit.d()","reason":"its call printed no count","cause":"tool failed"}
+            {"target":"Kit","declaration":"Kit.e()","reason":"its call printed no count","cause":"tool failed"}
             {"package":"kit","state":"notrun","counted":3,"over":0,"not counted":2}
             """
-        let checked = Rule.Sweep.Checks.allocations(name: "kit", sha: "1", status: 2, output: output, error: "")
-        #expect(Swift.String(checked["state"]) == "notrun")
-        #expect(Swift.String(checked["detail"]).hasPrefix("the tool failed on 2 declarations (its call printed no count 2)"))
-        #expect(Swift.Int(checked["over"]) == 0)
-        #expect(Swift.Int(checked["to count"]) == 0)
-        #expect(Swift.Int(checked["failed"]) == 2)
-        #expect(checked["lines"].array?.count == 5)
+        let checked = Rule.Sweep.Checks.allocations(name: "kit", owner: "stack", sha: sha, status: 2, output: output, error: "")
+        #expect(checked.state == .notrun)
+        #expect(checked.detail.hasPrefix("the tool failed on 2 declarations (its call printed no count 2)"))
+        #expect(checked.over == 0)
+        #expect(checked.remaining == 0)
+        #expect(checked.failed == 2)
+        #expect(checked.lines.count == 5)
     }
 
     @Test func `a count keeps the growth lines of its calls and the calls it cannot size`() {
@@ -283,9 +288,9 @@ extension `Rule.Sweep Tests` {
             {"target":"Kit","unmeasured":"Kit.c(_:)","reason":"no sample value"}
             {"package":"kit","state":"green","counted":1,"over":0,"not counted":0,"to count":0,"failed":0}
             """
-        let checked = Rule.Sweep.Checks.allocations(name: "kit", sha: "1", status: 0, output: output, error: "")
-        #expect(checked["lines"].array?.count == 3)
-        #expect(Swift.String(checked["state"]) == "green")
+        let checked = Rule.Sweep.Checks.allocations(name: "kit", owner: "stack", sha: sha, status: 0, output: output, error: "")
+        #expect(checked.lines.count == 3)
+        #expect(checked.state == .green)
     }
 
     @Test func `a count with a call over is red`() {
@@ -294,10 +299,10 @@ extension `Rule.Sweep Tests` {
             {"target":"Kit","declaration":"Kit.d()","reason":"its call printed no count","cause":"tool failed"}
             {"package":"kit","state":"red","counted":1,"over":1,"not counted":1,"to count":0,"failed":1}
             """
-        let checked = Rule.Sweep.Checks.allocations(name: "kit", sha: "1", status: 1, output: output, error: "")
-        #expect(Swift.String(checked["state"]) == "red")
-        #expect(Swift.Int(checked["over"]) == 1)
-        #expect(Swift.Int(checked["failed"]) == 1)
+        let checked = Rule.Sweep.Checks.allocations(name: "kit", owner: "stack", sha: sha, status: 1, output: output, error: "")
+        #expect(checked.state == .red)
+        #expect(checked.over == 1)
+        #expect(checked.failed == 1)
     }
 
     @Test func `a count with no call over and a declaration to count by hand is green and keeps its line`() {
@@ -306,11 +311,11 @@ extension `Rule.Sweep Tests` {
             {"target":"Kit","declaration":"Kit.run(_:)","reason":"no value for a parameter of type Kit.Handle","cause":"count by hand"}
             {"package":"kit","state":"green","counted":1,"over":0,"not counted":1,"to count":1,"failed":0}
             """
-        let checked = Rule.Sweep.Checks.allocations(name: "kit", sha: "1", status: 0, output: output, error: "")
-        #expect(Swift.String(checked["state"]) == "green")
-        #expect(Swift.String(checked["detail"]) == "1 calls counted, 0 over, 1 to count by hand, 0 the tool failed on")
-        #expect(Swift.Int(checked["to count"]) == 1)
-        #expect(checked["lines"].array?.count == 2)
+        let checked = Rule.Sweep.Checks.allocations(name: "kit", owner: "stack", sha: sha, status: 0, output: output, error: "")
+        #expect(checked.state == .green)
+        #expect(checked.detail == "1 calls counted, 0 over, 1 to count by hand, 0 the tool failed on")
+        #expect(checked.remaining == 1)
+        #expect(checked.lines.count == 2)
     }
 
     @Test func `a count of only declarations to count by hand is empty and says so`() {
@@ -318,10 +323,10 @@ extension `Rule.Sweep Tests` {
             {"target":"Kit","declaration":"Kit.run(_:)","reason":"no value for a parameter of type Kit.Handle","cause":"count by hand"}
             {"package":"kit","state":"empty","counted":0,"over":0,"not counted":1,"to count":1,"failed":0}
             """
-        let checked = Rule.Sweep.Checks.allocations(name: "kit", sha: "1", status: 0, output: output, error: "")
-        #expect(Swift.String(checked["state"]) == "empty")
+        let checked = Rule.Sweep.Checks.allocations(name: "kit", owner: "stack", sha: sha, status: 0, output: output, error: "")
+        #expect(checked.state == .empty)
         #expect(
-            Swift.String(checked["detail"])
+            checked.detail
                 == "no public call the tool can count; 0 calls counted, 0 over, 1 to count by hand, 0 the tool failed on"
         )
     }
@@ -329,89 +334,96 @@ extension `Rule.Sweep Tests` {
     @Test func `a scratch package that does not build is notrun with the compiler's message`() {
         let checked = Rule.Sweep.Checks.allocations(
             name: "kit",
-            sha: "1",
+            owner: "stack",
+            sha: sha,
             status: 2,
             output: #"{"package":"kit","state":"notrun","counted":0,"over":0,"not counted":0,"to count":0,"failed":0}"#,
             error: "/x/Tests/KitAllocations/KitAllocations.swift:3:1: error: no\n"
         )
-        #expect(Swift.String(checked["state"]) == "notrun")
-        #expect(Swift.String(checked["detail"]) == "/x/Tests/KitAllocations/KitAllocations.swift:3:1: error: no")
+        #expect(checked.state == .notrun)
+        #expect(checked.detail == "/x/Tests/KitAllocations/KitAllocations.swift:3:1: error: no")
     }
 
     @Test func `the checks keep the count's lines and state, and a count that could not run is notrun`() throws {
         let output = """
             {"target":"Kit","call":"Kit.name()","count":2,"expected":1,"verdict":"over","written":"generated"}
-            {"target":"Kit","declaration":"Kit.run(_:)","reason":"takes inout"}
+            {"target":"Kit","declaration":"Kit.run(_:)","reason":"takes inout","cause":"count by hand"}
             {"package":"kit","state":"red","counted":1,"over":1,"not counted":1}
             """
-        let red = Rule.Sweep.Checks.allocations(name: "kit", sha: "1", status: 1, output: output, error: "")
-        #expect(Swift.String(red["state"]) == "red")
-        #expect(Swift.String(red["detail"]) == "1 calls counted, 1 over, 1 to count by hand, 0 the tool failed on")
-        #expect(red["lines"].array?.count == 2)
+        let red = Rule.Sweep.Checks.allocations(name: "kit", owner: "stack", sha: sha, status: 1, output: output, error: "")
+        #expect(red.state == .red)
+        #expect(red.detail == "1 calls counted, 1 over, 1 to count by hand, 0 the tool failed on")
+        #expect(red.lines.count == 2)
         let empty = Rule.Sweep.Checks.allocations(
             name: "kit",
-            sha: "1",
+            owner: "stack",
+            sha: sha,
             status: 0,
             output: #"{"package":"kit","state":"empty","counted":0,"over":0,"not counted":0}"#,
             error: ""
         )
-        #expect(Swift.String(empty["state"]) == "empty")
-        #expect(Swift.String(empty["detail"]) == "no public call")
+        #expect(empty.state == .empty)
+        #expect(empty.detail == "no public call")
         let excepted = Rule.Sweep.Checks.allocations(
             name: "kit",
-            sha: "1",
+            owner: "stack",
+            sha: sha,
             status: 0,
             output: #"{"package":"kit","state":"excepted","counted":0,"over":0,"not counted":0}"#,
             error: ""
         )
-        #expect(Swift.String(excepted["state"]) == "excepted")
+        #expect(excepted.state == .excepted)
         let elsewhere = Rule.Sweep.Checks.allocations(
             name: "kit",
-            sha: "1",
+            owner: "stack",
+            sha: sha,
             status: 0,
             output: #"{"package":"kit","state":"empty","counted":0,"over":0,"not counted":0,"absent":12}"#,
             error: ""
         )
-        #expect(Swift.String(elsewhere["detail"]) == "no public call on the platform of the count, 12 on others")
-        let stopped = Rule.Sweep.Checks.allocations(name: "kit", sha: "1", status: 2, output: "", error: "\nPackage.swift names no package\n")
-        #expect(Swift.String(stopped["state"]) == "notrun")
-        #expect(Swift.String(stopped["detail"]) == "Package.swift names no package")
-        #expect(Swift.String(Rule.Sweep.Checks.validate(name: "kit", sha: "1", status: 0, output: "")["state"]) == "green")
-        #expect(Swift.String(Rule.Sweep.Checks.validate(name: "kit", sha: "1", status: 1, output: "a finding\n")["detail"]) == "a finding")
-        #expect(Swift.String(Rule.Sweep.Checks.validate(name: "kit", sha: "1", status: 2, output: "")["state"]) == "notrun")
+        #expect(elsewhere.detail == "no public call on the platform of the count, 12 on others")
+        let stopped = Rule.Sweep.Checks.allocations(name: "kit", owner: "stack", sha: sha, status: 2, output: "", error: "\nPackage.swift names no package\n")
+        #expect(stopped.state == .notrun)
+        #expect(stopped.detail == "Package.swift names no package")
+        #expect(Rule.Sweep.Checks.validate(name: "kit", owner: "stack", sha: sha, status: 0, output: "").state == .green)
+        #expect(Rule.Sweep.Checks.validate(name: "kit", owner: "stack", sha: sha, status: 1, output: "a finding\n").detail == "a finding")
+        #expect(Rule.Sweep.Checks.validate(name: "kit", owner: "stack", sha: sha, status: 2, output: "").state == .notrun)
         let green = Rule.Sweep.Checks.readme(
             name: "pair",
-            sha: "1",
+            owner: "stack",
+            sha: sha,
             status: 0,
-            output: #"{"package":"rule-codes/pair","state":"green","README-GENERATED":0,"README-NOTICE":0}"#,
+            output: #"{"package":"rule-codes/pair","state":"green","README-GENERATED":0,"README-INTERFACE-STALE":0,"README-NOTICE":0}"#,
             error: ""
         )
-        #expect(Swift.String(green["state"]) == "green")
+        #expect(green.check.state == .green)
         let found = Rule.Sweep.Checks.readme(
             name: "sql",
-            sha: "1",
+            owner: "stack",
+            sha: sha,
             status: 1,
-            output: #"{"package":"rule-codes/sql","state":"red","README-GENERATED":1,"README-NOTICE":0}"#,
+            output: #"{"package":"rule-codes/sql","state":"red","README-GENERATED":1,"README-INTERFACE-STALE":0,"README-NOTICE":0}"#,
             error: ""
         )
-        #expect(Swift.String(found["state"]) == "red")
-        #expect(Swift.String(found["detail"]) == "README-GENERATED 1")
-        #expect(Swift.Int(found["README-GENERATED"]) == 1)
-        #expect(Swift.String(Rule.Sweep.Checks.readme(name: "kit", sha: "1", status: 2, output: "", error: "no Package.swift\n")["detail"]) == "no Package.swift")
+        #expect(found.check.state == .red)
+        #expect(found.check.detail == "README-GENERATED 1")
+        #expect(found.findings?.generated == 1)
+        #expect(Rule.Sweep.Checks.readme(name: "kit", owner: "stack", sha: sha, status: 2, output: "", error: "no Package.swift\n").check.detail == "no Package.swift")
         #expect(Rule.Sweep.Choice.shards((0..<30).map { "n\($0)" }).count == 2)
         let counted = Rule.Sweep.Checks.hops(
             name: "kit",
-            sha: "1",
+            owner: "stack",
+            sha: sha,
             status: 0,
             output: #"{"package":"kit","functions":9,"switches":3,"spawns":1,"unknown":2,"neither":3}"#,
             error: ""
         )
-        #expect(Swift.String(counted["state"]) == "green")
-        #expect(Swift.String(counted["detail"]) == "3 of 9 functions can change executor")
-        #expect(Swift.Int(counted["neither"]) == 3)
-        let unread = Rule.Sweep.Checks.hops(name: "kit", sha: "1", status: 2, output: "", error: "no release object files\n")
-        #expect(Swift.String(unread["state"]) == "notrun")
-        #expect(Swift.String(unread["detail"]) == "no release object files")
+        #expect(counted.check.state == .green)
+        #expect(counted.check.detail == "3 of 9 functions can change executor")
+        #expect(counted.counts?.neither == 3)
+        let unread = Rule.Sweep.Checks.hops(name: "kit", owner: "stack", sha: sha, status: 2, output: "", error: "no release object files\n")
+        #expect(unread.check.state == .notrun)
+        #expect(unread.check.detail == "no release object files")
         let heads = ["a": "1", "b": "2", "c": "3"]
         let dependencies = ["a": ["b"], "b": ["c"], "c": []]
         let first = Rule.Sweep.Choice.Count(heads: heads, names: ["a", "b", "c"], dependencies: dependencies, state: .null, toolchain: "Xcode 27.2")
@@ -428,8 +440,8 @@ extension `Rule.Sweep Tests` {
         moved = heads
         moved["a"] = "5"
         #expect(Rule.Sweep.Choice.Count(heads: moved, names: ["a", "b", "c"], dependencies: dependencies, state: state, toolchain: "Xcode 27.2").owed == ["a"])
-        let other = Rule.Sweep.Checks.hops(name: "kit", sha: "1", status: 0, output: #"{"package":"other","functions":1,"switches":0,"spawns":0,"unknown":0,"neither":1}"#, error: "")
-        #expect(Swift.String(other["state"]) == "notrun")
+        let other = Rule.Sweep.Checks.hops(name: "kit", owner: "stack", sha: sha, status: 0, output: #"{"package":"other","functions":1,"switches":0,"spawns":0,"unknown":0,"neither":1}"#, error: "")
+        #expect(other.check.state == .notrun)
         let hidden = Rule.Sweep.Choice.Count(heads: heads, names: ["a", "b", "c"], dependencies: dependencies, state: state, toolchain: "Xcode 27.2", under: "hidden")
         #expect(hidden.owed == ["a", "b", "c"])
     }
@@ -439,15 +451,15 @@ extension `Rule.Sweep Tests` {
             {"package":"kit","functions":9,"hidden":4,"unknown":2,"clean":3,"task local":1,"global":2,"clock":1,"random":0,"environment":0,"files":1,"network":0,"processes":0}
             {"function":"Kit.now()","sources":["clock"],"lines":["Sources/Kit/Kit.swift:4"]}
             """#
-        let counted = Rule.Sweep.Checks.hidden(name: "kit", sha: "1", status: 0, output: output, error: "")
-        #expect(Swift.String(counted["state"]) == "green")
-        #expect(Swift.String(counted["detail"]) == "4 of 9 functions read state they are not given")
-        #expect(Swift.Int(counted["global"]) == 2)
-        #expect(counted["entries"].array?.map { Swift.String($0["function"]) } == ["Kit.now()"])
-        let partial = Rule.Sweep.Checks.hidden(name: "kit", sha: "1", status: 0, output: #"{"package":"kit","functions":9,"hidden":4}"#, error: "")
-        #expect(Swift.String(partial["state"]) == "notrun")
-        let unread = Rule.Sweep.Checks.hidden(name: "kit", sha: "1", status: 2, output: "", error: "not built in release\n")
-        #expect(Swift.String(unread["detail"]) == "not built in release")
+        let counted = Rule.Sweep.Checks.hidden(name: "kit", owner: "stack", sha: sha, status: 0, output: output, error: "")
+        #expect(counted.check.state == .green)
+        #expect(counted.check.detail == "4 of 9 functions read state they are not given")
+        #expect(counted.counts?.global == 2)
+        #expect(counted.entries.map(\.function) == ["Kit.now()"])
+        let partial = Rule.Sweep.Checks.hidden(name: "kit", owner: "stack", sha: sha, status: 0, output: #"{"package":"kit","functions":9,"hidden":4}"#, error: "")
+        #expect(partial.check.state == .notrun)
+        let unread = Rule.Sweep.Checks.hidden(name: "kit", owner: "stack", sha: sha, status: 2, output: "", error: "not built in release\n")
+        #expect(unread.check.detail == "not built in release")
     }
 
     @Test func `a sweep after a push tests the moved repositories and every repository that depends on them`() {

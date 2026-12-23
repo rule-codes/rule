@@ -1,5 +1,8 @@
+internal import Cardinal
+package import Git
 package import JSON
 package import Rule
+package import Sweep
 
 extension Rule.Sweep {
     package struct Lint: Swift.Sendable, Swift.Equatable {
@@ -74,66 +77,48 @@ extension Rule.Sweep.Lint {
     package func line(
         name: Swift.String,
         owner: Swift.String,
-        sha: Swift.String,
+        sha: Git.Object.ID,
         source: Swift.Int,
         package: Swift.Int,
         first: Swift.String,
         packageFirst: Swift.String,
         seconds: Swift.Int
-    ) -> JSON {
-        func counts(_ pairs: [(tool: Swift.String, count: Swift.Int)]) -> JSON {
-            .object(pairs.map { ($0.tool, .number($0.count)) })
+    ) -> Sweep::Sweep.Lint.Reading {
+        func counts(_ pairs: [(tool: Swift.String, count: Swift.Int)]) -> [Swift.String: Cardinal] {
+            .init(uniqueKeysWithValues: pairs.map { ($0.tool, Cardinal(UInt(clamping: $0.count))) })
         }
-        return .object([
-            ("name", .string(name)),
-            ("owner", .string(owner)),
-            ("sha", .string(sha)),
-            ("measured", .bool(complete && source != 2)),
-            ("source_status", .number(source)),
-            ("findings", counts(findings)),
-            ("notes", counts(notes)),
-            (
-                "rules",
-                .array(
-                    rules.map {
-                        .object([
-                            ("tool", .string($0.tool)), ("rule", .string($0.rule)), ("severity", .string($0.severity)),
-                            ("findings", .number($0.findings)),
-                        ])
-                    }
-                )
-            ),
-            ("unmeasured_tools", .array(unmeasured.map(JSON.string))),
-            ("unmeasured", .number(unmeasured.count)),
-            ("first_unmeasured", .string(Swift.String((reason.isEmpty ? first : reason).prefix(300)))),
-            ("package_status", .number(package)),
-            ("package_first", .string(Swift.String(packageFirst.prefix(300)))),
-            ("seconds", .number(seconds)),
-            ("sites", .array(sites.map(\.json))),
-        ])
+        return .init(
+            name: name,
+            owner: owner,
+            sha: sha,
+            measured: complete && source != 2,
+            source: source,
+            findings: counts(findings),
+            notes: counts(notes),
+            rules: rules.map { .init(tool: $0.tool, rule: $0.rule, severity: $0.severity, findings: Cardinal(UInt(clamping: $0.findings))) },
+            tools: unmeasured,
+            unmeasured: Cardinal(UInt(clamping: unmeasured.count)),
+            reason: Swift.String((reason.isEmpty ? first : reason).prefix(300)),
+            package: package,
+            first: Swift.String(packageFirst.prefix(300)),
+            seconds: Cardinal(UInt(clamping: seconds)),
+            sites: sites.map(\.written)
+        )
     }
 
     package static func excepted(
         name: Swift.String,
         owner: Swift.String,
-        sha: Swift.String,
+        sha: Git.Object.ID,
         detail: Swift.String,
         package: Swift.Int,
         packageFirst: Swift.String
-    ) -> JSON {
-        .object([
-            ("name", .string(name)), ("owner", .string(owner)), ("sha", .string(sha)), ("measured", .bool(false)),
-            ("detail", .string(detail)),
-            ("first_unmeasured", .string(detail)), ("package_status", .number(package)),
-            ("package_first", .string(Swift.String(packageFirst.prefix(300)))),
-        ])
+    ) -> Sweep::Sweep.Lint.Left {
+        .init(name: name, owner: owner, sha: sha, detail: detail, reason: detail, package: package, first: Swift.String(packageFirst.prefix(300)))
     }
 
-    package static func unfetched(name: Swift.String, owner: Swift.String, sha: Swift.String) -> JSON {
-        .object([
-            ("name", .string(name)), ("owner", .string(owner)), ("sha", .string(sha)), ("measured", .bool(false)),
-            ("detail", .string("not fetched")),
-        ])
+    package static func unfetched(name: Swift.String, owner: Swift.String, sha: Git.Object.ID) -> Sweep::Sweep.Lint.Left {
+        .init(name: name, owner: owner, sha: sha, detail: "not fetched")
     }
 }
 

@@ -4,6 +4,7 @@ package import JSON
 import Process
 package import Rule
 import Rule_Sweep
+import Sweep
 
 extension Rule.Application.Sweep {
     package struct Loosened: Sendable, Command::Command.`Protocol` {
@@ -53,10 +54,6 @@ extension Rule.Application.Sweep.Loosened {
         }
     }
 
-    package static func line(_ finding: JSON, of move: Move) -> JSON {
-        .object([("name", .string(move.name)), ("owner", .string(move.owner))] + (finding.object ?? []))
-    }
-
     package mutating func run() async throws(Rule::Rule.Error) {
         do throws(Rule::Rule.Error) {
             let heads = try Rule.Application.Sweep.read("\(work)/heads.json")
@@ -74,7 +71,8 @@ extension Rule.Application.Sweep.Loosened {
                 }
             }
             for (move, findings) in zip(readings.map(\.move), Rule::Rule.Sweep.Expectations.Reading.findings(of: readings.map(\.reading))) {
-                let lines = findings.map { Self.line($0.json, of: move).serialize() + "\n" }.joined()
+                var lines = ""
+                for finding in findings { lines += try finding.loosening(name: move.name, owner: move.owner).json.serialize() + "\n" }
                 try Rule.Application.Compose.write(lines, at: "\(work)/expectations-\(move.name).jsonl")
                 if !findings.isEmpty { print("\(move.name): \(findings.count) loosened") }
             }

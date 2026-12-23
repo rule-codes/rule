@@ -1,3 +1,4 @@
+import Cardinal
 import Command
 import Console
 import File_System
@@ -10,6 +11,7 @@ import Process
 import Rule
 import Rule_Composition
 import Rule_Sweep
+import Sweep
 
 extension Rule.Application.Sweep.Package {
     struct Run {
@@ -22,7 +24,7 @@ extension Rule.Application.Sweep.Package {
         let heads: [Swift.String: Rule.Application.Sweep.Head]
         let graph: [Swift.String: Rule::Rule.Composition.Plan.Node]
         let tool: Rule.Application.Compose
-        var results: [JSON] = []
+        var results: [Sweep::Sweep.Result] = []
         var mirrors: Swift.String = ""
         var linking: [Swift.String] = []
 
@@ -74,21 +76,21 @@ extension Rule.Application.Sweep.Package.Run {
                 return nil
             }
             if Self.targetless(dump.text) {
-                say(name, "empty", "it declares no target", since: t0)
+                say(name, .empty, "it declares no target", since: t0)
                 return nil
             }
         }
         guard resolve.status == .exited(code: 0) else {
             let network = ["Failed to clone", "Could not resolve host", "no connectivity", "Failed to connect", "unable to access"]
             if network.contains(where: { resolve.text.contains($0) }) {
-                say(name, "notrun", "the resolve needed the network and failed: \(Self.firstError(in: resolve.text) ?? "")", since: t0)
+                say(name, .notrun, "the resolve needed the network and failed: \(Self.firstError(in: resolve.text) ?? "")", since: t0)
             } else {
                 judge(name, step: "resolve", run: resolve, since: t0)
             }
             return nil
         }
         if let mismatch = try mismatch() {
-            say(name, "notrun", "a dependency did not resolve at the sweep's head: \(mismatch)", since: t0)
+            say(name, .notrun, "a dependency did not resolve at the sweep's head: \(mismatch)", since: t0)
             return nil
         }
         if let device = Rule::Rule.Sweep.Device(rawValue: command.platform) {
@@ -137,7 +139,7 @@ extension Rule.Application.Sweep.Package.Run {
                 guard !targets.isEmpty || !programs.isEmpty else {
                     say(
                         name,
-                        "notrun",
+                        .notrun,
                         "it has no library target Embedded Swift can build (each is a macro, links swift-syntax or uses a test framework, an integration or test support)",
                         since: t0
                     )
@@ -208,7 +210,7 @@ extension Rule.Application.Sweep.Package.Run {
             return nil
         }
         guard let scheme = Rule::Rule.Sweep.Device.scheme(listed: listed.text) else {
-            say(name, "notrun", "Xcode lists no scheme that builds the whole package", since: t0)
+            say(name, .notrun, "Xcode lists no scheme that builds the whole package", since: t0)
             return nil
         }
         let arguments =
@@ -284,23 +286,23 @@ extension Rule.Application.Sweep.Package.Run {
 
     mutating func judge(_ name: Swift.String, step: Swift.String, run: (status: Process.Status, text: Swift.String), since t0: Swift.ContinuousClock.Instant) {
         if Swift.ContinuousClock.now.advanced(by: .seconds(1)) >= end {
-            say(name, "notrun", "the group's deadline came during \(step)", since: t0)
+            say(name, .notrun, "the group's deadline came during \(step)", since: t0)
             return
         }
         let last = Self.last(in: run.text)
         if Self.limited(run.status) {
-            say(name, "notrun", "\(step) reached its time limit after: \(last)", since: t0)
+            say(name, .notrun, "\(step) reached its time limit after: \(last)", since: t0)
             return
         }
         if Self.crashed(run.status) {
-            say(name, "notrun", "SwiftPM crashed twice in \(step) (\(run.status))", since: t0)
+            say(name, .notrun, "SwiftPM crashed twice in \(step) (\(run.status))", since: t0)
             return
         }
         if let owner = Self.owner(in: run.text), owner != name {
-            say(name, "notbuilt", "it depends on \(owner): \(Self.firstError(in: run.text) ?? "")", since: t0)
+            say(name, .notbuilt, "it depends on \(owner): \(Self.firstError(in: run.text) ?? "")", since: t0)
             return
         }
-        say(name, "red", Self.firstError(in: run.text) ?? "\(step) ended with \(run.status): \(last)", since: t0)
+        say(name, .red, Self.firstError(in: run.text) ?? "\(step) ended with \(run.status): \(last)", since: t0)
     }
 
     func mismatch() throws(Rule::Rule.Error) -> Swift.String? {
@@ -368,7 +370,7 @@ extension Rule.Application.Sweep.Package.Run {
 
     mutating func say(
         _ name: Swift.String,
-        _ state: Swift.String,
+        _ state: Sweep::Sweep.State,
         _ detail: Swift.String,
         since started: Swift.ContinuousClock.Instant? = nil,
         tests: Swift.Int? = nil,
@@ -376,18 +378,18 @@ extension Rule.Application.Sweep.Package.Run {
     ) {
         let seconds = started.map { Swift.Int((Swift.ContinuousClock.now - $0).components.seconds) }
         results.append(
-            .object([
-                ("name", .string(name)),
-                ("sha", .string(heads[name]?.sha ?? "")),
-                ("owner", .string(heads[name]?.owner ?? Rule.organization)),
-                ("state", .string(state)),
-                ("detail", .string(detail)),
-                ("part", .string(plan.id)),
-                ("platform", .string(command.platform)),
-                ("tests", tests.map(JSON.number) ?? .null),
-                ("test_seconds", testSeconds.map(JSON.number) ?? .null),
-                ("seconds", seconds.map(JSON.number) ?? .null),
-            ])
+            .init(
+                name: name,
+                owner: heads[name]?.owner ?? Rule.organization,
+                sha: heads[name].flatMap { Git.Object.ID(rawValue: $0.sha) },
+                state: state,
+                detail: detail,
+                part: plan.id,
+                platform: command.platform,
+                tests: tests.map { Cardinal(UInt(clamping: $0)) },
+                testing: testSeconds.map { Cardinal(UInt(clamping: $0)) },
+                seconds: seconds.map { Cardinal(UInt(clamping: $0)) }
+            )
         )
         print("\(state) \(name) \(detail.prefix(200))")
     }
@@ -400,8 +402,8 @@ extension Rule.Application.Sweep.Package.Run {
         try Rule.Application.Compose.make(fleet)
         let version = try await tool.swift(["--version"], in: File.Directory(try Rule.Application.Compose.path(work)), log: "\(logs)/swift.txt")
         let swift = version.text.split(separator: "\n").first { $0.lowercased().contains("swift version") }.map(Swift.String.init) ?? ""
-        let toolchain: JSON = .object([("part", .string(plan.id)), ("swift", .string(swift)), ("image", .string(command.image))])
-        try Rule.Application.Compose.write(toolchain.serialize() + "\n", at: "\(work)/toolchain-\(plan.id).json")
+        let toolchain = Sweep::Sweep.Toolchain(part: plan.id, swift: swift, image: command.image)
+        try Rule.Application.Compose.write(toolchain.json.serialize() + "\n", at: "\(work)/toolchain-\(plan.id).json")
         if command.platform == "embedded" {
             let target = try await tool.swift(["-print-target-info"], in: File.Directory(try Rule.Application.Compose.path(work)), log: "\(logs)/target.json")
             var info: JSON = .null
@@ -426,8 +428,8 @@ extension Rule.Application.Sweep.Package.Run {
         do throws(Rule::Rule.Error) {
             try await measure(fleet: fleet, logs: logs, unfetched: unfetched)
         } catch {
-            for name in plan.tested where !results.contains(where: { Swift.String($0["name"]) == name }) {
-                say(name, "notrun", "the group stopped: \(error)")
+            for name in plan.tested where !results.contains(where: { $0.name == name }) {
+                say(name, .notrun, "the group stopped: \(error)")
             }
             try record(since: started)
             throw error
@@ -439,11 +441,11 @@ extension Rule.Application.Sweep.Package.Run {
         for name in plan.tested {
             let t0 = Swift.ContinuousClock.now
             if t0 >= end {
-                say(name, "notrun", "the part's time ran out before this package")
+                say(name, .notrun, "the part's time ran out before this package")
                 continue
             }
             if let error = unfetched[name] {
-                say(name, "notrun", "its checkout could not be fetched: \(error)")
+                say(name, .notrun, "its checkout could not be fetched: \(error)")
                 continue
             }
             guard let green = try await measure(name, root: "\(fleet)/\(name)", logs: logs, since: t0) else { continue }
@@ -452,21 +454,21 @@ extension Rule.Application.Sweep.Package.Run {
             {
                 guard try await measure(name, root: "\(fleet)/\(name)/Tests", logs: logs, since: t0) != nil else { continue }
             }
-            say(name, "green", green.detail, since: t0, tests: green.tests, testSeconds: green.seconds)
+            say(name, .green, green.detail, since: t0, tests: green.tests, testSeconds: green.seconds)
         }
     }
 
     func record(since started: Swift.ContinuousClock.Instant) throws(Rule::Rule.Error) {
         Rule.Application.Sweep.remove(scratch)
         let seconds = Swift.Int((Swift.ContinuousClock.now - started).components.seconds)
-        let timing = JSON.object([("part", .string(plan.id)), ("seconds", .number(seconds))]).serialize() + "\n"
+        let timing = Sweep::Sweep.Timing(part: plan.id, seconds: Cardinal(UInt(clamping: seconds))).json.serialize() + "\n"
         try Rule.Application.Compose.write(timing, at: "\(work)/timing.json")
         try Rule.Application.Compose.write(timing, at: "\(work)/timing-\(plan.id).json")
-        let lines = results.map { $0.serialize() + "\n" }.joined()
+        let lines = results.map { $0.json.serialize() + "\n" }.joined()
         try Rule.Application.Compose.write(lines, at: "\(work)/results.jsonl")
         try Rule.Application.Compose.write(lines, at: "\(work)/results-\(plan.id).jsonl")
         var counts: [Swift.String: Swift.Int] = [:]
-        for result in results { counts[Swift.String(result["state"]), default: 0] += 1 }
+        for result in results { counts[result.state.rawValue, default: 0] += 1 }
         print("results: \(counts.keys.sorted().map { "\($0) \(counts[$0] ?? 0)" }.joined(separator: ", "))")
     }
 }
