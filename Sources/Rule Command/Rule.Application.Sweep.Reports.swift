@@ -54,14 +54,17 @@
         package static var configuration: Command::Command.Configuration {
             .init(
                 name: "reports",
-                abstract: "Run the checks interface, coverage and conformances of the repositories of one shard at the sweep's heads.",
+                abstract: "Run the checks interface, readme, coverage and conformances of the repositories of one shard at the sweep's heads.",
                 discussion: """
                     The work directory holds checks.json ({"shards": [[names]]}, which `rule codes sweep choose \
                     --checks` writes) and heads.json (rule-codes/Issues#134). Each repository of the shard is fetched \
-                    into <work>/reportfleet, and three commands run in it, each for at most 30 minutes: census \
-                    interface with --census, rule codes coverage --json and rule codes conformances --json, with one \
-                    build directory for the shard at <work>/reportbuild. It writes one line for each repository to \
-                    <work>/interface-<shard>.jsonl, <work>/coverage-<shard>.jsonl and <work>/conformances-<shard>.jsonl, \
+                    into <work>/reportfleet, and four commands run in it, each for at most 30 minutes: census \
+                    interface with --census, rule codes readme --check --json against the interface census just read \
+                    (against the record rule.codes holds where it could not be read), rule codes coverage --json and \
+                    rule codes conformances --json, the last two with one build directory for the shard at \
+                    <work>/reportbuild. It writes one line for each repository to \
+                    <work>/interface-<shard>.jsonl, <work>/readme-<shard>.jsonl, <work>/coverage-<shard>.jsonl and \
+                    <work>/conformances-<shard>.jsonl, \
                     in the shape census record reads, and each command's output to <work>/reportlogs. With --census and \
                     --run, it also writes what census post sends: the interface to <work>/reports/interface/<name>.json \
                     and, with census report, the coverage and conformance records to <work>/reports/coverage and \
@@ -156,10 +159,11 @@
             let census = census.isEmpty ? "" : try Rule.Application.Conformances.absolute(self.census)
             let files = (
                 interface: "\(work)/interface-\(shard).jsonl",
+                readme: "\(work)/readme-\(shard).jsonl",
                 coverage: "\(work)/coverage-\(shard).jsonl",
                 conformances: "\(work)/conformances-\(shard).jsonl"
             )
-            var written = (interface: "", coverage: "", conformances: "")
+            var written = (interface: "", readme: "", coverage: "", conformances: "")
             let counted = Self.counted(tests, work: work)
             if !counted.isEmpty { try Rule.Application.Compose.make("\(records)/tests") }
             let tags = census.isEmpty || run.isEmpty ? [:] : await Self.held()
@@ -168,10 +172,11 @@
             for name in names {
                 let head = heads[name] ?? .init(sha: "")
                 let commit = try head.commit(of: name)
-                var lines: (interface: Sweep::Sweep.Check, coverage: Sweep::Sweep.Check, conformances: Sweep::Sweep.Check)
+                var lines: (interface: Sweep::Sweep.Check, readme: Sweep::Sweep.Readme, coverage: Sweep::Sweep.Check, conformances: Sweep::Sweep.Check)
                 if Swift.ContinuousClock.now >= end {
-                    let line = Rule::Rule.Sweep.Reports.notrun(name: name, owner: head.owner, sha: commit, detail: "the shard's time ran out before this repository")
-                    lines = (line, line, line)
+                    let detail = "the shard's time ran out before this repository"
+                    let line = Rule::Rule.Sweep.Reports.notrun(name: name, owner: head.owner, sha: commit, detail: detail)
+                    lines = (line, Rule::Rule.Sweep.Checks.notrun(name: name, owner: head.owner, sha: commit, detail: detail).readme, line, line)
                 } else {
                     lines = try await measure(
                         name,
@@ -193,13 +198,15 @@
                     }
                 }
                 written.interface += lines.interface.json.serialize() + "\n"
+                written.readme += lines.readme.json.serialize() + "\n"
                 written.coverage += lines.coverage.json.serialize() + "\n"
                 written.conformances += lines.conformances.json.serialize() + "\n"
                 try Rule.Application.Compose.write(written.interface, at: files.interface)
+                try Rule.Application.Compose.write(written.readme, at: files.readme)
                 try Rule.Application.Compose.write(written.coverage, at: files.coverage)
                 try Rule.Application.Compose.write(written.conformances, at: files.conformances)
                 print(
-                    "\(name): interface \(lines.interface.state), coverage \(lines.coverage.state) (\(lines.coverage.detail)), conformances \(lines.conformances.state) (\(lines.conformances.detail))"
+                    "\(name): interface \(lines.interface.state), readme \(lines.readme.check.state), coverage \(lines.coverage.state) (\(lines.coverage.detail)), conformances \(lines.conformances.state) (\(lines.conformances.detail))"
                 )
             }
             print("shard \(shard): \(names.count) repositories in \((Swift.ContinuousClock.now - started).components.seconds) s")
@@ -215,29 +222,37 @@
             logs: Swift.String,
             build: Swift.String,
             records: Swift.String
-        ) async throws(Rule::Rule.Error) -> (interface: Sweep::Sweep.Check, coverage: Sweep::Sweep.Check, conformances: Sweep::Sweep.Check) {
+        ) async throws(Rule::Rule.Error) -> (interface: Sweep::Sweep.Check, readme: Sweep::Sweep.Readme, coverage: Sweep::Sweep.Check, conformances: Sweep::Sweep.Check) {
             let commit = try head.commit(of: name)
             do throws(Rule::Rule.Error) {
                 try await Rule.Application.Sweep.fetch(name, at: head, into: fleet)
             } catch {
                 try Rule.Application.Compose.write("\(error)\n", at: "\(logs)/\(name).fetch.txt")
                 let line = Rule::Rule.Sweep.Reports.notrun(name: name, owner: head.owner, sha: commit, detail: "not fetched")
-                return (line, line, line)
+                let readme = Rule::Rule.Sweep.Checks.notrun(name: name, owner: head.owner, sha: commit, detail: "not fetched").readme
+                return (line, readme, line, line)
             }
             let root = "\(fleet)/\(name)"
             defer { Rule.Application.Sweep.remove(root) }
             let repository = "\(head.owner)/\(name)"
             let interface: Sweep::Sweep.Check
+            let record = "\(records)/interface/\(name).json"
             if census.isEmpty {
                 interface = Rule::Rule.Sweep.Reports.notrun(name: name, owner: head.owner, sha: commit, detail: "no census program was given")
             } else {
                 let read = try await Self.run(
-                    [census, "interface", "--repository", repository, "--run", run, "--platform", "linux", "--out", "\(records)/interface/\(name).json", root],
+                    [census, "interface", "--repository", repository, "--run", run, "--platform", "linux", "--out", record, root],
                     in: root
                 )
                 try Rule.Application.Compose.write(read.err, at: "\(logs)/\(name).interface.txt")
                 interface = Rule::Rule.Sweep.Reports.interface(name: name, owner: head.owner, sha: commit, status: read.code, error: read.err)
             }
+            let checked = try await Self.run(
+                Rule::Rule.Sweep.Reports.readme(rule: rule, repository: repository, interface: interface.state == .green ? record : nil),
+                in: root
+            )
+            try Rule.Application.Compose.write(checked.out + checked.err, at: "\(logs)/\(name).readme.txt")
+            let readme = Rule::Rule.Sweep.Checks.readme(name: name, owner: head.owner, sha: commit, status: checked.code, output: checked.out, error: checked.err)
             let covered = try await Self.run([rule, "codes", "coverage", "--json", "--build", build], in: root)
             try Rule.Application.Compose.write(covered.out, at: "\(logs)/\(name).coverage.jsonl")
             try Rule.Application.Compose.write(covered.err, at: "\(logs)/\(name).coverage.txt")
@@ -265,7 +280,7 @@
                     print("\(name): tests not counted: \(error)")
                 }
             }
-            return (interface, coverage, conformances)
+            return (interface, readme, coverage, conformances)
         }
 
         private static func held() async -> [Swift.String: Rule::Rule.Sweep.Tag] {

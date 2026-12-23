@@ -246,13 +246,13 @@
                     )
                     Command::Command.Subcommand.Case(
                         "checks",
-                        help: .init(abstract: "Run the checks allocations, validate and readme of the repositories of one shard at the sweep's heads."),
+                        help: .init(abstract: "Run the checks allocations and validate of the repositories of one shard at the sweep's heads."),
                         initial: { .init() },
                         map: Self.checks
                     )
                     Command::Command.Subcommand.Case(
                         "reports",
-                        help: .init(abstract: "Run the checks interface, coverage and conformances of the repositories of one shard at the sweep's heads."),
+                        help: .init(abstract: "Run the checks interface, readme, coverage and conformances of the repositories of one shard at the sweep's heads."),
                         initial: { .init() },
                         map: Self.reports
                     )

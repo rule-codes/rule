@@ -44,7 +44,7 @@
             (database + [hosted]).filter(given)
         }
 
-        package static let reports = ["libsqlite3-dev", "uuid-dev", "libssl-dev", "zlib1g-dev", "libcurl4-openssl-dev", "git"]
+        package static let reports = ["libsqlite3-dev", "uuid-dev", "libssl-dev", "zlib1g-dev", "libcurl4-openssl-dev", "curl", "git"]
 
         package func run(_ arguments: [Swift.String]) async throws(Rule::Rule.Error) -> Swift.Int32 {
             let digest = try await pull()

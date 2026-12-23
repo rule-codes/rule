@@ -19,6 +19,18 @@
             } catch {
                 throw .configuration("the interface record is not JSON: \(error)")
             }
+            if let modules = document["modules"].array {
+                self.init(
+                    sha: Swift.String(document["sha"] as JSON?) ?? "",
+                    modules: modules.map { module in
+                        Module(
+                            name: Swift.String(module["module"] as JSON?) ?? "",
+                            symbols: (module["symbols"].array ?? []).map(Self.symbol)
+                        )
+                    }
+                )
+                return
+            }
             guard let symbols = document["symbols"].array else {
                 throw .configuration("the interface record holds no symbols array")
             }
@@ -27,14 +39,16 @@
             for symbol in symbols {
                 let module = Swift.String(symbol["module"] as JSON?) ?? ""
                 if grouped[module] == nil { names.append(module) }
-                grouped[module, default: []].append(
-                    Symbol(kind: Swift.String(symbol["kind"] as JSON?) ?? "", name: Swift.String(symbol["name"] as JSON?) ?? "")
-                )
+                grouped[module, default: []].append(Self.symbol(symbol))
             }
             self.init(
                 sha: Swift.String(document["head"] as JSON?) ?? "",
                 modules: names.map { name in Module(name: name, symbols: grouped[name] ?? []) }
             )
+        }
+
+        private static func symbol(_ record: JSON) -> Symbol {
+            Symbol(kind: Swift.String(record["kind"] as JSON?) ?? "", name: Swift.String(record["name"] as JSON?) ?? "")
         }
 
         package static func location(of repository: Swift.String) -> Swift.String {

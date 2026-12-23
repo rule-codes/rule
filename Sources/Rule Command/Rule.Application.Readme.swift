@@ -114,7 +114,7 @@
                     \.interface,
                     name: .long(.literal("interface")),
                     placeholder: "path",
-                    help: .init(abstract: "A local copy of the interface record (default: fetched from rule.codes).")
+                    help: .init(abstract: "A local copy of the interface record, as rule.codes serves it or census interface writes it (default: fetched from rule.codes).")
                 )
                 Command::Command.Option(
                     \.offer,
