@@ -1,7 +1,9 @@
+internal import Cardinal
 package import Git
 package import JSON
 import Product_Macro
 package import Rule
+internal import Sweep
 
 extension Rule.Sweep.Lint {
     @Memberwise
@@ -38,11 +40,16 @@ extension Rule.Sweep.Lint.Site {
         )
     }
 
-    package var json: JSON {
-        .object([
-            ("tool", .string(tool)), ("rule", .string(rule)), ("severity", .string(severity)), ("file", .string(file.description)),
-            ("line", .number(line)), ("column", .number(column)), ("message", .string(message)),
-        ])
+    var written: Sweep::Sweep.Lint.Site {
+        .init(
+            tool: tool,
+            rule: rule,
+            severity: severity,
+            file: file,
+            line: Cardinal(UInt(clamping: line)),
+            column: Cardinal(UInt(clamping: column)),
+            message: message
+        )
     }
 
     package static func ordered(_ sites: [Rule.Sweep.Lint.Site]) -> [Rule.Sweep.Lint.Site] {

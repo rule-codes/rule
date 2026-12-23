@@ -1,6 +1,7 @@
 package import Command
 import Console
 import File_System
+import Git
 import JSON
 import Package_Manager
 import Package_Manager_Model
@@ -8,6 +9,7 @@ import Process
 package import Rule
 import Rule_Composition
 import Rule_Sweep
+import Sweep
 
 extension Rule.Application.Sweep {
     package struct Lint: Sendable, Command::Command.`Protocol` {
@@ -109,11 +111,12 @@ extension Rule.Application.Sweep.Lint {
                 print("\(name): the shard's time ran out before this repository; it has no line")
                 continue
             }
+            let commit = try head.commit(of: name)
             do throws(Rule::Rule.Error) {
                 try await Rule.Application.Sweep.fetch(name, at: head, into: fleet)
             } catch {
                 try Rule.Application.Compose.write("\(error)\n", at: "\(logs)/\(name).fetch.txt")
-                lines += Rule::Rule.Sweep.Lint.unfetched(name: name, owner: head.owner, sha: sha).serialize() + "\n"
+                lines += Rule::Rule.Sweep.Lint.unfetched(name: name, owner: head.owner, sha: commit).json.serialize() + "\n"
                 try Rule.Application.Compose.write(lines, at: out)
                 continue
             }
@@ -135,12 +138,12 @@ extension Rule.Application.Sweep.Lint {
                 let line = Rule::Rule.Sweep.Lint.excepted(
                     name: name,
                     owner: head.owner,
-                    sha: sha,
+                    sha: commit,
                     detail: detail,
                     package: package.code,
                     packageFirst: Self.first(package.out + package.err)
                 )
-                lines += line.serialize() + "\n"
+                lines += line.json.serialize() + "\n"
                 try Rule.Application.Compose.write(lines, at: out)
                 print("\(name): \(detail); package \(package.code)")
                 Rule.Application.Sweep.remove(root)
@@ -175,16 +178,16 @@ extension Rule.Application.Sweep.Lint {
             let line = lint.line(
                 name: name,
                 owner: head.owner,
-                sha: sha,
+                sha: commit,
                 source: source.code,
                 package: package.code,
                 first: Self.first(source.err),
                 packageFirst: Self.first(package.out + package.err),
                 seconds: seconds
             )
-            lines += line.serialize() + "\n"
+            lines += line.json.serialize() + "\n"
             try Rule.Application.Compose.write(lines, at: out)
-            print("\(name): source \(source.code), package \(package.code), \(line["findings"].serialize()), unmeasured \(lint.unmeasured.count), \(seconds) s")
+            print("\(name): source \(source.code), package \(package.code), \(line.findings.json.serialize()), unmeasured \(lint.unmeasured.count), \(seconds) s")
             Rule.Application.Sweep.remove(root)
         }
         print("shard \(shard): \(names.count - left) of \(names.count) repositories in \((Swift.ContinuousClock.now - started).components.seconds) s")

@@ -10,6 +10,7 @@ import Process
 package import Rule
 import Rule_Composition
 import Rule_Sweep
+import Sweep
 
 extension Rule.Application.Sweep {
     // UNFROZEN: the command will gain options.
@@ -165,10 +166,10 @@ extension Rule.Application.Sweep.Reports {
         let end = started.advanced(by: .seconds(deadline))
         for name in names {
             let head = heads[name] ?? .init(sha: "")
-            let sha = head.sha
-            var lines: (interface: JSON, coverage: JSON, conformances: JSON)
+            let commit = try head.commit(of: name)
+            var lines: (interface: Sweep::Sweep.Check, coverage: Sweep::Sweep.Check, conformances: Sweep::Sweep.Check)
             if Swift.ContinuousClock.now >= end {
-                let line = Rule::Rule.Sweep.Reports.notrun(name: name, sha: sha, detail: "the shard's time ran out before this repository")
+                let line = Rule::Rule.Sweep.Reports.notrun(name: name, owner: head.owner, sha: commit, detail: "the shard's time ran out before this repository")
                 lines = (line, line, line)
             } else {
                 lines = try await measure(
@@ -190,14 +191,14 @@ extension Rule.Application.Sweep.Reports {
                     }
                 }
             }
-            written.interface += lines.interface.owned(by: head.owner).serialize() + "\n"
-            written.coverage += lines.coverage.owned(by: head.owner).serialize() + "\n"
-            written.conformances += lines.conformances.owned(by: head.owner).serialize() + "\n"
+            written.interface += lines.interface.json.serialize() + "\n"
+            written.coverage += lines.coverage.json.serialize() + "\n"
+            written.conformances += lines.conformances.json.serialize() + "\n"
             try Rule.Application.Compose.write(written.interface, at: files.interface)
             try Rule.Application.Compose.write(written.coverage, at: files.coverage)
             try Rule.Application.Compose.write(written.conformances, at: files.conformances)
             print(
-                "\(name): interface \(Swift.String(lines.interface["state"])), coverage \(Swift.String(lines.coverage["state"])) (\(Swift.String(lines.coverage["detail"]))), conformances \(Swift.String(lines.conformances["state"])) (\(Swift.String(lines.conformances["detail"])))"
+                "\(name): interface \(lines.interface.state), coverage \(lines.coverage.state) (\(lines.coverage.detail)), conformances \(lines.conformances.state) (\(lines.conformances.detail))"
             )
         }
         print("shard \(shard): \(names.count) repositories in \((Swift.ContinuousClock.now - started).components.seconds) s")
@@ -213,28 +214,28 @@ extension Rule.Application.Sweep.Reports {
         logs: Swift.String,
         build: Swift.String,
         records: Swift.String
-    ) async throws(Rule::Rule.Error) -> (interface: JSON, coverage: JSON, conformances: JSON) {
-        let sha = head.sha
+    ) async throws(Rule::Rule.Error) -> (interface: Sweep::Sweep.Check, coverage: Sweep::Sweep.Check, conformances: Sweep::Sweep.Check) {
+        let commit = try head.commit(of: name)
         do throws(Rule::Rule.Error) {
             try await Rule.Application.Sweep.fetch(name, at: head, into: fleet)
         } catch {
             try Rule.Application.Compose.write("\(error)\n", at: "\(logs)/\(name).fetch.txt")
-            let line = Rule::Rule.Sweep.Reports.notrun(name: name, sha: sha, detail: "not fetched")
+            let line = Rule::Rule.Sweep.Reports.notrun(name: name, owner: head.owner, sha: commit, detail: "not fetched")
             return (line, line, line)
         }
         let root = "\(fleet)/\(name)"
         defer { Rule.Application.Sweep.remove(root) }
         let repository = "\(head.owner)/\(name)"
-        let interface: JSON
+        let interface: Sweep::Sweep.Check
         if census.isEmpty {
-            interface = Rule::Rule.Sweep.Reports.notrun(name: name, sha: sha, detail: "no census program was given")
+            interface = Rule::Rule.Sweep.Reports.notrun(name: name, owner: head.owner, sha: commit, detail: "no census program was given")
         } else {
             let read = try await Self.run(
                 [census, "interface", "--repository", repository, "--run", run, "--platform", "linux", "--out", "\(records)/interface/\(name).json", root],
                 in: root
             )
             try Rule.Application.Compose.write(read.err, at: "\(logs)/\(name).interface.txt")
-            interface = Rule::Rule.Sweep.Reports.interface(name: name, sha: sha, status: read.code, error: read.err)
+            interface = Rule::Rule.Sweep.Reports.interface(name: name, owner: head.owner, sha: commit, status: read.code, error: read.err)
         }
         let covered = try await Self.run([rule, "codes", "coverage", "--json", "--build", build], in: root)
         try Rule.Application.Compose.write(covered.out, at: "\(logs)/\(name).coverage.jsonl")
@@ -242,10 +243,10 @@ extension Rule.Application.Sweep.Reports {
         let conformed = try await Self.run([rule, "codes", "conformances", "--json", "--build", build], in: root)
         try Rule.Application.Compose.write(conformed.out, at: "\(logs)/\(name).conformances.jsonl")
         try Rule.Application.Compose.write(conformed.err, at: "\(logs)/\(name).conformances.txt")
-        let coverage = Rule::Rule.Sweep.Reports.coverage(name: name, sha: sha, status: covered.code, output: covered.out, error: covered.err)
-        let conformances = Rule::Rule.Sweep.Reports.conformances(name: name, sha: sha, status: conformed.code, output: conformed.out, error: conformed.err)
+        let coverage = Rule::Rule.Sweep.Reports.coverage(name: name, owner: head.owner, sha: commit, status: covered.code, output: covered.out, error: covered.err)
+        let conformances = Rule::Rule.Sweep.Reports.conformances(name: name, owner: head.owner, sha: commit, status: conformed.code, output: conformed.out, error: conformed.err)
         if !census.isEmpty, !run.isEmpty {
-            for (kind, line) in [("coverage", coverage), ("conformances", conformances)] where Swift.String(line["state"]) != "notrun" {
+            for (kind, line) in [("coverage", coverage), ("conformances", conformances)] where line.state != .notrun {
                 let made = try await Self.run(
                     [
                         census, "report", "--kind", kind, "--repository", repository, "--run", run, "--platform", "linux",
@@ -256,7 +257,7 @@ extension Rule.Application.Sweep.Reports {
                 if made.code != 0 { try Rule.Application.Compose.write(made.err, at: "\(logs)/\(name).\(kind).report.txt") }
             }
         }
-        if counting, Swift.String(coverage["state"]) != "notrun" {
+        if counting, coverage.state != .notrun {
             do throws(Rule::Rule.Error) {
                 try await count(name, repository: repository, root: root, rule: rule, census: census, logs: logs, build: build, records: records)
             } catch {

@@ -3,6 +3,7 @@ import Git
 import JSON
 import Process
 import Rule
+import Sweep
 import Testing
 
 @testable import Rule_Command
@@ -22,6 +23,13 @@ extension Rule.Application.Sweep.Package {
             #expect(Run.targetless("warning: x\n{\"targets\":[]}"))
             #expect(!Run.targetless("{\"targets\":[{\"name\":\"A\"}]}"))
             #expect(!Run.targetless("error: no manifest"))
+        }
+
+        @Test
+        func `a repository's address with and without .git leads to the same checkout`() {
+            let mirrors = Run.mirrors(["rule-codes/oci-image"], in: "/w/fleet")["object"].array ?? []
+            #expect(mirrors.map { Swift.String($0["original"]) } == ["https://github.com/rule-codes/oci-image", "https://github.com/rule-codes/oci-image.git"])
+            #expect(mirrors.map { Swift.String($0["mirror"]) } == ["/w/fleet/oci-image", "/w/fleet/oci-image"])
         }
 
         @Test(arguments: [-1_073_741_819, -1_073_741_795, 132, 139] as [Swift.Int32])
@@ -115,11 +123,11 @@ extension Rule.Application.Sweep.Package {
 
             var run = try Run(.init(platform: "linux-default", part: "linux-default-01", work: work, deadline: 1800))
             try await run.go()
-            let states = Swift.Dictionary(uniqueKeysWithValues: run.results.map { (Swift.String($0["name"]), Swift.String($0["state"])) })
-            #expect(states == ["a": "green", "b": "red", "c": "green"])
-            let detail = run.results.first { Swift.String($0["name"]) == "b" }.map { Swift.String($0["detail"]) } ?? ""
+            let states = Swift.Dictionary(uniqueKeysWithValues: run.results.map { ($0.name, $0.state) })
+            #expect(states == ["a": .green, "b": .red, "c": .green])
+            let detail = run.results.first { $0.name == "b" }?.detail ?? ""
             #expect(detail.contains("extra"))
-            #expect(run.results.allSatisfy { Swift.String($0["platform"]) == "linux-default" })
+            #expect(run.results.allSatisfy { $0.platform == "linux-default" })
         }
 
         @Test(.timeLimit(.minutes(5)))
@@ -155,8 +163,8 @@ extension Rule.Application.Sweep.Package {
 
             var run = try Run(.init(platform: "linux-default", part: "linux-default-01", work: work, deadline: 30))
             try await run.go()
-            #expect(run.results.map { Swift.String($0["state"]) } == ["notrun"])
-            #expect(run.results.map { Swift.String($0["detail"]) } == ["the group's deadline came during resolve"])
+            #expect(run.results.map(\.state) == [.notrun])
+            #expect(run.results.map(\.detail) == ["the group's deadline came during resolve"])
         }
 
         @Test
