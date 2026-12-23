@@ -14,7 +14,7 @@ extension Lint.Rule {
         if source.file.name.id.split(separator: "/", omittingEmptySubsequences: true).dropLast().contains("Tests") {
             return []
         }
-        return StructureMinimalTypeBodyVisitor().matches(in: source.tree)
+        return StructureMinimalTypeBodyVisitor(index: source.index).matches(in: source.tree)
     }
 }
 
@@ -102,7 +102,39 @@ internal func structureMinimalTypeBodyIsStaticOrClassMember(
     return false
 }
 
-internal struct StructureMinimalTypeBodyVisitor {}
+internal func structureMinimalTypeBodyCannotLeave(
+    _ decl: DeclSyntax,
+    in block: MemberBlockSyntax,
+    index: Lint.Source.Index
+) -> Swift::Bool {
+    guard let type = block.parent else { return false }
+    let modifiers = decl.asProtocol((any WithModifiersSyntax).self)?.modifiers
+    if let typealiasDecl = decl.as(TypeAliasDeclSyntax.self) {
+        guard let owner = Lint.Source.Index.owner(of: Syntax(decl)) else { return false }
+        return index.isGenericParameter(typealiasDecl.name.text, enclosing: owner)
+    }
+    if let subscriptDecl = decl.as(SubscriptDeclSyntax.self),
+        modifiers?.contains(where: { $0.name.tokenKind == .keyword(.static) }) ?? false,
+        let first = subscriptDecl.parameterClause.parameters.first,
+        first.secondName != nil, first.firstName.text == "_enclosingInstance",
+        Lint.Scope.Declaration.nominal(type)?.attributes.contains(where: {
+            $0.as(AttributeSyntax.self)?.attributeName.trimmedDescription == "propertyWrapper"
+        }) ?? false
+    {
+        return true
+    }
+    guard type.is(ClassDeclSyntax.self),
+        decl.is(FunctionDeclSyntax.self) || decl.is(SubscriptDeclSyntax.self)
+            || decl.as(VariableDeclSyntax.self).map(structureMinimalTypeBodyIsComputedProperty) ?? false
+    else { return false }
+    if modifiers?.contains(where: { $0.name.tokenKind == .keyword(.open) }) ?? false { return true }
+    guard let owner = Lint.Source.Index.owner(of: Syntax(decl)) else { return false }
+    return index.overrides(decl, of: owner)
+}
+
+internal struct StructureMinimalTypeBodyVisitor {
+    let index: Lint.Source.Index
+}
 
 internal func structureMinimalTypeBodyIsTracked(_ member: MemberBlockItemSyntax) -> Swift::Bool {
     member.leadingTrivia.contains { piece in
@@ -183,6 +215,7 @@ extension StructureMinimalTypeBodyVisitor {
             {
                 continue
             }
+            if structureMinimalTypeBodyCannotLeave(decl, in: block, index: index) { continue }
             if let variable = decl.as(VariableDeclSyntax.self) {
                 if structureMinimalTypeBodyIsPropertyWrapperRequirement(variable, in: block)
                     || structureMinimalTypeBodyIsAppSceneBody(variable, in: block)

@@ -594,3 +594,21 @@ extension `Lint.Rule Tests`.`minimal type body fix Tests`.`Edge Case` {
         #expect(`Lint.Rule Tests`.`minimal type body fix Tests`.findings(in: source).count == 1)
     }
 }
+
+extension `Lint.Rule Tests`.`minimal type body fix Tests`.`Edge Case` {
+    @Test
+    func `members that cannot leave stay in the body when others move`() {
+        let source = """
+            @propertyWrapper
+            struct Box {
+                var wrappedValue: Int
+                static subscript(_enclosingInstance owner: Int) -> Int { owner }
+                func read() -> Int { wrappedValue }
+            }
+            """
+        `Lint.Rule Tests`.`minimal type body fix Tests`.roundTrips(source)
+        let output = `Lint.Rule Tests`.`minimal type body fix Tests`.fixed(source)
+        #expect(output?.contains("extension Box {\n    func read()") == true)
+        #expect(output?.contains("var wrappedValue: Int\n    static subscript") == true)
+    }
+}

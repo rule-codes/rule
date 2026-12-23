@@ -109,7 +109,8 @@ internal func structureMinimalTypeBodyMayMoveNestedTypeWhole(
 }
 
 internal func structureMinimalTypeBodyPartition(
-    _ block: MemberBlockSyntax
+    _ block: MemberBlockSyntax,
+    index: Lint.Source.Index
 ) -> (remaining: MemberBlockItemListSyntax, moved: [MemberBlockItemSyntax])? {
     var remaining: [MemberBlockItemSyntax] = []
     var moved: [MemberBlockItemSyntax] = []
@@ -123,6 +124,10 @@ internal func structureMinimalTypeBodyPartition(
         if let modifiers = decl.asProtocol((any WithModifiersSyntax).self)?.modifiers,
             modifiers.contains(where: { $0.name.tokenKind == .keyword(.override) })
         {
+            remaining.append(member)
+            continue
+        }
+        if structureMinimalTypeBodyCannotLeave(decl, in: block, index: index) {
             remaining.append(member)
             continue
         }
@@ -411,7 +416,7 @@ internal final class StructureMinimalTypeBodyRewriter: SyntaxRewriter {
         guard let availability = structureMinimalTypeBodyAvailability(of: Syntax(node), own: attributes) else {
             return nil
         }
-        guard let (remaining, moved) = structureMinimalTypeBodyPartition(block) else { return nil }
+        guard let (remaining, moved) = structureMinimalTypeBodyPartition(block, index: index) else { return nil }
         if structureMinimalTypeBodyEnclosingExtendedType(Syntax(node)) != nil,
             structureMinimalTypeBodyNamesOutsideType(moved, ownName: name.text, block: block, generics: generics)
         {
