@@ -8,8 +8,8 @@ extension Guidance.Rule<Lint.Place> {
 
     public static func `top level type owner`(package name: String, owner: String, target: String, layered: Bool) -> Self {
         let root = "/workspace/\(name)"
-        let owned = "\(root)/Sources/\(target)/\(owner).swift"
-        let zebra = "\(root)/Sources/\(target)/Zebra.swift"
+        let owned: Lint.Source.Path = "\(root)/Sources/\(target)/\(owner).swift"
+        let zebra: Lint.Source.Path = "\(root)/Sources/\(target)/Zebra.swift"
         let examples: [Example]
         if layered {
             examples = [

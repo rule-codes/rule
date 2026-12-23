@@ -30,14 +30,14 @@ extension Guidance.Condition<Lint.Place> {
         .holds(
             Guidance.Fact(
                 "in an Xcode project file or the root Package.swift",
-                test: Predicate { $0.path.hasSuffix(".pbxproj") || $0.components == ["Package.swift"] }
+                test: Predicate { $0.path.underlying.hasSuffix(".pbxproj") || $0.components == ["Package.swift"] }
             )
         )
     }
 }
 
 extension Lint.Place {
-    fileprivate var components: [Swift::Substring] { path.split(separator: "/").filter { $0 != "." } }
+    fileprivate var components: [Swift::Substring] { path.underlying.split(separator: "/").filter { $0 != "." } }
 
     fileprivate var folders: Swift::ArraySlice<Swift::Substring> { components.dropLast() }
 
