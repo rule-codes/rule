@@ -45,6 +45,17 @@
                 line("    @_silgen_name(\"$ss11ExecutorJobV4kindAB4KindVvg\")")
                 line("    private func kind(of job: UnownedJob) -> Swift.UInt8")
                 line("")
+                if plan.values.contains(where: { $0.type.hasPrefix("\(Rule.Counted.Standard.failing)<") }) {
+                    line("    /// An empty sequence with a typed failure, which the standard library has no type for.")
+                    line("    private struct \(Rule.Counted.Standard.failing)<Element: Swift.Sendable, Failure: Swift.Error>: Swift.AsyncSequence, Swift.Sendable {")
+                    line("        struct AsyncIterator: Swift.AsyncIteratorProtocol {")
+                    line("            mutating func next(isolation actor: isolated (any Actor)?) async throws(Failure) -> Element? { nil }")
+                    line("        }")
+                    line("")
+                    line("        func makeAsyncIterator() -> AsyncIterator { AsyncIterator() }")
+                    line("    }")
+                    line("")
+                }
                 line("    /// The allocation calls of each public call, counted on the thread that runs it, past those of an empty")
                 line("    /// body. A call runs once before it is counted, so a value made once per process is not in the count. The")
                 line("    /// counts hold for optimized code, so the suite runs in a release build (`swift test -c release`) only.")

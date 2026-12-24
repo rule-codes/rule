@@ -13,6 +13,7 @@
             var guarded: [Swift.String] = []
             var passed: [Swift.String] = []
             var modules: Swift.Set<Swift.String> = []
+            var foreign: [(product: Swift.String, location: Swift.String)] = []
             var broken: Swift.String?
             var refused: [(declaration: Swift.String, message: Swift.String)] = []
             var stopped: [Swift.String] = []
@@ -66,6 +67,7 @@
             again.guarded = guarded
             again.passed = passed
             again.modules = modules
+            again.foreign = foreign
             again.limit = limit
             self = again
         }

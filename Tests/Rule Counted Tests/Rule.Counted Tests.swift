@@ -2029,5 +2029,60 @@
             let plan = Rule.Counted.plan(Rule.Counted.declarations(in: source), types: types)
             #expect(plan.calls.contains { $0.declaration == "Styled.color()" }, "\(plan.refusals.map(\.reason))")
         }
+
+        @Test func `a clock, an async sequence and a value only a throwing initializer makes are given`() {
+            let source = """
+                public struct Token {
+                    public init(name: String) throws(Failure) {}
+                }
+                public struct Kit {
+                    public static func timed(clock: some Clock<Duration>) -> Int { 0 }
+                    public static func read<S: AsyncSequence & Sendable>(_ sequence: S) -> Int where S.Element == [UInt8], S.Failure == Never { 0 }
+                    public static func failing<S: AsyncSequence & Sendable>(_ sequence: S) -> Int where S.Element == [UInt8], S.Failure == Failure { 0 }
+                    public static func basic(_ token: Token) -> Int { 0 }
+                }
+                public struct Failure: Error {}
+                """
+            let types = Rule.Counted.types(in: source)
+            let plan = Rule.Counted.plan(Rule.Counted.declarations(in: source), types: types)
+            let expressions = plan.values.map(\.expression)
+            #expect(plan.calls.filter { $0.declaration.hasPrefix("Kit.") }.count == 4, "\(plan.refusals.map(\.reason))")
+            #expect(expressions.contains("Swift.ContinuousClock()"), "\(expressions)")
+            #expect(expressions.contains { $0.hasPrefix("AsyncStream<") && $0.hasSuffix("{ $0.finish() }") }, "\(expressions)")
+            #expect(expressions.contains { $0.hasPrefix("Counted_Sequence<") && $0.hasSuffix(">()") }, "\(expressions)")
+            #expect(expressions.contains { $0.hasPrefix("try! Token(name: Self.") }, "\(expressions)")
+            let suite = Rule.Counted.Suite(module: "Kit", imports: [], plan: plan)
+            #expect(suite.text.contains("private struct Counted_Sequence<"))
+        }
+
+        @Test func `a value is made by a declaration with no condition before one under a condition`() {
+            let source = """
+                public struct Client {
+                    public init(limit: Int) {}
+                    #if arch(wasm32)
+                    public static var fetch: Client { fatalError() }
+                    #endif
+                    public func send() -> Int { 0 }
+                }
+                """
+            let plan = Rule.Counted.plan(Rule.Counted.declarations(in: source), types: Rule.Counted.types(in: source))
+            #expect(plan.values.contains { $0.expression.hasPrefix("Client(limit: Self.") }, "\(plan.values.map(\.expression))")
+        }
+
+        @Test func `a module a hand-written file imports from a dependency is a product of the scratch test target`() {
+            let manifest = Rule.Counted.Manifest(
+                """
+                let package = Package(name: "kit", dependencies: [.package(url: "https://github.com/x/types.git", branch: "main")])
+                """
+            )
+            #expect(manifest.locations == ["types": "https://github.com/x/types.git"])
+            let text = Rule.Counted.Scratch.manifest(
+                package: "kit",
+                libraries: [.init(product: "Kit", target: "Kit", path: "Sources/Kit", settings: [])],
+                foreign: ["Kit": [(product: "Types", location: "https://github.com/x/types")]]
+            )
+            #expect(text.contains(".package(url: \"https://github.com/x/types\", branch: \"main\"),"))
+            #expect(text.contains(".product(name: \"Types\", package: \"types\"),"))
+        }
     }
 #endif

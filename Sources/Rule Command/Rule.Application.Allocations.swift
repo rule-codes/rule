@@ -587,7 +587,8 @@
                         countings.map { ($0.library.target, $0.modules.union($0.plan.imports)) },
                         uniquingKeysWith: { $0.union($1) }
                     )
-                )
+                ),
+                foreign: Swift.Dictionary(countings.map { ($0.library.target, $0.foreign) }, uniquingKeysWith: { first, _ in first })
             )
             Rule.Application.Sweep.remove("\(scratch)/Tests")
             Rule.Application.Sweep.remove("\(scratch)/Package.resolved")
@@ -614,7 +615,12 @@
             }
         }
 
-        static func learn(_ countings: inout [Counting], from checkouts: Swift.String, package: Swift.String) throws(Rule::Rule.Error) {
+        static func learn(
+            _ countings: inout [Counting],
+            from checkouts: Swift.String,
+            package: Swift.String,
+            locations: [Swift.String: Swift.String]
+        ) throws(Rule::Rule.Error) {
             let root = try Rule.Application.Compose.path(checkouts)
             guard File(root).stat.isDirectory else { return }
             let folders: [Swift.String]
@@ -654,6 +660,10 @@
                 var more = Rule::Rule.Counted.Types()
                 for module in reached.sorted() { more.merge(known[module]?.types ?? .init()) }
                 if !more.declarations.isEmpty || !more.conformances.isEmpty { countings[index].replan(knowing: more) }
+                countings[index].foreign = countings[index].modules.sorted().compactMap { module in
+                    guard let found = modules[module], let location = locations[Self.basename(found.folder).lowercased()] else { return nil }
+                    return (found.library.product, location)
+                }
             }
         }
 
@@ -788,7 +798,15 @@
                 counting.limit = limit
                 countings.append(counting)
             }
-            return (Source(package: package, traits: traits, support: manifest.support, checkout: checkout, location: nil), countings)
+            let read = Source(
+                package: package,
+                traits: traits,
+                support: manifest.support,
+                locations: manifest.locations,
+                checkout: checkout,
+                location: nil
+            )
+            return (read, countings)
         }
 
         func settled(_ countings: inout [Counting], source: Source, scratch: Swift.String) async throws(Rule::Rule.Error) -> Settled {
@@ -813,7 +831,7 @@
                     throw .configuration("cannot build \(source.package) from its checkout in the scratch package: \(edited.err)\(edited.out)")
                 }
             }
-            try Self.learn(&countings, from: "\(scratch)/.build/checkouts", package: source.package)
+            try Self.learn(&countings, from: "\(scratch)/.build/checkouts", package: source.package, locations: source.locations)
             return try await settle(&countings, source: source, scratch: scratch)
         }
     }

@@ -679,7 +679,20 @@
                 }
                 return (spelled, types)
             }
-            return nil
+            return failing(protocols: protocols, associated: associated)
+        }
+
+        func failing(
+            protocols: Swift.Set<Swift.String>,
+            associated: [Swift.String: (protocols: Swift.Set<Swift.String>, same: Swift.String?)]
+        ) -> (Swift.String, [Swift.String: Swift.String])? {
+            guard protocols.contains("AsyncSequence"), protocols.isSubset(of: Rule.Counted.Standard.sequence.protocols),
+                associated.keys.allSatisfy({ $0 == "Element" || $0 == "Failure" }),
+                associated.values.allSatisfy(\.protocols.isEmpty), let failure = associated["Failure"]?.same
+            else { return nil }
+            let element = Rule.Counted.normalized(associated["Element"]?.same ?? "Int")
+            let thrown = Rule.Counted.normalized(failure)
+            return ("\(Rule.Counted.Standard.failing)<\(element), \(thrown)>", ["Element": element, "Failure": thrown])
         }
 
         mutating func conformance(of type: Swift.String) -> Rule.Counted.Standard.Candidate? {
@@ -928,6 +941,14 @@
             if let atom = Rule.Counted.Standard.atom(written) {
                 return made(normalized, type: written, expression: atom, uses: [])
             }
+            if let (base, arguments) = Planner.generic(normalized), !declared.contains(base) {
+                if base == "AsyncStream", arguments.count == 1 {
+                    return made(normalized, type: written, expression: "\(Rule.Counted.qualified(written)) { $0.finish() }", uses: [])
+                }
+                if base == Rule.Counted.Standard.failing {
+                    return made(normalized, type: written, expression: "\(Rule.Counted.qualified(written))()", uses: [])
+                }
+            }
             if normalized.hasPrefix("("), normalized.hasSuffix(")"), !normalized.contains("->") {
                 let parts = Planner.split(Swift.String(written.dropFirst().dropLast()), on: ",")
                 if parts.count == 1, parts[0].hasPrefix("any ") { return value(of: parts[0], depth: depth) }
@@ -1174,14 +1195,15 @@
                 binding.types[parameter] = argument
                 binding.associated[parameter] = conformance(of: argument)?.associated ?? [:]
             }
-            let usable = (sources[full] ?? []).filter { declaration in
-                guard let owner = declaration.owner, types.canonical(Planner.key(of: owner)) == full, !declaration.throwing, !declaration.isAsync,
+            let fitting = (sources[full] ?? []).filter { declaration in
+                guard let owner = declaration.owner, types.canonical(Planner.key(of: owner)) == full, !declaration.isAsync,
                     !declaration.failable, declaration.unpacked || declaration.refusal == nil && declaration.generics.isEmpty,
                     !declaration.parameters.contains(where: { ["IntegerLiteralType", "FloatLiteralType"].contains($0.type) })
                 else { return false }
                 return Planner.fits(owner, parameters: parameters, binding: binding)
                     && holds(declaration.requirements.flatMap { resolved($0, from: full) }, binding: binding)
             }
+            let usable = fitting.filter { !$0.throwing }
             let ordered =
                 usable.filter { ($0.kind == .enumCase && $0.parameters.isEmpty) || ($0.kind == .staticProperty && $0.result.map { own(Planner.key(of: $0)) == full } == true) }
                 + usable.filter { $0.kind == .enumCase && !$0.parameters.isEmpty }
@@ -1190,7 +1212,7 @@
             let foreign = known.contains(full) || renamed.contains(full)
             let shared = inherited
             let preferred = ordered.partitioned { $0.kind != .enumCase || !$0.parameters.isEmpty || !shared.contains($0.name) }
-            for declaration in preferred.partitioned(first: { !$0.isGated }) {
+            for declaration in preferred.partitioned(first: { !$0.isGated }).partitioned(first: { $0.condition == nil }) {
                 let rewrite = rewriting(declaration, binding: binding)
                 guard let (list, uses, _) = self.arguments(for: declaration.parameters, rewrite: rewrite, depth: depth + 1, avoiding: full) else { continue }
                 let joined = list.joined(separator: ", ")
@@ -1204,9 +1226,29 @@
                 if let module = declaration.module { imports.insert(module) }
                 return made(normalized, type: written, expression: expression, uses: uses)
             }
-            guard parameters.isEmpty, let literal = literal(of: full) else { return lent(of: full, as: normalized, written: written, depth: depth) }
+            guard parameters.isEmpty, let literal = literal(of: full) else {
+                return lent(of: full, as: normalized, written: written, depth: depth)
+                    ?? forced(fitting.filter { $0.throwing && $0.kind == .initializer }, of: full, as: normalized, written: written, binding: binding, depth: depth)
+            }
             if foreign, let module = types.modules[Rule.Counted.plain(raw)] { imports.insert(module) }
             return made(normalized, type: written, expression: literal, uses: [])
+        }
+
+        mutating func forced(
+            _ initializers: [Rule.Counted.Declaration],
+            of full: Swift.String,
+            as normalized: Swift.String,
+            written: Swift.String,
+            binding: Binding,
+            depth: Swift.Int
+        ) -> Swift.String? {
+            for declaration in initializers.partitioned(first: { $0.condition == nil }) {
+                let rewrite = rewriting(declaration, binding: binding)
+                guard let (list, uses, _) = arguments(for: declaration.parameters, rewrite: rewrite, depth: depth + 1, avoiding: full) else { continue }
+                if let module = declaration.module { imports.insert(module) }
+                return made(normalized, type: written, expression: "try! \(written)(\(list.joined(separator: ", ")))", uses: uses)
+            }
+            return nil
         }
 
         mutating func lent(of full: Swift.String, as normalized: Swift.String, written: Swift.String, depth: Swift.Int) -> Swift.String? {
@@ -1289,7 +1331,7 @@
                 }
             }
             return found.mapValues { members in
-                members.partitioned { $0.kind == .staticProperty || $0.kind == .staticFunction }
+                members.partitioned { $0.kind == .staticProperty || $0.kind == .staticFunction }.partitioned { $0.condition == nil }
             }
         }
 

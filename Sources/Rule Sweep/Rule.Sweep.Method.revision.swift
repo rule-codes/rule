@@ -6,7 +6,7 @@
             switch self {
             case .tests: 2
             case .package: 2
-            case .allocations: 2
+            case .allocations: 3
             case .validate: 1
             case .hops: 2
             case .hidden: 2

@@ -24,8 +24,12 @@
                 return rows(copies.map { $0?.origin == .parameter ? (admits ? $0 : nil) : (changes ? nil : $0) })
             }
             guard isTabled(tree) else { return assigned.filter { $0.origin == .parameter } }
+            let tables = tables(in: tree)
             let passed = Lint.Syntax.collect(LabeledExprListSyntax.self, in: tree).flatMap { arguments in
-                selects(arguments) ? [] : rows(arguments.map { Self(argument: $0) }.map { $0?.origin == .parameter ? nil : $0 })
+                selects(arguments)
+                    ? []
+                    : rows(arguments.map { Self(argument: $0) }.map { $0?.origin == .parameter ? nil : $0 })
+                        .filter { !lacks(arguments, row: $0, tables: tables) }
             }
             return (assigned + passed).sorted { $0.first < $1.first }
         }
