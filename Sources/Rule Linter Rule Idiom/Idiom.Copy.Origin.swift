@@ -17,17 +17,10 @@
             if let reference = expression.as(DeclReferenceExprSyntax.self) {
                 guard Lint.Syntax.Identifier.unescaped(reference.baseName.text) == name else { return nil }
                 self = .parameter
-            } else if let member = expression.as(MemberAccessExprSyntax.self), let base = member.base {
-                if Lint.Syntax.Identifier.unescaped(member.declName.baseName.text) == name {
-                    self = .value(base.trimmedDescription)
-                } else {
-                    guard base.is(MemberAccessExprSyntax.self), let origin = Self(of: field, in: base) else { return nil }
-                    self = origin
-                }
-            } else if let call = expression.as(FunctionCallExprSyntax.self), call.trailingClosure == nil, call.arguments.count == 1,
-                let argument = call.arguments.first, let origin = Self(of: field, in: argument.expression)
+            } else if let member = expression.as(MemberAccessExprSyntax.self), let base = member.base,
+                Lint.Syntax.Identifier.unescaped(member.declName.baseName.text) == name
             {
-                self = origin
+                self = .value(base.trimmedDescription)
             } else {
                 return nil
             }

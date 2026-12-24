@@ -14,8 +14,7 @@
                     .init(
                         "parameters",
                         "‹count› parameters in a row are stored under their own names. `@Memberwise` (rule-codes/product, trait Macro) "
-                            + "writes this initializer. It cannot yet write one where a `let` has a default in the initializer; that one "
-                            + "stays."
+                            + "writes this initializer; `@Default` gives a `let` the default its parameter had."
                     ),
                     .init(
                         "value",
@@ -26,21 +25,61 @@
                 ],
                 applies: .all([.not(.tests), .not(.path(containing: "/Generated/"))]),
                 check: .detector(
-                    sees: "five or more fields in a row stored from parameters in a struct's initializer, or, in a file with `@Table` "
-                        + "or `@Selection`, copied by name from one value; shorter runs are passed over",
+                    sees: "five or more fields in a row stored from parameters in a struct's initializer that `@Memberwise` writes as "
+                        + "it stands, or, in a file with `@Table` or `@Selection`, copied by name from one value; shorter runs, converted "
+                        + "values, and an initializer with another label, parameter, attribute, default or access level are passed over",
                     repair: .cheap
                 ),
                 examples: [
                     .breach(
                         "in an initializer",
                         at: "Sources/Idiom Core/Value.swift",
-                        "struct S { init(a: Int, b: Int, c: Int, d: Int, e: Int) { self.a = a; self.b = b; self.c = c; self.d = d; "
-                            + "self.e = e } }"
+                        "struct S { let a: Int; let b: Int; let c: Int; let d: Int; let e: Int; init(a: Int, b: Int, c: Int, d: Int, e: Int) { self.a = a; self.b = b; self.c = c; self.d = d; self.e = e } }"
+                    ),
+                    .passes(
+                        "with a label that differs",
+                        at: "Sources/Idiom Core/Label.swift",
+                        "struct S { let a: Int; let b: Int; let c: Int; let d: Int; let e: Int; init(from a: Int, b: Int, c: Int, d: Int, e: Int) { self.a = a; self.b = b; self.c = c; self.d = d; self.e = e } }"
+                    ),
+                    .passes(
+                        "with a label left out",
+                        at: "Sources/Idiom Core/Unlabeled.swift",
+                        "struct S { let a: Int; let b: Int; let c: Int; let d: Int; let e: Int; init(_ a: Int, b: Int, c: Int, d: Int, e: Int) { self.a = a; self.b = b; self.c = c; self.d = d; self.e = e } }"
+                    ),
+                    .passes(
+                        "with a parameter more",
+                        at: "Sources/Idiom Core/Extra.swift",
+                        "struct S { let a: Int; let b: Int; let c: Int; let d: Int; let e: Int; init(_ marker: Void, a: Int, b: Int, c: Int, d: Int, e: Int) { self.a = a; self.b = b; self.c = c; self.d = d; self.e = e } }"
+                    ),
+                    .passes(
+                        "of converted values",
+                        at: "Sources/Idiom Core/Converted.swift",
+                        "struct S { let a: Int; let b: Int; let c: Int; let d: Int; let e: Int; init(a: Int, b: Int, c: Int, d: Int, e: Int) { self.a = Int(a); self.b = Int(b); self.c = c; self.d = d; self.e = e } }"
+                    ),
+                    .passes(
+                        "of an inlinable initializer",
+                        at: "Sources/Idiom Core/Inlinable.swift",
+                        "struct S { let a: Int; let b: Int; let c: Int; let d: Int; let e: Int; @inlinable init(a: Int, b: Int, c: Int, d: Int, e: Int) { self.a = a; self.b = b; self.c = c; self.d = d; self.e = e } }"
+                    ),
+                    .passes(
+                        "of an initializer usable from inline",
+                        at: "Sources/Idiom Core/Usable.swift",
+                        "struct S { let a: Int; let b: Int; let c: Int; let d: Int; let e: Int; @usableFromInline init(a: Int, b: Int, c: Int, d: Int, e: Int) { self.a = a; self.b = b; self.c = c; self.d = d; self.e = e } }"
+                    ),
+                    .passes(
+                        "of an optional variable without a default",
+                        at: "Sources/Idiom Core/Optional.swift",
+                        "struct S { let a: Int; let b: Int; let c: Int; let d: Int; var e: Int?; init(a: Int, b: Int, c: Int, d: Int, e: Int?) { self.a = a; self.b = b; self.c = c; self.d = d; self.e = e } }"
+                    ),
+                    .passes(
+                        "with another access level",
+                        at: "Sources/Idiom Core/Access.swift",
+                        "public struct S { let a: Int; let b: Int; let c: Int; let d: Int; let e: Int; package init(a: Int, b: Int, c: Int, d: Int, e: Int) { self.a = a; self.b = b; self.c = c; self.d = d; self.e = e } }"
                     ),
                     .breach(
                         "in an argument list",
                         at: "Sources/Idiom Core/Row.swift",
-                        "@Table struct R {}; func f(_ r: R) -> V { V(a: r.a, b: r.b, c: .init(r.c), d: r.d, e: r.e) }"
+                        "@Table struct R {}; func f(_ r: R) -> V { V(a: r.a, b: r.b, c: r.c, d: r.d, e: r.e) }"
                     ),
                     .passes(
                         "between two values",
