@@ -67,7 +67,7 @@
                     let name = call.arguments.first(where: { $0.label?.text == "name" })?.expression.as(StringLiteralExprSyntax.self)?
                         .representedLiteralValue
                 else { continue }
-                let module = Swift.String(name.map { $0.isLetter || $0.isNumber ? $0 : "_" })
+                let module = Rule.Module.name(of: name)
                 if modules[module] != nil { owned.insert(module) }
             }
             return owned

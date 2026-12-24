@@ -286,15 +286,6 @@
         "ServiceManagement", "StoreKit", "TabularData", "TipKit", "UserNotifications",
     ]
 
-    internal func packageTargetImportEdgeNormalize(_ name: Swift::String) -> Swift::String {
-        var out = ""
-        out.reserveCapacity(name.count)
-        for character in name {
-            out.append(character == " " || character == "-" ? "_" : character)
-        }
-        return out
-    }
-
     internal func packageTargetImportEdgeDependencyManifests(
         root: Swift::String,
         manifest: PackageTargetImportEdgeManifest
@@ -380,28 +371,28 @@
             }
             guard Lint.Rule.Scope.File.isDirectory(sourceDirectory) else { continue }
 
-            var allowed: Swift::Set<Swift::String> = [packageTargetImportEdgeNormalize(target.name)]
+            var allowed: Swift::Set<Swift::String> = [Rule::Rule.Module.name(of: target.name)]
             for dependency in target.dependencies {
                 switch dependency {
                 case .target(let name):
-                    allowed.insert(packageTargetImportEdgeNormalize(name))
+                    allowed.insert(Rule::Rule.Module.name(of: name))
 
                 case .product(let name):
                     if let members = dependencyProducts[name] {
                         allowed.formUnion(members)
                     } else {
 
-                        allowed.insert(packageTargetImportEdgeNormalize(name))
+                        allowed.insert(Rule::Rule.Module.name(of: name))
                     }
 
                 case .byName(let name):
                     if samePackageTargets.contains(name) {
-                        allowed.insert(packageTargetImportEdgeNormalize(name))
+                        allowed.insert(Rule::Rule.Module.name(of: name))
                     } else {
                         if let members = dependencyProducts[name] {
                             allowed.formUnion(members)
                         }
-                        allowed.insert(packageTargetImportEdgeNormalize(name))
+                        allowed.insert(Rule::Rule.Module.name(of: name))
                     }
                 }
             }
@@ -884,11 +875,11 @@
         var sites: [Lint.Rule.Site] = []
         for target in manifest.targets {
             let base = (target.kind == .testTarget ? "Tests/" : "Sources/") + target.name + "/"
-            var allowed: Swift::Set<Swift::String> = [packageTargetImportEdgeNormalize(target.name)]
+            var allowed: Swift::Set<Swift::String> = [Rule::Rule.Module.name(of: target.name)]
             for dependency in target.dependencies {
                 switch dependency {
                 case .target(let name), .product(let name), .byName(let name):
-                    allowed.insert(packageTargetImportEdgeNormalize(name))
+                    allowed.insert(Rule::Rule.Module.name(of: name))
                 }
             }
             for path in source.index.imports.keys.sorted(by: { $0.portable < $1.portable }) where path.portable.hasPrefix(base) {

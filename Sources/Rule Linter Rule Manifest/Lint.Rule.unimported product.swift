@@ -3,6 +3,7 @@
     public import Lint
     public import Lint_Place
     internal import Lint_Rule_Scope
+    internal import Rule
     internal import Rule_Definitions
     internal import SwiftParser
     internal import SwiftSyntax
@@ -30,9 +31,9 @@
             let dependency = PackageTargetImportEdgeManifestVisitor(tree: Parser.parse(source: text)).manifest
             for (product, targets) in dependency.products { members[product, default: []].formUnion(targets) }
             let package = (root: Swift::String(path.dropLast("/Package.swift".count)), targets: dependency.targets)
-            for target in dependency.targets { packages[packageTargetImportEdgeNormalize(target.name)] = package }
+            for target in dependency.targets { packages[Rule::Rule.Module.name(of: target.name)] = package }
             for target in dependency.targets where target.kind == .macro {
-                macros.insert(packageTargetImportEdgeNormalize(target.name))
+                macros.insert(Rule::Rule.Module.name(of: target.name))
             }
         }
 
@@ -67,7 +68,7 @@
                 default: continue
                 }
                 guard seen.insert(name).inserted else { continue }
-                let modules = members[name] ?? [packageTargetImportEdgeNormalize(name)]
+                let modules = members[name] ?? [Rule::Rule.Module.name(of: name)]
                 let expands = !modules.isDisjoint(with: macros) || (members[name] == nil && (name.hasSuffix(" Macros") || name.hasSuffix(" Macro")))
                 guard !expands, modules.isDisjoint(with: imported) else { continue }
                 let foundByName = modules.contains { module in
@@ -97,7 +98,7 @@
             guard Lint.Rule.Scope.File.isDirectory(directory) else { continue }
             let folder: File.Directory
             do { folder = try File.Directory(validating: directory) } catch { continue }
-            let own = packageTargetImportEdgeNormalize(target.name) == module
+            let own = Rule::Rule.Module.name(of: target.name) == module
             for path in Lint.Rule.Scope.File.sources(under: folder) {
                 guard let text = Lint.Rule.Scope.File.text(at: path) else { continue }
                 if text.contains(mangled) { return true }

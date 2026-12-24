@@ -11,11 +11,13 @@
             let root = "/workspace/\(name)"
             let owned: Path::Path = "\(root)/Sources/\(target)/\(owner).swift"
             let zebra: Path::Path = "\(root)/Sources/\(target)/Zebra.swift"
+            let type = owner.identifier
+            let able = "\(owner)able".identifier
             let examples: [Example]
             if layered {
                 examples = [
-                    .breach("second type", at: Lint.Place(owned), "public struct \(owner) {}\npublic struct Zebra {}"),
-                    .passes("own type", at: Lint.Place(owned), "public enum \(owner) {}"),
+                    .breach("second type", at: Lint.Place(owned), "public struct \(type) {}\npublic struct Zebra {}"),
+                    .passes("own type", at: Lint.Place(owned), "public enum \(type) {}"),
                     .breach(
                         "unrelated gerund protocol",
                         at: Lint.Place("\(root)/Sources/\(target)/Zebraable.swift"),
@@ -23,16 +25,16 @@
                     ),
                     .breach("conditional declaration", at: Lint.Place(zebra), "#if Algebra\npublic struct Zebra {}\n#endif"),
                     .breach("typealias at another path", at: Lint.Place(zebra), "public typealias Zebra = Swift::Int"),
-                    .passes("typealias of its own type", at: Lint.Place(owned), "public enum \(owner) {}\npublic typealias Zebra = \(owner)"),
+                    .passes("typealias of its own type", at: Lint.Place(owned), "public enum \(type) {}\npublic typealias Zebra = \(type)"),
                     .passes(
                         "typealias of its own able protocol",
                         at: Lint.Place(owned),
-                        "public enum \(owner) { public protocol `Protocol` {} }\n" + "public typealias \(owner)able = \(owner).`Protocol`"
+                        "public enum \(type) { public protocol `Protocol` {} }\n" + "public typealias \(able) = \(type).`Protocol`"
                     ),
                     .breach(
                         "typealias of its own protocol by another name",
                         at: Lint.Place(owned),
-                        "public enum \(owner) { public protocol `Protocol` {} }\n" + "public typealias Zebraable = \(owner).`Protocol`"
+                        "public enum \(type) { public protocol `Protocol` {} }\n" + "public typealias Zebraable = \(type).`Protocol`"
                     ),
                     .passes("internal type", at: Lint.Place(zebra), "struct Zebra {}"),
                     .outside(
@@ -47,7 +49,7 @@
                 ]
             } else {
                 examples = [
-                    .outside("outside the layers", at: Lint.Place(owned), "public enum \(owner) {}\npublic enum Zebra {}")
+                    .outside("outside the layers", at: Lint.Place(owned), "public enum \(type) {}\npublic enum Zebra {}")
                 ]
             }
             return Self(

@@ -41,7 +41,38 @@
         }
     }
 
+    extension `Lint.Rule Tests`.`unimported product Tests` {
+        static func findings(importing source: Swift::String) throws -> Swift::Int {
+            let folder = try Lint.Source.Fixture.temporary(prefix: "unimported-product-tests-")
+            defer { Lint.Source.Fixture.remove(folder) }
+            let manifest =
+                "let package = Package(name: \"3d-systems-stl\", dependencies: ["
+                + ".package(url: \"https://github.com/rule-codes/3d-systems\", branch: \"main\")], targets: ["
+                + ".target(name: \"3D Systems STL\", dependencies: [.product(name: \"3D Systems\", package: \"3d-systems\")])])"
+            let dependency =
+                "let package = Package(name: \"3d-systems\", products: [.library(name: \"3D Systems\", "
+                + "targets: [\"3D Systems\"])], targets: [.target(name: \"3D Systems\")])"
+            let checkout = folder + "/.build/checkouts/3d-systems"
+            try Lint.Source.Fixture.write(manifest, to: folder + "/Package.swift")
+            try Lint.Source.Fixture.write(source, to: folder + "/Sources/3D Systems STL/STL.swift")
+            try Lint.Source.Fixture.write(dependency, to: checkout + "/Package.swift")
+            try Lint.Source.Fixture.write("public enum STL {}", to: checkout + "/Sources/3D Systems/STL.swift")
+            let parsed = Lint.Source.parsed(
+                from: manifest,
+                file: Lint.Source.Name(folder + "/Package.swift"),
+                path: Path::Path(stringLiteral: "Package.swift")
+            )
+            return Lint.Rule.`unimported product`.observe(parsed, .warning).findings.count
+        }
+    }
+
     extension `Lint.Rule Tests`.`unimported product Tests`.Unit {
+        @Test
+        func `a module whose target begins with a digit is imported under SwiftPM's name for it`() throws {
+            #expect(try `Lint.Rule Tests`.`unimported product Tests`.findings(importing: "public import _D_Systems") == 0)
+            #expect(try `Lint.Rule Tests`.`unimported product Tests`.findings(importing: "public enum Other {}") == 1)
+        }
+
         @Test
         func `a product no source imports is found`() throws {
             let count = try `Lint.Rule Tests`.`unimported product Tests`.findings(source: "public struct Time {}")

@@ -17,6 +17,6 @@
     }
 
     extension Rule.Application.Conformances.Target {
-        var module: Swift.String { Swift.String(library.target.map { $0.isLetter || $0.isNumber ? $0 : "_" }) }
+        var module: Swift.String { Rule::Rule.Module.name(of: library.target) }
     }
 #endif
