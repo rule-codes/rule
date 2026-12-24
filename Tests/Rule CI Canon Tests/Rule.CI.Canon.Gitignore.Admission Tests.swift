@@ -112,6 +112,27 @@
                     ["README.md", "terms.en.md", "terms.nl.md", "privacy.en.md", "privacy.nl.md"],
                     ["terms.pdf", "Sources/A/A.swift", "drafts/terms.md", ".cache/a"]
                 ),
+                (
+                    Class.tap,
+                    ["README.md", "Casks/.gitkeep", "Casks/a.rb", "Formula/a.rb", ".github/workflows/ci.yml"],
+                    ["notes.md", "Casks/a.dmg", "Sources/A/A.swift", "Casks/.cache/a.rb"]
+                ),
+                (
+                    Class.skills,
+                    ["README.md", "a/SKILL.md", "a/catalogue.md", "a/references/b.md", ".github/metadata.yaml"],
+                    ["notes.md", "a/notes.md", "Makefile", ".cache/SKILL.md", "a/.cache/SKILL.md"]
+                ),
+                (
+                    Class.dotfiles,
+                    [
+                        "README.md", ".gitmodules", "bootstrap", "zshrc", "bin/a", "claude/CLAUDE.md", "skills/a/SKILL.md",
+                        "write-guard/Package.swift", "xcode-plugin/.claude-plugin/marketplace.json",
+                    ],
+                    [
+                        "secrets", ".env", "claude/memory/a", "claude/.cache/a", "bin/a.tmp.1", "write-guard/.build/a",
+                        "write-guard/Package.resolved", "xcode-plugin/claude",
+                    ]
+                ),
             ]
 
             @Test(.timeLimit(.minutes(1)), arguments: account)

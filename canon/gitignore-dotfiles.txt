@@ -1,0 +1,66 @@
+# ========== CANONICAL (auto-synced, do not edit) ==========
+# This file is generated - do not edit by hand.
+
+*~
+.DS_Store
+
+Thumbs.db
+
+# Top-level entries (opt-in only)
+# A dotfiles repository holds a machine's shell, Git and agent setup and
+# the small tools that setup installs. Only these surfaces are admitted,
+# so a secret or a state file a tool drops in the checkout stays out.
+/*
+!/.github/
+!/.gitignore
+!/.gitmodules
+!/README.md
+!/MANUAL.md
+!/LICENSE
+!/LICENSE.md
+!/Brewfile
+!/bootstrap
+!/gitconfig
+!/gitignore
+!/zprofile
+!/zshrc
+!/zshenv
+!/xcode-versions
+!/ai-aligned-zsh/
+!/bin/
+!/build-retention/
+!/claude/
+!/guidance-delivery/
+!/rule-writer/
+!/skills/
+!/skills-on-demand/
+!/write-guard/
+!/xcode-plugin/
+
+# Tool state: dot-directories are denied at EVERY depth, not just the
+# root. /.github and the plugin's marketplace file are re-included after.
+**/.*/
+!/.github/
+!/xcode-plugin/.claude-plugin/
+
+# Local and installer-generated files within the admitted surfaces.
+Package.resolved
+**/*.before-dotfiles-*
+**/*.body.*
+**/*.desktop.*
+**/*.tmp.*
+**/*.swp
+__pycache__/
+
+# Links bootstrap points at the selected Xcode's plugin export.
+/xcode-plugin/claude
+
+# Local leftovers of the removed memory mirror.
+/claude/memory/
+
+# Closed semantic capability admissions
+!**/.benchmarks/
+!**/.snapshots/
+!**/Fixtures/MANIFEST.md
+
+# ========== END CANONICAL ==========

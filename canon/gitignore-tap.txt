@@ -1,0 +1,43 @@
+# ========== CANONICAL (auto-synced, do not edit) ==========
+# This file is generated - do not edit by hand.
+
+*~
+.DS_Store
+
+Package.resolved
+Thumbs.db
+
+# Top-level entries (opt-in only)
+# A Homebrew tap holds its casks, its formulae, its README and `.github/`.
+/*
+!/.github/
+!/Casks/
+!/Formula/
+!/LICENSE
+!/LICENSE.md
+!/README.md
+!/.gitignore
+
+/Casks/*
+!/Casks/*.rb
+!/Casks/.gitkeep
+/Formula/*
+!/Formula/*.rb
+!/Formula/.gitkeep
+
+# Prose: README.md and LICENSE.md only.
+*.md
+!README.md
+!LICENSE.md
+
+# Tool state: dot-directories are denied at EVERY depth, not just the
+# root. /.github is re-included after.
+**/.*/
+!/.github/
+
+# Closed semantic capability admissions
+!**/.benchmarks/
+!**/.snapshots/
+!**/Fixtures/MANIFEST.md
+
+# ========== END CANONICAL ==========

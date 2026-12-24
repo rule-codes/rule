@@ -1,0 +1,36 @@
+# ========== CANONICAL (auto-synced, do not edit) ==========
+# This file is generated - do not edit by hand.
+
+*~
+.DS_Store
+
+Package.resolved
+Thumbs.db
+
+# Top-level entries (opt-in only)
+# A repository of skill texts holds one folder per skill, with its
+# `SKILL.md`, its catalogue and its references, and nothing else.
+/*
+!/*/
+/*/*
+!/*/SKILL.md
+!/*/catalogue.md
+!/*/references/
+!/.github/
+!/.github/*
+!/LICENSE
+!/LICENSE.md
+!/README.md
+!/.gitignore
+
+# Tool state: dot-directories are denied at EVERY depth, not just the
+# root. /.github is re-included after.
+**/.*/
+!/.github/
+
+# Closed semantic capability admissions
+!**/.benchmarks/
+!**/.snapshots/
+!**/Fixtures/MANIFEST.md
+
+# ========== END CANONICAL ==========

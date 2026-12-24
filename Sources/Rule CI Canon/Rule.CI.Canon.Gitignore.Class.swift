@@ -21,6 +21,12 @@
             case legal
 
             case reproducers
+
+            case tap
+
+            case dotfiles
+
+            case skills
         }
     }
 
@@ -34,14 +40,22 @@
 
         package static func of(repository: Rule::Rule.Repository.Slug, manifest: String?) -> Rule.CI.Canon.Gitignore.Class {
             if let assigned = assignments[repository] { return assigned }
-            if ["rule-codes/.github", "rule-codes/rule"].contains(repository.description) { return .rule }
+            if repository.description == "rule-codes/rule" { return .rule }
             if repository.owner.description == "rule-forks" { return .fork }
             if repository.description.hasSuffix("/.github") { return .profile }
-            guard let manifest else { return .scaffold }
+            guard let manifest else { return conventional(repository) ?? .scaffold }
             if manifest.contains("Generation\"") || manifest.contains("Generator\"") {
                 return .generator
             }
             return .package
+        }
+
+        private static func conventional(_ repository: Rule::Rule.Repository.Slug) -> Rule.CI.Canon.Gitignore.Class? {
+            let name = repository.description
+            if name.hasSuffix("/dotfiles") { return .dotfiles }
+            if name.hasSuffix("/skills") || name.hasSuffix("/Skills") { return .skills }
+            if name.contains("/homebrew-") { return .tap }
+            return nil
         }
     }
 #endif

@@ -80,7 +80,7 @@
 
             @Test func `classification authority order is assignment, org, manifest`() {
                 #expect(Class.of(repository: .init(owner: "rule-codes", name: "rule"), manifest: nil) == .rule)
-                #expect(Class.of(repository: .init(owner: "rule-codes", name: ".github"), manifest: nil) == .rule)
+                #expect(Class.of(repository: .init(owner: "rule-codes", name: ".github"), manifest: nil) == .profile)
                 #expect(Class.of(repository: .init(owner: "rule-codes", name: "x"), manifest: "…") == .package)
                 #expect(Class.of(repository: .init(owner: "rule-codes", name: "x"), manifest: nil) == .scaffold)
                 #expect(Class.of(repository: .init(owner: "rule-forks", name: "x"), manifest: "…") == .fork)
@@ -103,7 +103,15 @@
                 #expect(Class.of(repository: .init(owner: "rule-codes", name: "toolchain-issues"), manifest: "…") == .reproducers)
             }
 
-            @Test(arguments: ["coenttb", "rule-law", "rule-works", "rule-interfaces"])
+            @Test func `a repository without a manifest may have its class by the convention of its name`() {
+                #expect(Class.of(repository: .init(owner: "a", name: "dotfiles"), manifest: nil) == .dotfiles)
+                #expect(Class.of(repository: .init(owner: "a", name: "skills"), manifest: nil) == .skills)
+                #expect(Class.of(repository: .init(owner: "a", name: "Skills"), manifest: nil) == .skills)
+                #expect(Class.of(repository: .init(owner: "a", name: "homebrew-tap"), manifest: nil) == .tap)
+                #expect(Class.of(repository: .init(owner: "a", name: "skills"), manifest: "…") == .package)
+            }
+
+            @Test(arguments: ["coenttb", "rule-codes", "rule-law", "rule-works", "rule-interfaces"])
             func `an account's repository of GitHub files has the profile class`(_ owner: Swift.String) {
                 #expect(Class.of(repository: .init(owner: owner, name: ".github"), manifest: nil) == .profile)
             }
