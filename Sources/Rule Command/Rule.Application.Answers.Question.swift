@@ -37,7 +37,7 @@
             switch self {
             case .guidance:
                 guard let slug = Rule::Rule.Repository.Slug(repository) else { throw .configuration("\(repository) is no owner/name") }
-                _ = try Rule.Application.Skill.markdown(text, repository: slug)
+                _ = try Rule.Application.Context.markdown(text, repository: slug)
 
             case .placement:
                 guard try Rule::Rule.Inventory(Swift.Array(text.utf8))[repository] != nil else { throw .configuration("it does not hold \(repository)") }

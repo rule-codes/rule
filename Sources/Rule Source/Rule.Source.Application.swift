@@ -537,7 +537,8 @@
         package func rules(
             subject: Rule::Rule.Source.Subject,
             bundle: Rule.Source.Bundle,
-            kind: Rule.Source.Kind? = nil,
+            kinds: [Rule.Source.Kind] = [],
+            brief: Swift.Bool = false,
             preparation: Rule.Source.Preparation
         ) async throws(Rule.Error) -> Swift.String {
             guard preparation.binding == .package(subject.binding) else {
@@ -552,7 +553,7 @@
             }
             let result = await process.run(
                 preparation.linter.executable,
-                ["--catalog", bundle.token] + (kind.map { ["\($0)"] } ?? []),
+                ["--catalog", bundle.token] + kinds.map { "\($0)" } + (brief ? ["brief"] : []),
                 subject.root,
                 environment
             )

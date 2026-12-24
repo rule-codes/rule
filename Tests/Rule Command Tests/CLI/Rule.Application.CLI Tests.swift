@@ -51,7 +51,7 @@
             ["compose", "--consumer", "a", "--dependency", "b"],
             ["restore", "--consumer", "a", "--dependency", "b"],
             ["verify", "--consumer", "a", "--dependency", "b"],
-            ["context", "install"],
+            ["skill"],
             ["package", "build"],
             ["coherence"],
             ["conversion", "seal"],

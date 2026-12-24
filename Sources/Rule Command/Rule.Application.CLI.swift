@@ -27,7 +27,7 @@
             case tag(Rule::Rule.Application.Tag)
             case traits(Rule::Rule.Application.Traits)
             case libraries(Rule::Rule.Application.Libraries)
-            case skill(Rule::Rule.Application.Skill)
+            case context(Rule::Rule.Application.Context)
             case answers(Rule::Rule.Application.Answers)
             case test(Rule::Rule.Application.Test)
             case errors(Rule::Rule.Application.Errors)
@@ -187,10 +187,10 @@
                         map: Self.libraries
                     )
                     Command::Command.Subcommand.Case(
-                        "skill",
-                        help: .init(abstract: "Print the parts of the judgement texts that fit the work in the current checkout."),
+                        "context",
+                        help: .init(abstract: "Print what to know before the work in the current checkout: the judgement texts that fit it and the lint rules it must obey."),
                         initial: { .init() },
-                        map: Self.skill
+                        map: Self.context
                     )
                     Command::Command.Subcommand.Case(
                         "answers",
@@ -320,9 +320,9 @@
                 try await command.run()
                 self = .libraries(command)
 
-            case .skill(var command):
+            case .context(var command):
                 try await command.run()
-                self = .skill(command)
+                self = .context(command)
 
             case .answers(var command):
                 try await command.run()

@@ -278,14 +278,22 @@
         let tests = try await application.rules(
             subject: package.subject,
             bundle: .product,
-            kind: .test,
+            kinds: [.test],
+            preparation: package.preparation
+        )
+        let short = try await application.rules(
+            subject: package.subject,
+            bundle: .rule,
+            kinds: [.manifest, .source],
+            brief: true,
             preparation: package.preparation
         )
 
         #expect(every == "bundle rule: 1 rules\n")
         #expect(tests == every)
+        #expect(short == every)
         let made = calls.withLock { $0 }
-        #expect(made.map(\.arguments) == [["--catalog", "rule"], ["--catalog", "product", "test"]])
+        #expect(made.map(\.arguments) == [["--catalog", "rule"], ["--catalog", "product", "test"], ["--catalog", "rule", "manifest", "source", "brief"]])
         #expect(made.allSatisfy { $0.executable == package.preparation.linter.executable })
         #expect(made.allSatisfy { $0.repository == "rule-codes/example" })
         package.remove()

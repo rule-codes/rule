@@ -52,6 +52,28 @@
             return lines
         }
 
+        package func brief(of bundle: Swift::String, for kinds: [Rule.Source.Kind] = []) -> [Swift::String] {
+            let asked = Rule.Source.Kind.allCases.filter { kinds.isEmpty || kinds.contains($0) }
+            let kept = entries.filter { $0.applies && !$0.kinds.isDisjoint(with: asked) }
+            let written = Swift::Dictionary(grouping: kept) { entry in asked.first(where: entry.written.contains) }
+            let elsewhere = entries.count { !$0.applies }
+            let files = asked.map { "\($0)" }.joined(separator: " or ")
+            var lines = [
+                "bundle \(bundle): \(kept.count) of \(entries.count) rules give findings in a \(files) file"
+                    + (elsewhere == 0 ? "" : "; \(elsewhere) that do not apply in this repository are left out")
+            ]
+            for kind in asked {
+                guard let own = written[kind] else { continue }
+                lines += ["", "== \(own.count) \(lines.count == 1 ? "" : "more ")rules written for a \(kind) file", ""]
+                lines += own.map(\.brief)
+            }
+            if let other = written[nil] {
+                lines += ["", "== \(other.count) rules written for another kind of file that give findings in a \(files) file too", ""]
+                lines += other.map(\.brief)
+            }
+            return lines
+        }
+
         private static func lines(_ entry: Entry, preferring kind: Rule.Source.Kind?) -> [Swift::String] {
             let head = "\(entry.id.underlying) (\(entry.severity))" + (entry.citation.map { " \($0)" } ?? "")
             guard entry.applies else {

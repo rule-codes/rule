@@ -275,40 +275,25 @@
                 only = Swift.Set(comparison.files.compactMap(Git.Path.init(rawValue:)))
             }
             let held = try await Rule::Rule.Inventory.obtain(inventory)
-            let (repository, moved) = try Rule::Rule.Repository.present(origin, in: held)
-            if let moved { print(moved) }
-            let (inventoried, line) = Self.standing(
-                of: "\(repository)",
-                in: held,
+            let setting = try Setting(
+                at: root,
+                origin: origin,
+                revision: revision,
+                inventory: held,
                 roles: try await Rule::Rule.Roles.obtain(roles),
-                stated: self.class
+                stated: self.class,
+                git: git
             )
-            if let line { print(line) }
-            let (standing, upstream) = Rule.Application.Fork.standing(inventoried, of: held["\(repository)"])
-            if let upstream { print(upstream) }
-            let bundle = try Rule::Rule.Source.Application.bundle(
-                Rule::Rule.Repository.Coordinate.bundle(kind: standing.kind)
-            )
-            let identity = "\(repository)@\(revision)"
-            let tools = Rule::Rule.Source.Application.tools(
-                cache: Environment.read("XDG_CACHE_HOME"),
-                home: Environment.read("HOME")
-            )
-            let application = Rule::Rule.Source.Application(standing: standing)
-            var subject = try Rule::Rule.Source.Workspace.subject(identity: identity, root: "\(root)", using: git)
-            let linter = try Rule::Rule.Source.Application.Executable.running()
-            var preparation = try await application.prepare(subject: subject, tools: tools, linter: linter)
+            for note in setting.notes { print(note) }
+            let (repository, standing, bundle) = (setting.repository, setting.standing, setting.bundle)
+            let (application, linter, tools) = (setting.application, setting.linter, setting.tools)
             if rules {
-                let listed = try await application.rules(
-                    subject: subject,
-                    bundle: bundle,
-                    kind: selected,
-                    preparation: preparation
-                )
+                let listed = try await setting.rules(for: selected.map { [$0] } ?? [])
                 print(listed, terminator: listed.hasSuffix("\n") ? "" : "\n")
                 print("rule codes lint: \(repository): the rules above are what Quality · source lints with; nothing was linted")
                 return 0
             }
+            var (subject, preparation) = try await setting.prepared()
             var lines: [Swift.String] = []
             if fix {
                 let paths: [Swift.String]
@@ -334,8 +319,7 @@
                     )
                 }
                 if mended.changed {
-                    subject = try Rule.Source.Workspace.subject(identity: identity, root: "\(root)", using: git)
-                    preparation = try await application.prepare(subject: subject, tools: tools, linter: linter)
+                    (subject, preparation) = try await setting.prepared()
                 }
                 let repaired = try await application.repair(
                     subject: subject,
@@ -345,8 +329,7 @@
                 )
                 lines += Self.lines(repaired)
                 if repaired.changed {
-                    subject = try Rule.Source.Workspace.subject(identity: identity, root: "\(root)", using: git)
-                    preparation = try await application.prepare(subject: subject, tools: tools, linter: linter)
+                    (subject, preparation) = try await setting.prepared()
                 }
                 if changed {
                     do throws(Git.Client.Error) {

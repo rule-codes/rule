@@ -113,6 +113,22 @@
             #expect(!test.contains("path dependency"))
         }
 
+        @Test(arguments: Rule.Catalog.Test.repositories)
+        func `the short form gives each rule of the kinds one line, those written for them first`(repository: Swift::String) {
+            let catalog = Rule.Catalog(Rule.Catalog.Test.bundle(for: repository))
+            for kinds in [[], [.source], [.source, .test]] as [[Rule.Source.Kind]] {
+                let asked = kinds.isEmpty ? Rule.Source.Kind.allCases : kinds
+                let kept = catalog.entries.filter { $0.applies && !$0.kinds.isDisjoint(with: asked) }
+                let lines = catalog.brief(of: "bundle", for: kinds)
+                let rules = lines.dropFirst().filter { !$0.isEmpty && !$0.hasPrefix("== ") }
+                #expect(lines.first?.hasPrefix("bundle bundle: \(kept.count) of \(catalog.entries.count) rules") == true)
+                #expect(rules.sorted() == kept.map(\.brief).sorted())
+                #expect(rules.allSatisfy { !$0.contains(where: \.isNewline) })
+                let own = kept.filter { !$0.written.isDisjoint(with: asked) }
+                #expect(Swift::Set(rules.prefix(own.count)) == Swift::Set(own.map(\.brief)))
+            }
+        }
+
         @Test
         func `a rule placed in a layer does not apply in a repository outside the layers`() {
             #expect(Rule.Catalog.Test.entry("libc import in composition", in: "rule-codes/rule")?.applies == false)
@@ -160,6 +176,19 @@
             )
         }
 
+        @Test
+        func `the short form of a rule is its id, its severity and its statement`() {
+            #expect(
+                Rule.Catalog([.enable(.`variable named impl`)]).brief(of: "rule", for: [.source, .test]) == [
+                    "bundle rule: 1 of 1 rules give findings in a source or test file",
+                    "",
+                    "== 1 rules written for a source file",
+                    "",
+                    "variable named impl (warning): do not bind a local as `impl` or `_impl` — it hides the type's identity.",
+                ]
+            )
+        }
+
         @Test(arguments: [
             ("Package.swift", Rule.Source.Kind.manifest),
             ("/workspace/swift-byte/Package.swift", .manifest),
@@ -192,8 +221,16 @@
         func `a request names a bundle and at most one kind of file`() throws {
             typealias Request = Rule.Catalog.Request
             #expect(try Request(arguments: ["rule"]) == .init(bundle: "rule"))
-            #expect(try Request(arguments: ["product", "test"]) == .init(bundle: "product", kind: .test))
-            #expect(Request.usage == "usage: --catalog <bundle> [manifest | source | test]")
+            #expect(try Request(arguments: ["product", "test"]) == .init(bundle: "product", kinds: [.test]))
+            #expect(try Request(arguments: ["rule", "brief"]) == .init(bundle: "rule", brief: true))
+            #expect(
+                try Request(arguments: ["rule", "source", "test", "brief"]) == .init(bundle: "rule", kinds: [.source, .test], brief: true)
+            )
+            #expect(
+                Request.usage
+                    == "usage: --catalog <bundle> [manifest | source | test], or --catalog <bundle> [manifest | source | test]... brief"
+            )
+            #expect(throws: Rule.Error.self) { _ = try Request(arguments: ["rule", "source", "test"]) }
             #expect(throws: Rule.Error.self) { _ = try Request(arguments: []) }
             #expect(throws: Rule.Error.self) { _ = try Request(arguments: ["rule", "test", "more"]) }
             #expect {

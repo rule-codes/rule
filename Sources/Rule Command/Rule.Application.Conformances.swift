@@ -495,8 +495,9 @@
                 """
         }
 
+        static func quoted(_ text: Swift.String) -> Swift.String { "'" + text.replacing("'", with: "'\\''") + "'" }
+
         static func copy(_ root: Swift.String, to destination: Swift.String, build: Swift.String) async throws(Rule::Rule.Error) {
-            func quoted(_ text: Swift.String) -> Swift.String { "'" + text.replacing("'", with: "'\\''") + "'" }
             let excluded = build.split(separator: "/").last.map(Swift.String.init) ?? ".build"
             let script =
                 "rm -rf \(quoted(destination)) && mkdir -p \(quoted(destination)) && tar -C \(quoted(root)) --exclude .build --exclude .git "

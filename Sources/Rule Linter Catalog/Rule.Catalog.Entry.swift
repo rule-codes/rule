@@ -154,6 +154,11 @@
             return Self.sentence(parts?.description ?? message)
         }
 
+        package var brief: Swift::String {
+            let said = (statement ?? "not stated").split(whereSeparator: \.isWhitespace).joined(separator: " ")
+            return "\(id.underlying) (\(severity)): \(said)"
+        }
+
         private var parts: (citation: Swift::String?, description: Swift::String)? {
             guard let message, message.hasPrefix("["), let close = message.firstIndex(of: "]") else { return nil }
             let tail = message[message.index(after: close)...]

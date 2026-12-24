@@ -39,9 +39,13 @@
                     throw .configuration("this runner does not bake bundle '\(request.bundle)'")
                 }
                 let catalog = Rule.Catalog(bundle, in: repository.map { .init($0, standing: standing) })
-                print(catalog.summary(of: request.bundle, for: request.kind))
+                if request.brief {
+                    for line in catalog.brief(of: request.bundle, for: request.kinds) { print(line) }
+                    return
+                }
+                print(catalog.summary(of: request.bundle, for: request.kinds.first))
                 print("")
-                for line in catalog.lines(for: request.kind) { print(line) }
+                for line in catalog.lines(for: request.kinds.first) { print(line) }
             } catch {
                 Console.Output.error("\(error)\n")
                 Process.Exit.normal(1)
