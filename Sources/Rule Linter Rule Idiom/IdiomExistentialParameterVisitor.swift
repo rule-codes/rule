@@ -11,11 +11,29 @@
                 continue
             }
             let topLevel = idiomExistentialParameterUnwrapped(node.type).is(SomeOrAnyTypeSyntax.self)
-            for position in idiomExistentialParameterPositions(in: node.type) {
+            for position in idiomExistentialParameterPositions(in: node.type)
+            where !idiomExistentialParameterPinsPack(node.type) {
                 sites.append(topLevel ? Lint.Rule.Site(at: position) : Lint.Rule.Site(at: position, case: "nested"))
             }
         }
         return sites
+    }
+
+    internal func idiomExistentialParameterPinsPack(_ type: TypeSyntax) -> Bool {
+        guard let expansion = type.as(PackExpansionTypeSyntax.self),
+            let existential = expansion.repetitionPattern.as(SomeOrAnyTypeSyntax.self),
+            existential.someOrAnySpecifier.tokenKind == .keyword(.any)
+        else {
+            return false
+        }
+        let clause =
+            existential.constraint.as(IdentifierTypeSyntax.self)?.genericArgumentClause
+            ?? existential.constraint.as(MemberTypeSyntax.self)?.genericArgumentClause
+        guard let arguments = clause?.arguments else { return false }
+        let expanded = arguments.filter { argument in
+            argument.argument.tokens(viewMode: .sourceAccurate).contains { $0.tokenKind == .keyword(.each) }
+        }
+        return !expanded.isEmpty && expanded.count < arguments.count
     }
 
     internal func idiomExistentialParameterPositions(in type: TypeSyntax) -> [AbsolutePosition] {

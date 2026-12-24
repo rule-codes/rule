@@ -194,6 +194,26 @@
 
     extension `Lint.Rule Tests`.`existential parameter Tests`.`Edge Case` {
         @Test
+        func `a pack pinned to one type is admitted, every other pack is flagged`() {
+            let admitted = `Lint.Rule Tests`.`existential parameter Tests`.findings(
+                """
+                init<each Value>(_ parts: repeat any SQL.Loading<Record, each Value>) {}
+                func render<each Value>(_ parts: repeat any Loading<Record, [each Value]>) {}
+                """
+            )
+            #expect(admitted.isEmpty)
+            let flagged = `Lint.Rule Tests`.`existential parameter Tests`.findings(
+                """
+                func a<each Value>(_ parts: repeat any Loading<each Value>) {}
+                func b<each Value>(_ parts: repeat (any View, each Value)) {}
+                func c(_ part: any Loading<Record, Value>) {}
+                func d<each Value>(_ parts: repeat [any Loading<Record, each Value>]) {}
+                """
+            )
+            #expect(flagged.count == 4)
+        }
+
+        @Test
         func `the default visit of a markup visitor is a witness`() {
             let witness = `Lint.Rule Tests`.`existential parameter Tests`.findings(
                 """

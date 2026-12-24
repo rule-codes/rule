@@ -12,7 +12,9 @@
                     + "`MarkupVisitor`, an Objective-C protocol of Apple's frameworks (`any MTLTexture`), whose value is a class reference "
                     + "and is not boxed, and a key path `any WritableKeyPath<Root, V> & Sendable`: key path types do not conform to "
                     + "`Sendable`, so a generic or `some` refuses a key path literal, which is inferred `Sendable` only against the "
-                    + "existential.",
+                    + "existential. So is a parameter pack of existentials whose primary associated types name both one type and "
+                    + "`each` of a pack (`repeat any Loading<Record, each Value>`): the generic form needs a same-type requirement "
+                    + "between a pack and a concrete type, which the compiler does not support yet.",
                 basis: .judgement("SOURCE-EXISTENTIAL-PARAMETER"),
                 fix: nil,
                 cases: [
@@ -116,6 +118,16 @@
                         "sendable key path",
                         at: "Sources/Idiom Consumer/Flag.swift",
                         "init(_ keyPath: any WritableKeyPath<Root, Bool> & Sendable, read: any Swift.KeyPath<Root, Int> & Sendable) {}"
+                    ),
+                    .passes(
+                        "pack pinned to one type",
+                        at: "Sources/Idiom Consumer/Loaded.swift",
+                        "init<Record, each Value>(_ parts: repeat any Loading<Record, each Value>) {}"
+                    ),
+                    .breach(
+                        "pack of packs only",
+                        at: "Sources/Idiom Consumer/Loaded.swift",
+                        "init<each Value>(_ parts: repeat any Loading<each Value>) {}"
                     ),
                     .breach(
                         "key path without sendable",
