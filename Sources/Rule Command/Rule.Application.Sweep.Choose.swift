@@ -16,7 +16,6 @@
             package var relint: Swift.Bool
             package var unlinted: Swift.Bool
             package var checks: Swift.Bool
-            package var hops: Swift.Bool
             package var hidden: Swift.Bool
             package var narrow: Swift.Bool
             package var toolchain: Swift.String
@@ -29,7 +28,6 @@
                 relint: Swift.Bool = false,
                 unlinted: Swift.Bool = false,
                 checks: Swift.Bool = false,
-                hops: Swift.Bool = false,
                 hidden: Swift.Bool = false,
                 narrow: Swift.Bool = false,
                 toolchain: Swift.String = "",
@@ -41,7 +39,6 @@
                 self.relint = relint
                 self.unlinted = unlinted
                 self.checks = checks
-                self.hops = hops
                 self.hidden = hidden
                 self.narrow = narrow
                 self.toolchain = toolchain
@@ -65,18 +62,16 @@
                     outputs: moved=true|false, owed=<count>, started=<when the last sweep started>, record=<its record> and \
                     shards=[1, …]. With --checks it also writes <work>/checks.json, the shards of the two checks \
                     (allocations and validate) of every repository or of those --only names, and prints checks=[1, …]. \
-                    With --hops it also writes <work>/hops.json, the shards of the hop counts owed and the key of each \
-                    ({"shards": [[names]], "keys": {name: key}}), and prints hops=[1, …]: a count is owed for a \
+                    With --hidden it also writes <work>/hidden.json, the shards of the hidden-dependency counts owed and the key of each \
+                    ({"shards": [[names]], "keys": {name: key}}), and prints hidden=[1, …]: a count is owed for a \
                     repository whose head, a dependency's head or --toolchain is not what its last count read, which \
-                    the state keeps under hops; with --only, for those it names. With --hidden it writes \
-                    <work>/hidden.json and prints hidden=[1, …] the same way, for the hidden-dependency counts, whose \
-                    keys the state keeps under hidden. With --narrow it prints \
+                    the state keeps under hidden, and under hops for the hop count made on the same build; with --only, for those it names. With --narrow it prints \
                     narrow=true|false and tested=<names, separated by spaces>: the repositories whose head moved since \
                     the last sweep and every repository that depends on them, directly or not, from graph.json, and those \
                     <work>/owed.txt names; \
                     narrow=false (no state, or no graph) tests the whole fleet. The checks then shard those only. Without \
                     --lint-id it reads the id from <work>/lintid; --only also takes names separated by spaces. With \
-                    --output it writes shards, checks, hops, hidden (each [] when not asked) and narrow to \
+                    --output it writes shards, checks, hidden (each [] when not asked) and narrow to \
                     GITHUB_OUTPUT, and the names tested to <work>/tested.txt, for a workflow's step. The exit status is 0, or 2 when the work directory could not be read.
                     """
             )
@@ -95,8 +90,7 @@
                 Command::Command.Flag(\.relint, name: .long(.literal("relint")), help: .init(abstract: "Lint every repository, also one whose head was linted."))
                 Command::Command.Flag(\.unlinted, name: .long(.literal("without-lint")), help: .init(abstract: "Owe no lint."))
                 Command::Command.Flag(\.checks, name: .long(.literal("checks")), help: .init(abstract: "Write the shards of the two checks, allocations and validate."))
-                Command::Command.Flag(\.hops, name: .long(.literal("hops")), help: .init(abstract: "Write the shards of the hop counts owed."))
-                Command::Command.Flag(\.hidden, name: .long(.literal("hidden")), help: .init(abstract: "Write the shards of the hidden-dependency counts owed."))
+                Command::Command.Flag(\.hidden, name: .long(.literal("hidden")), help: .init(abstract: "Write the shards of the hidden-dependency and hop counts owed."))
                 Command::Command.Flag(\.narrow, name: .long(.literal("narrow")), help: .init(abstract: "Print the repositories a sweep after a push tests: the moved ones and their dependents."))
                 Command::Command.Option(\.toolchain, name: .long(.literal("toolchain")), placeholder: "name", help: .init(abstract: "The toolchain the hop and hidden-dependency counts build with."))
                 Command::Command.Flag(\.output, name: .long(.literal("output")), help: .init(abstract: "Write the step's outputs to GITHUB_OUTPUT and the names tested to <work>/tested.txt."))
@@ -150,7 +144,7 @@
                     try Rule.Application.Compose.write(json.serialize() + "\n", at: "\(work)/checks.json")
                     lines.append("checks=[\(shards.indices.map { "\($0 + 1)" }.joined(separator: ","))]")
                 }
-                for kind in [hops ? "hops" : nil, hidden ? "hidden" : nil].compactMap({ $0 }) {
+                if hidden {
                     let owed = Rule::Rule.Sweep.Choice.Count(
                         heads: heads,
                         names: names,
@@ -158,11 +152,11 @@
                         state: state,
                         toolchain: toolchain,
                         only: only,
-                        under: kind
+                        under: ["hidden", "hops"]
                     )
-                    try Rule.Application.Compose.write(owed.json.serialize() + "\n", at: "\(work)/\(kind).json")
+                    try Rule.Application.Compose.write(owed.json.serialize() + "\n", at: "\(work)/hidden.json")
                     let count = Rule::Rule.Sweep.Choice.shards(owed.owed).count
-                    lines.append("\(kind)=[\((0..<count).map { "\($0 + 1)" }.joined(separator: ","))]")
+                    lines.append("hidden=[\((0..<count).map { "\($0 + 1)" }.joined(separator: ","))]")
                 }
                 for line in lines { print(line) }
                 if output {
@@ -179,7 +173,7 @@
                 lines.first { $0.hasPrefix(key + "=") }.map { Swift.String($0.dropFirst(key.count + 1)) }
             }
             var outputs: [Swift.String] = []
-            for key in ["shards", "checks", "hops", "hidden"] {
+            for key in ["shards", "checks", "hidden"] {
                 outputs.append("\(key)=\(value(key) ?? "[]")")
             }
             let narrow = value("narrow") ?? "false"

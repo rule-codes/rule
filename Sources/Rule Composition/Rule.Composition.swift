@@ -61,6 +61,8 @@
         package static let sources = "Composed Sources"
 
         package static let libraries = "Composed Libraries"
+
+        package static let oldest: Version.Tools = .init(major: 5, minor: 9)
     }
 
     extension Rule.Composition {
@@ -124,7 +126,7 @@
         }
 
         package var tools: Version.Tools {
-            members.map(\.manifest.toolsVersion).max() ?? .init(major: 6, minor: 0)
+            max(members.map(\.manifest.toolsVersion).max() ?? .init(major: 6, minor: 0), Self.oldest)
         }
 
         package var platforms: [Package.Platform.Deployment] {
@@ -209,6 +211,15 @@
                 found.append((module, Case.cases(in: texts)))
             }
             return found.sorted { $0.module < $1.module }
+        }
+
+        package static func raised(_ manifest: Swift.String, of member: Member) -> Swift.String {
+            let version = member.manifest.toolsVersion
+            guard version < oldest,
+                let stated = manifest.firstMatch(of: /^\/\/\s*swift-tools-version\s*:\s*([0-9]+)\.([0-9]+)(?:\.[0-9]+)?/),
+                stated.1 == "\(version.major)", stated.2 == "\(version.minor)"
+            else { return manifest }
+            return "// swift-tools-version: \(oldest)" + manifest[stated.range.upperBound...]
         }
 
         package func addition(to member: Member) -> Swift.String {
@@ -390,7 +401,7 @@
                 let addition = addition(to: member)
                 for manifest in member.manifests {
                     let own = try Self.text(at: try Self.path("\(member.checkout.path)/\(manifest)"))
-                    try Self.write(own + addition, at: "\(package)/\(manifest)")
+                    try Self.write(Self.raised(own, of: member) + addition, at: "\(package)/\(manifest)")
                 }
                 guard !member.tests.isEmpty else { continue }
                 try Self.make(try Self.path("\(root)/Tests/\(member.name)"))

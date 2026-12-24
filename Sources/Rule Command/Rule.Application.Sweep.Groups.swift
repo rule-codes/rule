@@ -20,6 +20,7 @@
             package var results: Swift.String = ""
             package var ids: Swift.Bool = false
             package var tested: Swift.String = ""
+            package var reused: Swift.String = ""
             package var into: Swift.String = ""
             package var output: Swift.Bool = false
             package var owed: Swift.String = "work/owed.txt"
@@ -109,6 +110,12 @@
                     placeholder: "file",
                     help: .init(abstract: "Build the packages this file names too; with none named, plan no group.")
                 )
+                Command::Command.Option(
+                    \.reused,
+                    name: .long(.literal("reused")),
+                    placeholder: "file",
+                    help: .init(abstract: "The results that rule codes sweep reuse wrote; their packages are one part, <platform>-reused, that no job builds.")
+                )
                 Command::Command.Option(\.owed, name: .long(.literal("owed")), placeholder: "file", help: .init(abstract: "The packages to build first (default: work/owed.txt, when it is there)."))
                 Command::Command.Option(\.into, name: .long(.literal("into")), placeholder: "file", help: .init(abstract: "Write the groups to this file."))
                 Command::Command.Flag(\.output, name: .long(.literal("output")), help: .init(abstract: "Write parts=<ids> to GITHUB_OUTPUT."))
@@ -175,6 +182,12 @@
         }
 
         private func finish(plan: JSON, identities: Swift.String, lines: [Swift.String]) throws(Rule::Rule.Error) {
+            var plan = plan
+            let names = reused.isEmpty ? [] : try Rule.Application.Sweep.lines(reused).map { $0["name"] }
+            if !names.isEmpty {
+                let part = JSON.object([("id", .string("\(platform)-reused")), ("tested", .array(names)), ("members", .array([])), ("files", .number(0))])
+                plan = .object([("parts", .array((plan["parts"].array ?? []) + [part])), ("excepted", plan["excepted"])])
+            }
             if into.isEmpty {
                 print(plan.serialize())
             } else {

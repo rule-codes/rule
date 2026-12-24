@@ -36,6 +36,30 @@
             }
 
             @Test(.timeLimit(.minutes(1)))
+            func `the hidden-dependency count also writes the hop count of each repository, with the key of its build`() async throws {
+                let anchor = try File.Path.Temporary.deterministic(prefix: "rule-sweep-hidden-tests", key: "", suffix: "")
+                let work = "\(try File.Path.Temporary.sibling(of: anchor, prefix: "rule-sweep-hidden-"))"
+                defer { Rule.Application.Sweep.remove(work) }
+                try Rule.Application.Compose.make(work)
+                try Rule.Application.Compose.write(#"{"shards": [["a", "b"]], "keys": {"a": "one", "b": "two"}}"#, at: "\(work)/hidden.json")
+                try Rule.Application.Compose.write(
+                    #"[{"name": "a", "sha": "aeddc88000000000000000000000000000000000"}, {"name": "b", "sha": "3c905cd000000000000000000000000000000000"}]"#,
+                    at: "\(work)/heads.json"
+                )
+                try Rule.Application.Compose.write("[]\n", at: "\(work)/graph.json")
+
+                try await Rule.Application.Sweep.Checks(shard: 1, work: work, hidden: true, deadline: 0).check()
+
+                for kind in ["hidden", "hops"] {
+                    let text = try Rule::Rule.Composition.text(at: File.Path("\(work)/\(kind)-1.jsonl"))
+                    let lines = try text.split(separator: "\n").map { try JSON.parse(Swift.String($0)) }
+                    #expect(lines.map { Swift.String($0["name"]) } == ["a", "b"], "\(kind)")
+                    #expect(lines.map { Swift.String($0["key"]) } == ["one", "two"], "\(kind)")
+                    #expect(lines.allSatisfy { Swift.String($0["state"]) == "notrun" }, "\(kind)")
+                }
+            }
+
+            @Test(.timeLimit(.minutes(1)))
             func `the reports, not the checks, write the README line, also for a repository reached after the deadline`() async throws {
                 let anchor = try File.Path.Temporary.deterministic(prefix: "rule-sweep-reports-tests", key: "", suffix: "")
                 let work = "\(try File.Path.Temporary.sibling(of: anchor, prefix: "rule-sweep-reports-"))"
