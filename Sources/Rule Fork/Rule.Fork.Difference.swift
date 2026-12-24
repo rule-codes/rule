@@ -43,7 +43,7 @@
         }
 
         package static func subjects(of gap: Rule.Fork.Surface.Gap) -> [Swift.String]? {
-            [gap.symbol, "\(gap.module).\(gap.symbol)"]
+            [gap.symbol, "\(gap.module).\(gap.symbol)", "\(gap.module).*"]
         }
 
         private static func heads(of text: Swift.String, before separator: Swift.Character) -> [Swift.String] {
