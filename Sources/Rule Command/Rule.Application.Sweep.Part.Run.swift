@@ -27,6 +27,7 @@
             var untested: Swift.Set<Swift.String> = []
             var measuring: Rule.Application.Sweep.Measuring? = nil
             var attempts: [Swift.String: [Sweep::Sweep.Attempt]] = [:]
+            var unpassed: [Swift.String: [Sweep::Sweep.Unpassed]] = [:]
 
             init(_ command: Rule.Application.Sweep.Part) throws(Rule::Rule.Error) {
                 self.command = command
@@ -124,6 +125,7 @@
             var ran: Swift.Set<Swift.String> = []
             var reports: [Swift.String] = []
             var told: [Swift.String: Sweep::Sweep.Attempt] = [:]
+            var texts = ""
             var whole: [Swift.Int: Swift.Bool] = [:]
             var chunks: [Swift.String: Swift.Int] = [:]
             var index = 0
@@ -145,6 +147,7 @@
                 )
                 let names = chunk.map(\.name)
                 ran.formUnion(names)
+                texts += run.text + "\n"
                 print("chunk \(number): \(chunk.count) repositories, \(run.status) after \((Swift.ContinuousClock.now - started).components.seconds) s")
                 let testing = xunit.replacing(".xml", with: "-swift-testing.xml")
                 var report = ""
@@ -192,6 +195,8 @@
             let outcomes = Swift.Dictionary(grouping: Rule::Rule.Sweep.XUnit.outcomes(in: reports)) { Self.module(of: $0.key) }
             let messages = Swift.Dictionary(grouping: Rule::Rule.Sweep.XUnit.failures(in: reports)) { Self.module(of: $0.suite) }
             for entry in map where !done.contains(entry.name) {
+                let own = listed.filter { line in entry.modules.contains { line.hasPrefix("\($0).") } }
+                unpassed[entry.name] = Self.unpassed(in: texts, reports: reports, of: own)
                 var total = 0
                 var failed = 0
                 var missing = false
@@ -215,13 +220,13 @@
                 {
                     say(entry.name, .green, "its tests pass (its chunk's run, without a report)", proof: .tests(ran: total, passed: total))
                 } else {
-                    let own = entry.modules.flatMap { messages[$0] ?? [] }
+                    let failures = entry.modules.flatMap { messages[$0] ?? [] }
                     let first: Sweep::Sweep.Attempt =
-                        if let message = own.first {
+                        if let message = failures.first {
                             .init(
                                 kind: .failed,
                                 detail: Swift.String("\(message.suite)/\(message.name): \(message.message)".prefix(300)),
-                                tests: Swift.Set(own.map { "\($0.suite)/\($0.name)" }).sorted(),
+                                tests: Swift.Set(failures.map { "\($0.suite)/\($0.name)" }).sorted(),
                                 seconds: Cardinal(UInt(clamping: seconds))
                             )
                         } else {
@@ -230,7 +235,7 @@
                     attempts[entry.name, default: []].append(first)
                     if !late {
                         let before = Swift.Dictionary(entry.modules.flatMap { outcomes[$0] ?? [] }.map { ($0.key, $0.value) }, uniquingKeysWith: { first, _ in first })
-                        try await alone(entry.name, modules: entry.modules, after: first, passed: before, in: composed, logs: logs)
+                        try await alone(entry.name, modules: entry.modules, listed: own, after: first, passed: before, in: composed, logs: logs)
                     } else if first.kind == .limit {
                         say(entry.name, .red, first.detail)
                     } else {
@@ -243,6 +248,7 @@
         mutating func alone(
             _ name: Swift.String,
             modules: [Swift.String],
+            listed: [Swift.String],
             after first: Sweep::Sweep.Attempt,
             passed before: [Swift.String: Swift.Bool],
             in composed: File.Directory,
@@ -264,6 +270,7 @@
             for file in [xunit.replacing(".xml", with: "-swift-testing.xml"), xunit] {
                 do { reports.append(try Rule::Rule.Composition.text(at: try Rule.Application.Compose.path(file))) } catch {}
             }
+            unpassed[name] = Rule::Rule.Sweep.Unpassed.tests(log: run.text, reports: reports, listed: listed)
             let second = Self.attempt(run, reports: reports, seconds: seconds, limit: command.alone)
             attempts[name, default: []].append(second)
             let unstable = Self.unstable(first: first, passed: before, second: second, passed: Rule::Rule.Sweep.XUnit.outcomes(in: reports))
@@ -289,6 +296,10 @@
                     ?? "swift test ended with \(run.status): \(last)"
                 say(name, .red, "a test fails: \(first)", tests: count, seconds: seconds, unstable: unstable)
             }
+        }
+
+        static func unpassed(in log: Swift.String, reports: [Swift.String], of listed: [Swift.String]) -> [Sweep::Sweep.Unpassed] {
+            Rule::Rule.Sweep.Unpassed.tests(log: log, reports: reports, listed: listed).filter { listed.contains($0.test) }
         }
 
         static func module(of test: Swift.String) -> Swift.String {
@@ -486,7 +497,7 @@
                 tests: tests.map { Cardinal(UInt(clamping: $0)) },
                 testing: seconds.map { Cardinal(UInt(clamping: $0)) },
                 attempts: attempts[name]
-            ).proved(by: proof).unstable(unstable)
+            ).proved(by: proof).unstable(unstable).naming(unpassed[name] ?? [])
             results.append(result)
             print("\(result.state) \(name) \(result.detail.prefix(200))")
         }

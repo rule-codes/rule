@@ -20,17 +20,20 @@
             package var work: Swift.String
             package var output: Swift.String
             package var inventory: Swift.String
+            package var comparison: Swift.String
 
             package init(
                 directories: [Swift.String] = [],
                 work: Swift.String = "",
                 output: Swift.String = "",
-                inventory: Swift.String = ""
+                inventory: Swift.String = "",
+                comparison: Swift.String = ""
             ) {
                 self.directories = directories
                 self.work = work
                 self.output = output
                 self.inventory = inventory
+                self.comparison = comparison
             }
         }
     }
@@ -49,8 +52,10 @@
                     fork's; a test target under Tests that the upstream has not stays beside them. An upstream's test target may also be a folder beside Tests, such as BoxTests, or one in another folder, such as Box/Tests. Nothing in the fork's checkout is written. It builds the tests; each test file with a \
                     compiler's error is set aside and the rest is built again, round after round, until what is left \
                     compiles. Then it runs the tests in parallel, so that XCTest writes its report too, and counts \
-                    the upstream's tests and the fork's own that ran. When tests fail, it runs the upstream's tests at its tag \
-                    the same way, in a fresh clone; a file that does not compile there is left out of that run; a test that fails there too is named in the output and is no gap. A gap is a test target of the upstream that the \
+                    the upstream's tests and the fork's own that ran. When tests fail, it reads \
+                    from census the tests that failed in the untouched original on this platform, at the baseline census states; a test on that \
+                    list is named in the output and is no gap. Where census has no such list yet, it runs the upstream's tests at its tag \
+                    the same way, in a fresh clone, and leaves out a file that does not compile there; a test that fails there too is no gap. A gap is a test target of the upstream that the \
                     fork's manifest does not declare, a compiler's error in a test file, a test case that fails, or a run that does \
                     not end. A file set aside in one round can break the files that use it, so a gap of a later round \
                     may follow from an earlier one; each gap says its round. The gaps are written as JSON Lines to \
@@ -85,6 +90,12 @@
                     name: .long(.literal("inventory")),
                     placeholder: "path",
                     help: .init(abstract: Rule.Inventory.help)
+                )
+                Command::Command.Option(
+                    \.comparison,
+                    name: .long(.literal("comparison")),
+                    placeholder: "path",
+                    help: .init(abstract: "A local copy of census's comparison of the fork with its original (default: fetched from rule.codes).")
                 )
                 Command::Command.Positional<Self, Swift.String>.Many(
                     \.directories,
@@ -191,18 +202,21 @@
                 do { reports.append(try Rule::Rule.Composition.text(at: try Rule.Application.Compose.path(file))) } catch {}
             }
             let failures = Rule::Rule.Sweep.XUnit.failures(in: reports)
-            var theirs: [Rule::Rule.Sweep.XUnit.Failure] = []
-            if !failures.isEmpty {
+            let original = failures.isEmpty ? nil : await original(of: repository)
+            var failing = original?.failing ?? []
+            if !failures.isEmpty, original == nil {
                 let removed = aside
                 try await Rule.Application.Compose.blocking { () throws(Rule::Rule.Error) in
                     _ = try Self.lay(upstream, at: matches, to: clone, without: removed)
                 }
-                theirs = try await Self.failures(of: clone, tests: folders, report: "\(work)/upstream-xunit.xml", logs: "\(logs)/upstream")
+                let theirs = try await Self.failures(of: clone, tests: folders, report: "\(work)/upstream-xunit.xml", logs: "\(logs)/upstream")
+                failing = Swift.Set(theirs.map { "\($0.suite).\($0.name)" })
             }
-            let split = Rule::Rule.Fork.Oracle.gaps(failures: failures, upstream: theirs)
+            let split = Rule::Rule.Fork.Oracle.gaps(failures: failures, failing: failing)
+            let source = original == nil ? "" : " (census's list for \(Rule.Application.Compose.platformName))"
             gaps += split.fork
             for shared in split.upstream {
-                print("test fails at \(upstream) \(matches) too, so it is no gap of the fork: \(shared.symbol): \(shared.message)")
+                print("test fails at \(upstream) \(matches) too\(source), so it is no gap of the fork: \(shared.symbol): \(shared.message)")
             }
             var ended = false
             if case .exited(code: 0) = run.status { ended = true }
@@ -229,6 +243,21 @@
             )
             let written = gaps.map { $0.json(of: subject, in: review).serialize() + "\n" }.joined()
             return (written + readme, work, !review.unlisted.isEmpty || !review.stale.isEmpty)
+        }
+
+        private func original(of repository: Swift.String) async -> Rule::Rule.Fork.Oracle.Original? {
+            let platform = Rule.Application.Compose.platformName
+            do throws(Rule::Rule.Error) {
+                let location = Rule::Rule.Fork.Oracle.Original.location(of: repository)
+                let text = try await Rule.Inventory.text(comparison, from: location, as: "census's comparison of \(repository)", option: "--comparison")
+                var json: JSON = .null
+                do throws(JSON.Error) { json = try JSON.parse(text) } catch { throw .configuration("census's comparison of \(repository) is no JSON: \(error)") }
+                if let original = Rule::Rule.Fork.Oracle.Original(comparison: json, on: platform) { return original }
+                print("rule codes fork oracle: census holds no list of the original's failing tests on \(platform) yet, so the original's tests run here")
+            } catch {
+                print("rule codes fork oracle: \(error); the original's tests run here")
+            }
+            return nil
         }
 
         static func lay(
