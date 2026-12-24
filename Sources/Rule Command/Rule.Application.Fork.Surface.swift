@@ -222,6 +222,34 @@
 
         static let extract = ["symbolgraph-extract", "-include-spi-symbols", "-minimum-access-level", "public", "-skip-synthesized-members"]
 
+        static func sdk(in directory: File.Directory, logs: Swift.String) async throws(Rule::Rule.Error) -> [Swift.String] {
+            #if os(macOS)
+                func shown(_ question: Swift.String) async throws(Rule::Rule.Error) -> Swift.String {
+                    let program = ["/usr/bin/xcrun", "--sdk", "macosx", question]
+                    let log = "\(logs)/xcrun\(question).log"
+                    let run = try await Rule.Application.Compose().run(program, shown: program.joined(separator: " "), in: directory, log: log)
+                    guard case .exited(code: 0) = run.status, let line = run.text.split(separator: "\n").last else {
+                        throw .process("xcrun \(question) gave no answer; see \(log)")
+                    }
+                    return Swift.String(line)
+                }
+                #if arch(arm64)
+                    let architecture = "arm64"
+                #else
+                    let architecture = "x86_64"
+                #endif
+                let sdk = try await shown("--show-sdk-path")
+                let version = try await shown("--show-sdk-version")
+                let platform = try await shown("--show-sdk-platform-path")
+                return [
+                    "-sdk", sdk, "-target", "\(architecture)-apple-macosx\(version)",
+                    "-F", "\(platform)/Developer/Library/Frameworks", "-I", "\(platform)/Developer/usr/lib",
+                ]
+            #else
+                return []
+            #endif
+        }
+
         static func products(in build: Swift.String) -> [Swift.String] {
             let products = "\(build)/out/Products"
             do throws(Rule::Rule.Error) {
@@ -260,10 +288,11 @@
             let products = Self.products(in: "\(directory)/.build")
             let includes = products.flatMap { ["-I", $0] } + Self.clang(of: directory, build: "\(directory)/.build")
             let importable = Swift.Set(products.flatMap { Self.entries(of: $0) })
+            let sdk = try await Self.sdk(in: File.Directory(try Rule.Application.Compose.path(directory)), logs: logs)
             for module in Swift.Set(dumped.map(\.module)).sorted() where importable.contains("\(module).swiftmodule") {
                 let log = "\(logs)/\(name)-spi-\(module).log"
                 let run = try await Rule.Application.Compose().swift(
-                    Self.extract + ["-module-name", module, "-output-dir", written] + includes,
+                    Self.extract + ["-module-name", module, "-output-dir", written] + sdk + includes,
                     in: File.Directory(try Rule.Application.Compose.path(directory)),
                     log: log,
                     timeout: .seconds(600)
