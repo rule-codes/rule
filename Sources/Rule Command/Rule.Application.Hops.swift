@@ -37,8 +37,8 @@
                 name: "hops",
                 abstract: "Say which Swift functions of a release build can change executor or start a task.",
                 discussion: """
-                    Run it in a package directory after `swift build -c release` on macOS. It reads every arm64 \
-                    object file of the release build, the package's and its dependencies', so calls between packages \
+                    Run it in a package directory after `swift build -c release`, on Linux or macOS. It reads every \
+                    x86-64 ELF or arm64 Mach-O object file of the release build, the package's and its dependencies', so calls between packages \
                     resolve, and builds nothing. For the package of the current directory it prints how many of its \
                     Swift functions can change executor (a call that reaches swift_task_switch), how many start a task \
                     and change no executor, how many reach code it cannot see, and how many do neither; --lines adds \

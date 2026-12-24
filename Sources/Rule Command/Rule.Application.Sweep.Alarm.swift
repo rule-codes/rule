@@ -18,6 +18,7 @@
             package var repository: Swift.String
             package var summary: Swift.String
             package var measured: Swift.Bool
+            package var machine: Swift.Bool
 
             package init(
                 check: Swift.String = "",
@@ -25,7 +26,8 @@
                 reason: Swift.String = "",
                 repository: Swift.String = "",
                 summary: Swift.String = "",
-                measured: Swift.Bool = false
+                measured: Swift.Bool = false,
+                machine: Swift.Bool = false
             ) {
                 self.check = check
                 self.run = run
@@ -33,6 +35,7 @@
                 self.repository = repository
                 self.summary = summary
                 self.measured = measured
+                self.machine = machine
             }
         }
     }
@@ -46,7 +49,9 @@
                     One open issue per check, titled "The <check> check of the sweep does not measure", in \
                     --repository (default: rule-codes/.github). Without --measured it opens the issue, or updates the \
                     open one and keeps the time since when the check has not measured. With --measured it closes the \
-                    open one, and does nothing when none is open. The issue carries no label: it asks nothing of the \
+                    open one, and does nothing when none is open. With --machine it is another issue of the same \
+                    check, "The machine or the network fails the <check> check of the sweep", for a package whose \
+                    attempts failed so three times in a row; with --measured that did not happen. The issue carries no label: it asks nothing of the \
                     owner. It reads and writes through gh with GH_TOKEN. Without GH_TOKEN, or when gh fails, the \
                     alarm is written to --summary with a warning. The exit status is 0 when the issue says what the \
                     run found, 1 when it could only be written to the summary, 2 when the check or the run is not \
@@ -57,7 +62,7 @@
 
         package static var schema: Command::Command.Schema.Definition<Self> {
             .init {
-                Command::Command.Option(\.check, name: .long(.literal("check")), placeholder: "check", help: .init(abstract: "A platform of the sweep, or allocations."))
+                Command::Command.Option(\.check, name: .long(.literal("check")), placeholder: "check", help: .init(abstract: "A platform of the sweep, or a check."))
                 Command::Command.Option(\.run, name: .long(.literal("run")), placeholder: "address", help: .init(abstract: "The address of the workflow run."))
                 Command::Command.Option(\.reason, name: .long(.literal("reason")), placeholder: "text", help: .init(abstract: "Why the run did not measure."))
                 Command::Command.Option(
@@ -68,6 +73,7 @@
                 )
                 Command::Command.Option(\.summary, name: .long(.literal("summary")), placeholder: "file", help: .init(abstract: "Where the alarm goes when no issue can be written."))
                 Command::Command.Flag(\.measured, name: .long(.literal("measured")), help: .init(abstract: "The run measured: close the check's open issue."))
+                Command::Command.Flag(\.machine, name: .long(.literal("machine")), help: .init(abstract: "The issue about the machine or the network, not about the check."))
             }
         }
 
@@ -78,7 +84,7 @@
             }
             let repository = self.repository.isEmpty ? "\(Rule.organization)/.github" : self.repository
             let now = Rule.Application.Sweep.Claim.text(Swift.Int(Time.Instant.realtime().seconds)) ?? "an unknown time"
-            let alarm = Rule::Rule.Sweep.Alarm(check: check, run: run, now: now)
+            let alarm = Rule::Rule.Sweep.Alarm(check: check, run: run, now: now, machine: machine)
             do throws(Rule::Rule.Error) {
                 guard !(Environment.read("GH_TOKEN") ?? "").isEmpty else { throw .process("GH_TOKEN is not set") }
                 try await write(alarm, in: repository)

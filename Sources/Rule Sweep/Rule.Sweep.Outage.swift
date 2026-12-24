@@ -1,0 +1,43 @@
+#if Command
+    internal import Rule
+    import Rule_Composition
+    package import Sweep
+
+    extension Rule.Sweep {
+        package enum Outage {
+        }
+    }
+
+    extension Rule.Sweep.Outage {
+        static let network = [
+            "Failed to clone", "Could not resolve host", "no connectivity", "Failed to connect", "unable to access", "cannot clone", "Connection reset",
+            "Connection timed out", "Operation timed out", "early EOF", "unexpected disconnect", "The requested URL returned error: 5",
+        ]
+
+        static let machine = ["No space left on device", "it may have run out of memory", "Input/output error", "Resource temporarily unavailable"]
+
+        package static func kind(in text: Swift.String) -> Sweep::Sweep.Attempt.Kind? {
+            if machine.contains(where: { text.contains($0) }) { return .machine }
+            if network.contains(where: { text.contains($0) }) { return .network }
+            return nil
+        }
+
+        package static func crash(in log: Swift.String) -> Swift.String? {
+            let signs = ["compile command failed due to ", "Please submit a bug report"]
+            let line = Rule.Composition.Log.plain(log).split(separator: "\n").first { line in signs.contains { line.contains($0) } }
+            return line.map { Swift.String($0.prefix(300)) }
+        }
+
+        package static func killed(in log: Swift.String) -> Swift.Bool {
+            ["unexpected signal code 9", "exited with signal 9", "signal SIGKILL"].contains { log.contains($0) }
+        }
+
+        package static func trailing(_ attempts: [Sweep::Sweep.Attempt]) -> Swift.Int {
+            attempts.reversed().prefix { $0.kind.isOutside }.count
+        }
+    }
+
+    extension Rule.Sweep.Outage {
+        package static let most = 3
+    }
+#endif

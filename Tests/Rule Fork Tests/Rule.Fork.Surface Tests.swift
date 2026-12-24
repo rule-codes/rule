@@ -99,6 +99,15 @@
             )
         }
 
+        @Test func `Void and () are one type`() {
+            func call(_ signature: Swift.String) -> [Compiler.Symbol.Graph] {
+                [Self.graph([Symbol(identifier: "s:3Box4callyyF", kind: "func", components: ["call(_:)"], declaration: "func call", signature: signature)])]
+            }
+            let written = call("funccall(_:(<s:Si>)->())throws")
+            #expect(Surface.gaps(upstream: written, fork: call("funccall(_:(<s:Si>)-><s:s4Voida>)throws")).isEmpty)
+            #expect(Surface.gaps(upstream: written, fork: call("funccall(_:(<s:Si>)-><s:Si>)throws")).map(\.kind) == [.different])
+        }
+
         static func function(_ declaration: Swift.String, location: Swift.String = "file:///box/Sources/Box/Box.swift") -> Symbol {
             Symbol(
                 identifier: "s:3BoxAAV5sleepyyYaF",
@@ -130,6 +139,19 @@
             #expect(Surface.gaps(upstream: main, fork: main, sides: Self.mixed).isEmpty)
         }
 
+        @Test func `a function that takes or returns an async function is not async itself`() {
+            for declaration in [
+                "func use(_ body: @Sendable (Int) async throws -> Int) throws",
+                "func use(_ body: (Int, () async -> Int) async -> Int) -> Int",
+                "func make() -> () async -> Int",
+            ] {
+                let plain = [Self.graph([Self.function(declaration)])]
+                #expect(Surface.gaps(upstream: plain, fork: plain, sides: Self.mixed).isEmpty)
+            }
+            let both = [Self.graph([Self.function("func use(_ body: () async -> Int) async -> () -> Int")])]
+            #expect(Surface.gaps(upstream: both, fork: both, sides: Self.mixed).map(\.message) == ["the declaration differs"])
+        }
+
         @Test func `a stored var equals a property to get and set, and not one to get only`() {
             let stored = [Self.graph([Self.value("var value: Int")])]
             #expect(Surface.gaps(upstream: stored, fork: [Self.graph([Self.value("var value: Int { get set }")])]).isEmpty)
@@ -149,6 +171,19 @@
             #expect(Surface.gaps(upstream: member("open", swift), fork: member("public", swift)).isEmpty)
             #expect(Surface.gaps(upstream: member("open", clang), fork: member("public", clang)).map(\.message) == ["the access is public, upstream open"])
             #expect(Surface.gaps(upstream: own("open"), fork: own("public")).map(\.message) == ["the access is public, upstream open"])
+        }
+
+        @Test func `an @objc member moved into an extension of its own class is the same, and one of another module's class is not`() {
+            func member(_ identifier: Swift.String, _ declaration: Swift.String = "@objc var value: Int { get }") -> [Symbol.Graph] {
+                [Self.graph([Self.value(declaration, identifier: identifier)])]
+            }
+            let body = member("c:@M@Box@objc(cs)BOXBox(py)value")
+            let own = "c:@CM@Box@objc(cs)BOXBox(py)value"
+            #expect(Surface.gaps(upstream: body, fork: member(own)).isEmpty)
+            #expect(Surface.gaps(upstream: member(own), fork: body).isEmpty)
+            #expect(Surface.gaps(upstream: body, fork: member(own, "@objc var value: Int { get set }")).map(\.message) == ["the declaration differs"])
+            #expect(Surface.gaps(upstream: body, fork: member("c:@CM@Box@objc(cs)BOXBox(py)other")).count == 1)
+            #expect(Surface.gaps(upstream: body, fork: member("c:@CM@Other@Box@objc(cs)BOXBox(py)value")).count == 1)
         }
 
         @Test func `a static let equals a static property to get only, and not one to get and set`() {
@@ -226,6 +261,34 @@
                 #expect(Surface.gaps(upstream: upstream, fork: [Self.graph([Self.value("\(mark) var value: Int { get }")])]).isEmpty)
                 #expect(Surface.gaps(upstream: upstream, fork: [Self.graph([Self.value("\(mark) var value: Int { get set }")])]).count == 1)
             }
+        }
+
+        @Test func `an extension is known by its type and requirements, not by its first member or its number of blocks`() {
+            func side(_ blocks: [(first: Swift.String, members: [Swift.String])], _ requirements: [Swift.String] = []) -> [Symbol.Graph] {
+                let members = blocks.flatMap(\.members)
+                return [
+                    Self.graph(
+                        blocks.map { block in
+                            Symbol(
+                                identifier: "s:e:\(block.first)",
+                                kind: "extension",
+                                components: ["Sequence"],
+                                declaration: "extension Sequence",
+                                requirements: requirements
+                            )
+                        } + members.map { Symbol(identifier: $0, kind: "method", components: ["Sequence", $0], declaration: "func \($0)()") },
+                        blocks.flatMap { block in
+                            [Symbol.Relationship(kind: "extensionTo", source: "s:e:\(block.first)", target: "s:ST")]
+                                + block.members.map { Symbol.Relationship(kind: "memberOf", source: $0, target: "s:e:\(block.first)") }
+                        }
+                    )
+                ]
+            }
+            let upstream = side([(first: "hidden", members: ["least", "greatest"])])
+            #expect(Surface.gaps(upstream: upstream, fork: side([(first: "least", members: ["least", "greatest"])])).isEmpty)
+            #expect(Surface.gaps(upstream: upstream, fork: side([(first: "least", members: ["least"]), (first: "greatest", members: ["greatest"])])).isEmpty)
+            #expect(!Surface.gaps(upstream: upstream, fork: side([(first: "hidden", members: ["least", "greatest"])], ["Element: Comparable"])).isEmpty)
+            #expect(Surface.gaps(upstream: upstream, fork: side([(first: "hidden", members: ["least"])])).map(\.kind) == [.missing])
         }
 
         @Test func `an extension's requirement that its type declares itself is no difference`() {

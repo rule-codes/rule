@@ -14,7 +14,7 @@
                 state: JSON,
                 toolchain: Swift.String,
                 only: [Swift.String] = [],
-                under kind: Swift.String = "hops"
+                under kinds: [Swift.String] = ["hops"]
             ) {
                 var keys: [Swift.String: Swift.String] = [:]
                 for name in names {
@@ -27,11 +27,15 @@
                     let below = reached.sorted().map { "\($0)@\(heads[$0] ?? "")" }.joined(separator: " ")
                     keys[name] = "\(toolchain) \(heads[name] ?? "") \(Self.digest(below))"
                 }
-                var counted: [Swift.String: Swift.String] = [:]
+                var counted: [Swift.String: [Swift.String: Swift.String]] = [:]
                 if only.isEmpty {
-                    for (name, value) in state[kind].object ?? [] { counted[name] = Swift.String(value) }
+                    for kind in kinds {
+                        for (name, value) in state[kind].object ?? [] { counted[kind, default: [:]][name] = Swift.String(value) }
+                    }
                 }
-                self.owed = names.filter { (only.isEmpty || only.contains($0)) && counted[$0] != keys[$0] }
+                self.owed = names.filter { name in
+                    (only.isEmpty || only.contains(name)) && kinds.contains { counted[$0]?[name] != keys[name] }
+                }
                 self.keys = keys
             }
         }

@@ -23,5 +23,12 @@
             #expect(alarm.open(issues: issues)?.number == 2)
             #expect(alarm.open(issues: try JSON.parse("[]")) == nil)
         }
+
+        @Test func `the machine and the check have an issue each`() throws {
+            let machine = Rule.Sweep.Alarm(check: "windows", run: "https://example.org/runs/2", now: "2026-12-24T01:00:00Z", machine: true)
+            #expect(machine.title != alarm.title)
+            let issues = JSON.array([.object([("number", .number(3)), ("title", .string(alarm.title)), ("body", .string(""))])])
+            #expect(machine.open(issues: issues) == nil)
+        }
     }
 #endif

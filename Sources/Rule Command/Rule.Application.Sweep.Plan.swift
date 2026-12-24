@@ -17,6 +17,7 @@
             package var into: Swift.String = ""
             package var output: Swift.Bool = false
             package var owed: Swift.String = "work/owed.txt"
+            package var reused: Swift.String = ""
 
             package init(graph: Swift.String = "work/graph.json", budget: Swift.Int = 16000, platform: Swift.String = "linux", only: [Swift.String] = []) {
                 self.graph = graph
@@ -39,7 +40,8 @@
                     (repeat it, or give names separated by spaces); --ids prints only the parts' ids. --tested adds the names a \
                     file holds, as rule codes sweep choose --output writes them; when neither it nor --only names one, \
                     as after a push that moved rule only, there is no part. The repositories --owed names did not run for \
-                    lack of time in the last sweep: their parts come first, and they first in their part. --into writes the parts to a file, and \
+                    lack of time in the last sweep: their parts come first, and they first in their part. --reused adds one part, <platform>-reused, that names the \
+                    repositories of those results and that no job runs, so its id is not printed. --into writes the parts to a file, and \
                     --output writes parts=<ids> to GITHUB_OUTPUT, for a workflow's step. The exit status is 0, or 2 when the graph could not be read.
                     """
             )
@@ -77,6 +79,7 @@
                     help: .init(abstract: "Test the repositories this file names too; with none named, plan no part.")
                 )
                 Command::Command.Option(\.owed, name: .long(.literal("owed")), placeholder: "file", help: .init(abstract: "The repositories to test first (default: work/owed.txt, when it is there)."))
+                Command::Command.Option(\.reused, name: .long(.literal("reused")), placeholder: "file", help: .init(abstract: "The results that rule codes sweep reuse wrote."))
                 Command::Command.Option(\.into, name: .long(.literal("into")), placeholder: "file", help: .init(abstract: "Write the parts to this file."))
                 Command::Command.Flag(\.output, name: .long(.literal("output")), help: .init(abstract: "Write parts=<ids> to GITHUB_OUTPUT."))
                 Command::Command.Option<Self, Swift.String>.Many(
@@ -107,7 +110,9 @@
                 let parts = Rule::Rule.Composition.Plan.Part.first(try Rule.Application.Sweep.owed(owed), in: plan.parts)
                 let identities = JSON.array(parts.map { .string($0.id) }).serialize()
                 if !into.isEmpty {
-                    try Rule.Application.Compose.write(Rule::Rule.Composition.Plan(parts: parts).json.serialize() + "\n", at: into)
+                    let names = reused.isEmpty ? [] : try Rule.Application.Sweep.lines(reused).map { Swift.String($0["name"]) }
+                    let still = names.isEmpty ? [] : [Rule::Rule.Composition.Plan.Part(id: "\(platform)-reused", tested: names, members: [], files: 0)]
+                    try Rule.Application.Compose.write(Rule::Rule.Composition.Plan(parts: parts + still).json.serialize() + "\n", at: into)
                 }
                 if output {
                     try Rule.Application.Sweep.output(["parts=\(identities)"])

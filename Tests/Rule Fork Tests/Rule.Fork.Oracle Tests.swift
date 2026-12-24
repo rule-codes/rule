@@ -79,6 +79,17 @@
             #expect(round == .stopped("Sources/A/A.swift:7:1: error: cannot find 'b' in scope"))
         }
 
+        @Test func `an error in a test folder beside Tests sets its file aside`() {
+            let output = "/work/upstream/BoxTests/One.swift:3:8: error: no such module 'X'\n"
+            let roots = ["/work/package": "", "/work/upstream/BoxTests": "BoxTests"]
+            let round = Oracle.Round(output: output, succeeded: false, roots: roots, tests: ["Tests", "BoxTests"], number: 1)
+            guard case .aside(_, let files) = round else {
+                Issue.record("\(round)")
+                return
+            }
+            #expect(files == ["BoxTests/One.swift"])
+        }
+
         @Test func `a build that fails and names no file stops the oracle with its first error`() {
             let failed = Oracle.Round(output: "error: no such package\n", succeeded: false, roots: roots, number: 1)
             #expect(failed == .stopped("error: no such package"))

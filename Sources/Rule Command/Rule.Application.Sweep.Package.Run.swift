@@ -30,6 +30,8 @@
             var mirrors: Swift.String = ""
             var linking: [Swift.String] = []
             var measuring: Rule.Application.Sweep.Measuring? = nil
+            var attempts: [Sweep::Sweep.Attempt] = []
+            var step: (began: Swift.ContinuousClock.Instant, allowed: Swift.Duration)? = nil
             let check: Swift.String
 
             init(_ command: Rule.Application.Sweep.Package) throws(Rule::Rule.Error) {
@@ -70,6 +72,7 @@
             var resolve = try await tool.swift(["package", "resolve", "--scratch-path", self.scratch], in: directory, log: log, timeout: limit(1200))
             if Self.limited(resolve.status) || Self.crashed(resolve.status), Swift.ContinuousClock.now.advanced(by: .seconds(60)) < end {
                 print("the resolve of \(name) ended with \(resolve.status); once more on a clean scratch folder")
+                attempts.append(.init(kind: .machine, detail: "the resolve ended with \(resolve.status)"))
                 self.scratch = try Self.clean(folder)
                 resolve = try await tool.swift(["package", "resolve", "--scratch-path", self.scratch], in: directory, log: log, timeout: limit(1200))
             }
@@ -86,9 +89,8 @@
                 }
             }
             guard resolve.status == .exited(code: 0) else {
-                let network = ["Failed to clone", "Could not resolve host", "no connectivity", "Failed to connect", "unable to access"]
-                if network.contains(where: { resolve.text.contains($0) }) {
-                    say(name, .notrun, "the resolve needed the network and failed: \(Self.firstError(in: resolve.text) ?? "")", since: t0)
+                if let kind = Rule::Rule.Sweep.Outage.kind(in: resolve.text) {
+                    say(name, .notrun, "the resolve needed the \(kind) and failed: \(Self.firstError(in: resolve.text) ?? "")", since: t0, kind: kind)
                 } else {
                     judge(name, step: "resolve", run: resolve, since: t0)
                 }
@@ -235,20 +237,30 @@
             return ("built for \(device.destination) with the scheme \(scheme)", .builds(because: "a sweep of \(device.destination) builds and runs no test"), nil)
         }
 
-        func swiftpm(
+        mutating func swiftpm(
             _ arguments: [Swift.String],
             in directory: File.Directory,
             log: Swift.String,
             seconds: Swift.Int
         ) async throws(Rule::Rule.Error) -> (status: Process.Status, text: Swift.String) {
             let first = try await tool.swift(arguments, in: directory, log: log, timeout: limit(seconds))
-            guard Self.crashed(first.status) else { return first }
-            print("SwiftPM crashed with \(first.status); once more")
+            let crash = Self.crashed(first.status) ? "SwiftPM crashed with \(first.status)" : first.status == .exited(code: 0) ? nil : Rule::Rule.Sweep.Outage.crash(in: first.text)
+            guard let crash else { return first }
+            print("\(crash); once more")
+            attempts.append(.init(kind: .crashed, detail: crash))
             return try await tool.swift(arguments, in: directory, log: log, timeout: limit(seconds))
         }
 
-        func limit(_ seconds: Swift.Int) -> Swift.Duration {
-            Swift.max(.seconds(1), Swift.min(.seconds(seconds), end - Swift.ContinuousClock.now))
+        mutating func limit(_ seconds: Swift.Int) -> Swift.Duration {
+            let now = Swift.ContinuousClock.now
+            let allowed = Swift.max(.seconds(1), Swift.min(.seconds(seconds), end - now))
+            step = (now, allowed)
+            return allowed
+        }
+
+        var reachedLimit: Swift.Bool {
+            guard let step else { return true }
+            return Swift.ContinuousClock.now - step.began + .seconds(2) >= step.allowed
         }
 
         static func limited(_ status: Process.Status) -> Swift.Bool {
@@ -316,22 +328,37 @@
             }
             let last = Self.last(in: run.text)
             if Self.limited(run.status) {
-                say(name, .red, "\(step) reached its time limit while the package ran alone, after: \(last)", since: t0)
+                if run.status != .exited(code: 124), !reachedLimit {
+                    say(name, .red, "\(step) was killed while the package ran alone, it may have run out of memory, after: \(last)", since: t0, kind: .memory)
+                } else {
+                    say(name, .red, "\(step) reached its time limit while the package ran alone, after: \(last)", since: t0, kind: .limit)
+                }
                 return
             }
             if Self.crashed(run.status) {
-                say(name, .notrun, "SwiftPM crashed twice in \(step) (\(run.status))", since: t0)
+                if ["resolve", "dump-package"].contains(step) {
+                    say(name, .notrun, "SwiftPM crashed in \(step) (\(run.status))", since: t0, kind: .machine)
+                } else {
+                    let times = attempts.last?.kind == .crashed ? "crashed twice" : "crashed"
+                    say(name, .red, "\(step) \(times) while the package ran alone (\(run.status)): \(last)", since: t0, kind: .crashed)
+                }
                 return
             }
             if let owner = Self.owner(in: run.text), owner != name {
                 say(name, .notbuilt, "it depends on \(owner): \(Self.firstError(in: run.text) ?? "")", since: t0)
                 return
             }
-            say(name, .red, Self.firstError(in: run.text) ?? "\(step) ended with \(run.status): \(last)", since: t0)
+            let detail = Self.firstError(in: run.text) ?? "\(step) ended with \(run.status): \(last)"
+            if let crash = Rule::Rule.Sweep.Outage.crash(in: run.text) {
+                say(name, .red, "the compiler crashed twice: \(detail == crash ? crash : "\(detail) \(crash)")", since: t0, kind: .crashed)
+                return
+            }
+            let tests = Rule::Rule.Sweep.Reason(log: run.text).failed
+            say(name, .red, detail, since: t0, kind: .failed, tests: tests.isEmpty ? nil : tests)
         }
 
         func mismatch() throws(Rule::Rule.Error) -> Swift.String? {
-            try Rule.Application.Sweep.Pinned.mismatch(in: "\(scratch)/checkouts", at: heads)
+            try Rule.Application.Sweep.Pinned.mismatch(in: "\(scratch)/checkouts", at: heads, mirrors: "\(work)/fleet")
         }
 
         static func firstError(in text: Swift.String) -> Swift.String? {
@@ -391,8 +418,13 @@
             _ detail: Swift.String,
             since started: Swift.ContinuousClock.Instant? = nil,
             proof: Rule::Rule.Sweep.Proof? = nil,
-            testSeconds: Swift.Int? = nil
+            testSeconds: Swift.Int? = nil,
+            kind: Sweep::Sweep.Attempt.Kind? = nil,
+            tests: [Swift.String]? = nil
         ) {
+            if let kind = kind ?? (state == .green ? .passed : nil) {
+                attempts.append(.init(kind: kind, detail: kind == .passed ? "" : Swift.String(detail.prefix(300)), tests: tests))
+            }
             let seconds = started.map { Swift.Int((Swift.ContinuousClock.now - $0).components.seconds) }
             let result = Sweep::Sweep.Result(
                 name: name,
@@ -409,7 +441,8 @@
                     check: check,
                     roots: ["\(work)/fleet/\(name)", "\(work)/fleet/\(name)/Tests"],
                     checkouts: "\(scratch)/checkouts"
-                )
+                ),
+                attempts: attempts.isEmpty ? nil : attempts
             ).proved(by: proof)
             results.append(result)
             print("\(result.state) \(name) \(result.detail.prefix(200))")
@@ -437,7 +470,14 @@
                 }
             }
             let failed = await Rule.Application.Sweep.fetch(plan.members, heads: heads, into: fleet)
-            let unfetched = Swift.Dictionary(failed.map { ($0.name, $0.error) }, uniquingKeysWith: { first, _ in first })
+            var unfetched = Swift.Dictionary(failed.map { ($0.name, $0.error) }, uniquingKeysWith: { first, _ in first })
+            for name in plan.members where unfetched[name] == nil {
+                do throws(Rule::Rule.Error) {
+                    try Rule.Application.Sweep.Form.apply(to: "\(fleet)/\(name)")
+                } catch {
+                    unfetched[name] = "\(error)"
+                }
+            }
             let fetched = plan.members.filter { unfetched[$0] == nil }
             self.mirrors = Self.mirrors(fetched.map { "\(heads[$0]?.owner ?? Rule.organization)/\($0)" }, in: fleet).serialize()
             do throws(Rule::Rule.Error) {
@@ -455,23 +495,39 @@
         mutating func measure(fleet: Swift.String, logs: Swift.String, unfetched: [Swift.String: Swift.String]) async throws(Rule::Rule.Error) {
             for name in plan.tested {
                 let t0 = Swift.ContinuousClock.now
+                attempts = []
                 if t0 >= end {
                     say(name, .notrun, "the part's time ran out before this package")
                     continue
                 }
                 if let error = unfetched[name] {
+                    attempts = Rule.Application.Sweep.unfetched
                     say(name, .notrun, "its checkout could not be fetched: \(error)")
                     continue
                 }
-                guard var green = try await measure(name, root: "\(fleet)/\(name)", logs: logs, since: t0) else { continue }
-                if ["windows", Rule::Rule.Sweep.defaults].contains(command.platform),
-                    File.System.Stat.exists(at: try Rule.Application.Compose.path("\(fleet)/\(name)/Tests/Package.swift"))
-                {
-                    guard let nested = try await measure(name, root: "\(fleet)/\(name)/Tests", logs: logs, since: t0) else { continue }
-                    green.proof = if let first = green.proof, let second = nested.proof { first + second } else { nil }
-                }
-                say(name, .green, green.detail, since: t0, proof: green.proof, testSeconds: green.seconds)
+                repeat { try await once(name, fleet: fleet, logs: logs, since: t0) } while again(name)
             }
+        }
+
+        mutating func once(_ name: Swift.String, fleet: Swift.String, logs: Swift.String, since t0: Swift.ContinuousClock.Instant) async throws(Rule::Rule.Error) {
+            guard var green = try await measure(name, root: "\(fleet)/\(name)", logs: logs, since: t0) else { return }
+            if ["windows", Rule::Rule.Sweep.defaults].contains(command.platform),
+                File.System.Stat.exists(at: try Rule.Application.Compose.path("\(fleet)/\(name)/Tests/Package.swift"))
+            {
+                guard let nested = try await measure(name, root: "\(fleet)/\(name)/Tests", logs: logs, since: t0) else { return }
+                green.proof = if let first = green.proof, let second = nested.proof { first + second } else { nil }
+            }
+            say(name, .green, green.detail, since: t0, proof: green.proof, testSeconds: green.seconds)
+        }
+
+        mutating func again(_ name: Swift.String) -> Swift.Bool {
+            guard let last = results.last, last.name == name, last.state == .notrun,
+                (1..<Rule::Rule.Sweep.Outage.most).contains(Rule::Rule.Sweep.Outage.trailing(attempts)),
+                Swift.ContinuousClock.now.advanced(by: .seconds(60)) < end
+            else { return false }
+            print("\(name) failed by the machine or the network, not by the package; it runs again")
+            results.removeLast()
+            return true
         }
 
         func record(since started: Swift.ContinuousClock.Instant) throws(Rule::Rule.Error) {

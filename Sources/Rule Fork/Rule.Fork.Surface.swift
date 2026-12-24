@@ -66,7 +66,10 @@
                 if near.module != entry.module {
                     differences.insert("the module is \(near.module), upstream \(entry.module)", at: 0)
                 }
-                if differences.isEmpty { differences = ["the compiler's identifier is \(near.symbol.identifier), upstream \(symbol.identifier)"] }
+                if differences.isEmpty {
+                    guard Self.placeless(near.symbol.identifier) != Self.placeless(symbol.identifier) else { continue }
+                    differences = ["the compiler's identifier is \(near.symbol.identifier), upstream \(symbol.identifier)"]
+                }
                 gaps.append(
                     Gap(
                         kind: symbol.spi ? .spi : .different,
@@ -151,14 +154,14 @@
         static let marks = ["@concurrent", "nonisolated(nonsending)"]
 
         static func meaning(of symbol: Compiler.Symbol, on side: Side) -> Swift.String {
-            var text = Self.existential(Self.undiagnosed(symbol.signature).replacing("@frozen", with: ""))
+            var text = Self.voided(Self.existential(Self.undiagnosed(symbol.signature).replacing("@frozen", with: "")))
             let words = Self.undiagnosed(symbol.declaration).split { !($0.isLetter || $0.isNumber || $0 == "_" || $0 == "@") }
             if words.contains("var"), !text.contains("{") { text += "{getset}" }
             if words.contains("let"), !text.contains("{"), let range = text.firstRange(of: "staticlet") {
                 text = text[..<range.lowerBound] + "staticvar" + text[range.upperBound...] + "{get}"
             }
             if side.declares(symbol) { text = text.replacing(/#file(?![A-Za-z])/, with: side.concise ? "#fileID" : "#filePath") }
-            guard words.contains("async"), words.contains("func") || words.contains("init") else { return text }
+            guard Self.isAsynchronous(symbol.declaration), words.contains("func") || words.contains("init") else { return text }
             var mark = Self.marks.first(where: { text.contains($0) }) ?? ""
             for explicit in Self.marks { text = text.replacing(explicit, with: "") }
             let isolated = words.contains("isolated") || words.contains(where: { $0.hasPrefix("@") && $0.hasSuffix("Actor") })
@@ -167,8 +170,24 @@
             return mark + text
         }
 
+        static func isAsynchronous(_ declaration: Swift.String) -> Swift.Bool {
+            var depth = 0
+            var own = ""
+            for character in declaration {
+                if character == "(" { depth += 1 }
+                if depth == 0 { own.append(character) }
+                if character == ")" { depth -= 1 }
+            }
+            let effects = own.firstRange(of: "->").map { own[..<$0.lowerBound] } ?? own[...]
+            return effects.split { !$0.isLetter }.contains("async")
+        }
+
         static func undiagnosed(_ declaration: Swift.String) -> Swift.String {
             declaration.replacing(/@diagnose\((?:"(?:\\.|[^"\\])*"|[^")])*\)\s*/, with: "")
+        }
+
+        static func voided(_ text: Swift.String) -> Swift.String {
+            text.replacing("<s:s4Voida>", with: "()")
         }
 
         static func existential(_ text: Swift.String) -> Swift.String {
@@ -198,6 +217,10 @@
                 if let index = words.firstIndex(of: "introduced"), index + 1 < words.count { words.removeSubrange(index...(index + 1)) }
                 return words.count > 1 ? words.joined(separator: " ") : nil
             }.joined(separator: "; ")
+        }
+
+        static func placeless(_ identifier: Swift.String) -> Swift.String {
+            identifier.replacing(/^c:@CM@(?<module>[^@]+)@objc\(/) { "c:@M@\($0.module)@objc(" }
         }
 
         static func shown(_ text: Swift.String) -> Swift.String {

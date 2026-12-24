@@ -166,6 +166,17 @@
             var written = (interface: "", readme: "", coverage: "", conformances: "")
             let counted = Self.counted(tests, work: work)
             if !counted.isEmpty { try Rule.Application.Compose.make("\(records)/tests") }
+            var graph: [Rule::Rule.Composition.Plan.Node] = []
+            do throws(Rule::Rule.Error) {
+                graph = try Rule.Application.Sweep.graph("\(work)/graph.json")
+            } catch {
+                Console.Output.error("rule codes sweep reports: nothing beneath a package is pinned: \(error)\n")
+            }
+            let pinned = Rule.Application.Sweep.Pinned(
+                heads: heads,
+                graph: Dictionary(graph.map { ($0.name, $0) }, uniquingKeysWith: { first, _ in first }),
+                directory: "\(work)/reportpinned"
+            )
             let tags = census.isEmpty || run.isEmpty ? [:] : await Self.held()
             let started = Swift.ContinuousClock.now
             let end = started.advanced(by: .seconds(deadline))
@@ -185,6 +196,7 @@
                         rule: rule,
                         census: census,
                         fleet: fleet,
+                        pinned: pinned,
                         logs: logs,
                         build: build,
                         records: records
@@ -219,6 +231,7 @@
             rule: Swift.String,
             census: Swift.String,
             fleet: Swift.String,
+            pinned: Rule.Application.Sweep.Pinned,
             logs: Swift.String,
             build: Swift.String,
             records: Swift.String
@@ -253,6 +266,14 @@
             )
             try Rule.Application.Compose.write(checked.out + checked.err, at: "\(logs)/\(name).readme.txt")
             let readme = Rule::Rule.Sweep.Checks.readme(name: name, owner: head.owner, sha: commit, status: checked.code, output: checked.out, error: checked.err)
+            do throws(Rule::Rule.Error) {
+                try await pinned.pin(root, to: [name])
+                try Rule.Application.Sweep.Form.apply(to: root)
+            } catch {
+                try Rule.Application.Compose.write("\(error)\n", at: "\(logs)/\(name).fetch.txt")
+                let line = Rule::Rule.Sweep.Reports.notrun(name: name, owner: head.owner, sha: commit, detail: "no release form")
+                return (interface, readme, line, line)
+            }
             let covered = try await Self.run([rule, "codes", "coverage", "--json", "--build", build], in: root)
             try Rule.Application.Compose.write(covered.out, at: "\(logs)/\(name).coverage.jsonl")
             try Rule.Application.Compose.write(covered.err, at: "\(logs)/\(name).coverage.txt")

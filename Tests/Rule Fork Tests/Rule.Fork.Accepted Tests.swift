@@ -89,6 +89,22 @@
             #expect(review.stale.map(\.kind) == [.added])
         }
 
+        @Test func `a module with a star lists every surface gap of its kind in that module, and the module's name alone lists none`() {
+            let gaps = [
+                Surface.Gap(kind: .missing, module: "CBox", symbol: "box_open", message: ""),
+                Surface.Gap(kind: .missing, module: "CBox", symbol: "box_s.size", message: ""),
+                Surface.Gap(kind: .different, module: "CBox", symbol: "box_close", message: ""),
+                Surface.Gap(kind: .missing, module: "Box", symbol: "Box.value", message: ""),
+            ]
+            let whole = Accepted(readme: "## What differs from it\n\n- missing `CBox.*`: the C module is gone.\n").review(gaps)
+            #expect(whole.accepted == Swift.Array(gaps.prefix(2)))
+            #expect(whole.unlisted == Swift.Array(gaps.suffix(2)))
+            #expect(whole.stale.isEmpty)
+            let bare = Accepted(readme: "## What differs from it\n\n- missing `CBox`\n- missing `Gone.*`\n").review(gaps)
+            #expect(bare.accepted.isEmpty)
+            #expect(bare.stale.map(\.subject) == ["CBox", "Gone.*"])
+        }
+
         @Test func `an oracle gap is listed by its target, its test or suite, or its file or directory, and the surface's items are left to the surface`() {
             let accepted = Accepted(
                 readme: """

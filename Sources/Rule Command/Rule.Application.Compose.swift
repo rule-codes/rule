@@ -688,6 +688,10 @@
                 }
                 try Self.write(lines.joined(), at: "\(directory.path)/compile.jsonl")
             }
+            let crashes = outcome.crashes.sorted { $0.key < $1.key }.map { crash in
+                JSON.object([("name", .string(crash.key)), ("detail", .string(crash.value))]).serialize() + "\n"
+            }
+            try Self.write(crashes.joined(), at: "\(directory.path)/crashes.jsonl")
             for entry in unreadable where tested.isEmpty || tested.contains("\(entry.member.name)") {
                 results.append(
                     .init(

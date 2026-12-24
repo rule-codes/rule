@@ -302,6 +302,8 @@
             let directory = "\(probe)/Sources/ConformanceProbe"
             try Rule.Application.Allocations.create(directory)
             Rule.Application.Sweep.remove("\(probe)/Package.resolved")
+            let mirrors = Rule.Application.Sweep.Pinned.file
+            try Rule.Application.Allocations.mirror(from: "\(dependency)/\(mirrors)", to: "\(probe)/\(mirrors)")
             let traits = try await Self.traits(of: dependency)
             try Rule.Application.Rename.write(Self.manifest(dependency: dependency, products: products, traits: traits), to: Rule.Application.Compose.path("\(probe)/Package.swift"))
             var answers: [Rule::Rule.Conformance.Question: Rule::Rule.Conformance.Answer] = [:]

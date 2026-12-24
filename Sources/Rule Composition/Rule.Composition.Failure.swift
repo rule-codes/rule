@@ -14,6 +14,12 @@
         }
     }
 
+    extension Rule.Composition.Failure {
+        package static let crash = "the compiler crashed on "
+
+        package var isCrash: Swift.Bool { message.hasPrefix(Self.crash) }
+    }
+
     extension Rule.Composition {
         package func failures(in output: Swift.String, root: Swift.String) -> [Failure] {
             var found: [Package.Name: Failure] = [:]
@@ -30,7 +36,7 @@
                         continue
                     }
                     let reason = Self.reason(ofCrashAt: index, in: lines)
-                    let message = "the compiler crashed on \(member.name)/\(inside): \(reason)"
+                    let message = "\(Failure.crash)\(member.name)/\(inside): \(reason)"
                     found[member.name] = .init(member: member.name, inTests: member.isTest(inside), message: message)
                 }
             }

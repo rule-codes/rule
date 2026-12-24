@@ -33,6 +33,7 @@
             for name in members {
                 guard let head = heads[name] else { continue }
                 try await Rule.Application.Sweep.fetch(name, at: head, into: directory, site: site)
+                try Rule.Application.Sweep.Form.apply(to: "\(directory)/\(name)")
             }
             let repositories = members.map { "\(heads[$0]?.owner ?? Rule.organization)/\($0)" }
             try Rule.Application.Compose.make("\(root)/.swiftpm/configuration")
@@ -46,10 +47,17 @@
             Rule.Application.Sweep.remove("\(root)/\(Self.file)")
         }
 
-        static func mismatch(in checkouts: Swift.String, at heads: [Swift.String: Rule.Application.Sweep.Head]) throws(Rule::Rule.Error) -> Swift.String? {
+        static func mismatch(
+            in checkouts: Swift.String,
+            at heads: [Swift.String: Rule.Application.Sweep.Head],
+            mirrors: Swift.String = ""
+        ) throws(Rule::Rule.Error) -> Swift.String? {
             guard File(try Rule.Application.Compose.path(checkouts)).stat.isDirectory else { return nil }
             for name in try Rule.Application.Sweep.Graph.entries(of: checkouts).sorted() {
-                guard let want = heads[name]?.sha else { continue }
+                guard var want = heads[name]?.sha else { continue }
+                if !mirrors.isEmpty, File(try Rule.Application.Compose.path("\(mirrors)/\(name)/.git")).stat.isDirectory {
+                    do { want = try Git.Client().head(at: try Rule.Application.Compose.path("\(mirrors)/\(name)")).description } catch {}
+                }
                 var got = ""
                 do { got = try Git.Client().head(at: try Rule.Application.Compose.path("\(checkouts)/\(name)")).description } catch {}
                 if got != want { return "\(name) is at \(got.prefix(7)), not \(want.prefix(7))" }

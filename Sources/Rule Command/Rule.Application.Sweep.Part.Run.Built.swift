@@ -5,6 +5,7 @@
     import Process
     import Rule
     import Rule_Composition
+    import Rule_Sweep
     import Sweep
 
     extension Rule.Application.Sweep.Part.Run {
@@ -20,24 +21,41 @@
             let members = Swift.Set(plan.members)
             for name in plan.members where !removed.contains(name) {
                 arguments.append("\(fleet)/\(name)")
-                if !plan.tested.contains(name) || offplatform.contains(name) { arguments += ["--without-tests", name] }
+                if !plan.tested.contains(name) || offplatform.contains(name) { arguments += ["--without-tests", name.lowercased()] }
             }
-            for name in command.untested where members.contains(name) { arguments += ["--without-tests", name] }
-            for name in command.untraited where members.contains(name) { arguments += ["--without-traits", name] }
+            for name in command.untested where members.contains(name) { arguments += ["--without-tests", name.lowercased()] }
+            for name in command.untraited where members.contains(name) { arguments += ["--without-traits", name.lowercased()] }
             if command.defaults { arguments.append("--default-traits") }
             let rule = command.rule.isEmpty ? (CommandLine.arguments.first ?? "rule") : command.rule
             let composed = "\(work)/composed"
             let log = "\(logs)/compose.log"
-            let run = try await tool.run(
-                [rule, "codes", "compose"] + arguments
-                    + ["--build", "--platform", platform, "--configuration", command.configuration, "--rounds", "\(command.rounds)", "--weigh", "--into", composed],
-                shown: "rule codes compose --build (\(plan.members.count - removed.count) repositories)",
-                in: File.Directory(try Rule.Application.Compose.path(work)),
-                log: log,
-                timeout: .seconds(remaining),
-                silence: .seconds(command.silence),
-                watching: "\(composed)/logs"
-            )
+            var run: (status: Process.Status, text: Swift.String)
+            var outages: [Sweep::Sweep.Attempt] = []
+            while true {
+                run = try await tool.run(
+                    [rule, "codes", "compose"] + arguments
+                        + ["--build", "--platform", platform, "--configuration", command.configuration, "--rounds", "\(command.rounds)", "--weigh", "--into", composed],
+                    shown: "rule codes compose --build (\(plan.members.count - removed.count) repositories)",
+                    in: File.Directory(try Rule.Application.Compose.path(work)),
+                    log: log,
+                    timeout: .seconds(remaining),
+                    silence: .seconds(command.silence),
+                    watching: "\(composed)/logs"
+                )
+                guard let outage = Self.outage(run, verdicts: try Rule.Application.Sweep.lines("\(composed)/results.jsonl")) else { break }
+                outages.append(outage)
+                guard outages.count < Rule::Rule.Sweep.Outage.most, remaining > 300 else { break }
+                print("the build failed by the \(outage.kind), not by a package; it runs again: \(outage.detail)")
+                Rule.Application.Sweep.remove("\(composed)/results.jsonl")
+            }
+            if !outages.isEmpty {
+                for name in plan.tested where !done.contains(name) { attempts[name, default: []] += outages }
+            }
+            for crash in try Rule.Application.Sweep.lines("\(composed)/crashes.jsonl") {
+                attempts[Self.repository(of: Swift.String(crash["name"]), among: plan.members), default: []].append(
+                    .init(kind: .crashed, detail: Swift.String(Swift.String(crash["detail"]).prefix(300)))
+                )
+            }
             for line in run.text.split(separator: "\n")
             where ["round", "layer", "built in", "added", "left out"].contains(where: { line.hasPrefix($0) }) || line.contains("repositories build") {
                 print(line)
@@ -65,7 +83,7 @@
             }
             var complete = true
             for verdict in verdicts {
-                let name = Swift.String(verdict["name"])
+                let name = Self.repository(of: Swift.String(verdict["name"]), among: plan.members)
                 guard let state = Sweep::Sweep.State(rawValue: Swift.String(verdict["state"])) else {
                     throw .configuration("rule codes compose gave \(name) a state no result has: \(Swift.String(verdict["state"]))")
                 }
@@ -97,6 +115,18 @@
             return .init(complete: complete, seconds: seconds, rounds: rounds)
         }
 
+        static func outage(_ run: (status: Process.Status, text: Swift.String), verdicts: [JSON]) -> Sweep::Sweep.Attempt? {
+            var said = ""
+            if case .exited(let code) = run.status, code > 1 || verdicts.isEmpty {
+                said = run.text
+            } else if !verdicts.isEmpty, verdicts.allSatisfy({ Swift.String($0["state"]) == "notrun" }) {
+                said = Swift.String(verdicts[0]["detail"])
+            }
+            guard let kind = Rule::Rule.Sweep.Outage.kind(in: said) else { return nil }
+            let line = said.split(separator: "\n").first { Rule::Rule.Sweep.Outage.kind(in: Swift.String($0)) != nil }
+            return .init(kind: kind, detail: Swift.String((line ?? "").prefix(300)))
+        }
+
         private func weigh(_ composed: Swift.String) throws(Rule::Rule.Error) {
             let file = "\(composed)/compile.jsonl"
             guard File.System.Stat.exists(at: try Rule.Application.Compose.path(file)) else { return }
@@ -104,10 +134,14 @@
             try Rule.Application.Compose.write(lines.map { $0.json.serialize() + "\n" }.joined(), at: "\(work)/measures-\(plan.id).jsonl")
         }
 
+        static func repository(of member: Swift.String, among repositories: some Swift.Sequence<Swift.String>) -> Swift.String {
+            repositories.first { $0.lowercased() == member } ?? member
+        }
+
         static func measures(_ compiled: [JSON], of tested: Swift.Set<Swift.String>, at heads: [Swift.String: Rule.Application.Sweep.Head]) throws(Rule::Rule.Error) -> [Sweep::Sweep.Measures] {
             var lines: [Sweep::Sweep.Measures] = []
             for line in compiled {
-                let name = Swift.String(line["name"])
+                let name = Self.repository(of: Swift.String(line["name"]), among: tested)
                 guard tested.contains(name), let head = heads[name], let modules = line["modules"].array, !modules.isEmpty else { continue }
                 var measures: [Sweep::Sweep.Measures.Measure] = []
                 for module in modules {

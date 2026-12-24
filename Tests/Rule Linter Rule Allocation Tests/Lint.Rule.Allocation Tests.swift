@@ -78,9 +78,10 @@
         }
 
         @Test
-        func `sort then extreme is a warning and every other rule is a note`() {
+        func `the two reductions of an array are warnings and every other rule is a note`() {
+            let warnings: Swift::Set<Swift::String> = ["transform then reduce", "sort then extreme"]
             for rule in `Lint.Rule Tests`.`allocation Tests`.rules(in: `Lint.Rule Tests`.`allocation Tests`.standard) {
-                let expected: Diagnostic.Severity = rule.id.underlying == "sort then extreme" ? .warning : .note
+                let expected: Diagnostic.Severity = warnings.contains(rule.id.underlying) ? .warning : .note
                 #expect(rule.severity.default == expected, "\(rule.id.underlying)")
             }
         }
