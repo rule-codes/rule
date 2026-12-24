@@ -8,7 +8,7 @@
                 statement: "A store answers its contract as a SQL interface, each operation in a file of its own, and not in "
                     + "closures of an initializer that each open the database.",
                 reason: "A closure for every operation repeats how the database is opened.",
-                basis: .link("https://github.com/rule-codes/issues/issues/280"),
+                basis: .judgement("Q10"),
                 fix: "declare `extension <Contract>: SQL.Interface`, keep the initializer as `self.init(over: database)` "
                     + "(`SQL.Awaited(database)` where the database may not be there yet), and answer each operation in "
                     + "`<Contract>.<Operation>+SQL.Reading.swift` or `+SQL.Writing.swift`.",
