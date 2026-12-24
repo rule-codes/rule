@@ -6,7 +6,7 @@
     internal import SwiftSyntax
 
     extension Lint.Rule {
-        public static let `transform then reduce` = Lint.Rule(.`transform then reduce`, default: .note) { source in
+        public static let `transform then reduce` = Lint.Rule(.`transform then reduce`, default: .warning) { source in
             allocationSites(in: source, at: allocationTransformThenReductions)
         }
     }
