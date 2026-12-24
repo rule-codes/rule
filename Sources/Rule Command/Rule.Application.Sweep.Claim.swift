@@ -91,7 +91,7 @@
         }
 
         package static func text(_ seconds: Swift.Int) -> Swift.String? {
-            Plist.XML.formatDate(Double(seconds - Plist.XML.appleReferenceEpochOffset))
+            Plist.XML.format(date: Double(seconds - Plist.XML.appleReferenceEpochOffset))
         }
 
         static let months = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"]
