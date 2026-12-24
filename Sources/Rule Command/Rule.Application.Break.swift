@@ -51,9 +51,11 @@
                     one break per line, and no call deleted inside hash(into:). All breaks are in one release build, each \
                     behind a number that the tests read from \(Rule::Rule.Break.Switch.variable). A break that the compiler refuses is dropped and the \
                     build goes on. The tests then run once per break, stopped by a limit on processor time and by the \
-                    clock; a stopped run has noticed the break. Each break that no test notices is printed as unnoticed, \
+                    clock; a stopped run has noticed the break. A break that no test noticed is tried again in a debug build, \
+                    where the tests under #if DEBUG and the asserts of the code exist; only what no test notices there either \
+                    counts as unnoticed. Each break that no test notices is printed as unnoticed, \
                     with its file, line and change. Not broken are default arguments, macros, code inside a closure's \
-                    return, a value whose type has no plain default, assert (a release build has none), and reserveCapacity (it changes \
+                    return, a value whose type has no plain default, assert (a release build has none), and reserveCapacity with the values that only feed it (they change \
                     only the speed).
 
                     Two ways narrow what is broken: --since breaks only on the lines that differ from where the checkout \

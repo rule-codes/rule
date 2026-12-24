@@ -13,6 +13,7 @@
             var builds = 0
             var building = Swift.Duration.zero
             var running = Swift.Duration.zero
+            var debug = (noticed: 0, builds: 0, building: Swift.Duration.zero, running: Swift.Duration.zero)
         }
     }
 #endif

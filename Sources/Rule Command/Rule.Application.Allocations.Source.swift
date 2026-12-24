@@ -1,5 +1,6 @@
 #if Command
     import Rule
+    import Rule_Counted
 
     extension Rule.Application.Allocations {
         struct Source: Sendable, Hashable {
@@ -10,5 +11,9 @@
             let checkout: Swift.String?
             var location: Swift.String?
         }
+    }
+
+    extension Rule.Application.Allocations.Source {
+        var identity: Swift.String { location.map(Rule::Rule.Counted.Scratch.identity(of:)) ?? package }
     }
 #endif
