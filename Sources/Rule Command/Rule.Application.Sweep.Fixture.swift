@@ -30,7 +30,7 @@
                     It writes heads.json, graph.json, plan.json (its part and its group are named fixture) and the \
                     shard 1 of checks.json, lint.json and hidden.json into --into, and the package must-fail \
                     as a git checkout into the folder the check reads it from (fleet/, checkfleet/, reportfleet/ or \
-                    lintfleet/; pinned/ too for the checks of checkfleet/, and inventory.json for allocations and validate), so that the sweep's \
+                    lintfleet/; a copy in pinned/ or reportpinned/ for the checks of checkfleet/ and reportfleet/, and inventory.json for allocations and validate), so that the sweep's \
                     commands measure it as they measure a repository. It fails for one stated reason per check: a \
                     failing test or a build error (the platforms), a call over its limit (allocations), README-161 \
                     (validate), README-NOTICE (readme), a function no test runs (coverage), a conformance not declared \
@@ -72,13 +72,14 @@
                     )
                     shas.append((name, sha))
                 }
-                if kind == .allocations || kind == .hidden {
-                    let name = Rule::Rule.Sweep.Fixture.name
-                    let pinned = "\(into)/pinned/\(name)"
-                    Rule.Application.Sweep.remove(pinned)
-                    let end = Swift.ContinuousClock.now.advanced(by: .seconds(120))
-                    let cloned = try await Rule.Application.Sweep.step(["git", "clone", "-q", "\(into)/\(fleet)/\(name)", pinned], until: end)
-                    guard cloned.code == 0 else { throw .process("git could not copy \(name): \(cloned.err)") }
+                if fleet == "checkfleet" || fleet == "reportfleet" {
+                    for name in kind.packages {
+                        let pinned = "\(into)/\(kind == .reports ? "reportpinned" : "pinned")/\(name)"
+                        Rule.Application.Sweep.remove(pinned)
+                        let end = Swift.ContinuousClock.now.advanced(by: .seconds(120))
+                        let cloned = try await Rule.Application.Sweep.step(["git", "clone", "-q", "\(into)/\(fleet)/\(name)", pinned], until: end)
+                        guard cloned.code == 0 else { throw .process("git could not copy \(name): \(cloned.err)") }
+                    }
                 }
                 if kind == .allocations {
                     try Rule.Application.Compose.write(Self.inventory.serialize(), at: "\(into)/inventory.json")

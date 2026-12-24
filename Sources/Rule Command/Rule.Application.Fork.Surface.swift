@@ -46,7 +46,8 @@
                     The command clones the upstream at that version's tag, or at --tag, into the work directory, and \
                     has the compiler write the symbol graphs of both packages (`swift package dump-symbol-graph`, public \
                     symbols, no synthesized members); the fork is built from a package of links in the work \
-                    directory, so nothing in its checkout is written. A graph holds what a module declares and what \
+                    directory, so nothing in its checkout is written. Of a package with executable targets only what a \
+                    user can import is built: its executables, build plugins and tests are left out. A graph holds what a module declares and what \
                     it re-exports. Symbols are matched by the compiler's identifier, which holds the module, the \
                     names and a function's types. A gap is an upstream symbol the fork lacks (missing); one it \
                     declares with another access, declaration or extension requirement, in another module, or \
@@ -55,8 +56,8 @@
                     equals a property to get and set. An extension's requirement that its type declares \
                     itself is no requirement, so a member moved from the type into an extension is the same. An `async` function without `@concurrent` or \
                     `nonisolated(nonsending)` is compared as what its package's default makes it: the default is \
-                    read from `Package.swift` as a whole (`NonisolatedNonsendingByDefault`), a member of an actor or \
-                    of a type with a global actor is not told apart, and where a re-exported function runs is not compared, \
+                    read from `Package.swift` as a whole (`NonisolatedNonsendingByDefault`), an instance member of an \
+                    actor runs on it under either default, a member of a type with a global actor is not told apart, and where a re-exported function runs is not compared, \
                     since its own package's comparison judges it. A declaration marked `@_spi` is compared too: \
                     the dump leaves it out, so `swift symbolgraph-extract -include-spi-symbols` writes the SPI of each module \
                     the build makes importable, and the SPI symbols a package declares are added. An upstream SPI \
@@ -158,10 +159,14 @@
                 try Rule.Application.Compose.make(package)
                 try Rule.Application.Compose.make(logs)
                 try Rule.Application.Fork.clone(subject.upstream, at: subject.tag, to: clone)
+                for entry in try Rule.Application.Sweep.Graph.entries(of: clone) where entry.hasPrefix("Package") && entry.hasSuffix(".swift") {
+                    let text = try Rule::Rule.Composition.text(at: try Rule.Application.Compose.path("\(clone)/\(entry)"))
+                    try Rule.Application.Compose.write(Rule::Rule.Fork.Surface.importable(manifest: text), at: "\(clone)/\(entry)")
+                }
                 for entry in try Rule.Application.Sweep.Graph.entries(of: checkout) where !Self.left.contains(entry) {
                     if entry.hasPrefix("Package"), entry.hasSuffix(".swift") {
                         let text = try Rule::Rule.Composition.text(at: try Rule.Application.Compose.path("\(checkout)/\(entry)"))
-                        try Rule.Application.Compose.write(text, at: "\(package)/\(entry)")
+                        try Rule.Application.Compose.write(Rule::Rule.Fork.Surface.importable(manifest: text), at: "\(package)/\(entry)")
                     } else {
                         try Rule::Rule.Composition.link(at: "\(package)/\(entry)", to: "\(checkout)/\(entry)")
                     }
@@ -267,7 +272,7 @@
             }
             var maps: [Swift.String] = []
             let packages = [directory] + entries("\(build)/checkouts")
-            for target in packages.flatMap({ entries("\($0)/Sources") }) {
+            for target in packages.flatMap({ entries("\($0)/Sources") }) + entries(directory) {
                 maps += (entries(target) + entries("\(target)/include")).filter { $0.hasSuffix("/module.modulemap") }
             }
             let includes = maps.map { Swift.String($0.dropLast("/module.modulemap".count)) }

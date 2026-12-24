@@ -40,8 +40,9 @@
                 discussion: """
                     It computes the present key of each repository the sweep would test (--only, or with --narrow those \
                     of <work>/tested.txt, else all of <work>/graph.json) from the graph, --compiler, --machine, the \
-                    newest release tag of each package from outside, and the files of rule at --rule-commit that decide \
-                    the check. A result of results/<platform>.json on the branch sweeps with that key counts: it goes to \
+                    newest release tag of each package from outside, and the revision of the check in rule at --rule-commit \
+                    (Rule.Sweep.Method.revision.swift). A change of rule that alters what a sweep runs or how it judges a run \
+                    raises that revision; the weekly full measurement reports what a forgotten one hides. A result of results/<platform>.json on the branch sweeps with that key counts: it goes to \
                     <work>/results-reused.jsonl with the run and the date it came from, and the repository is not run. \
                     Only a pass that proves something and a failure are stored. A repository that an earlier run still \
                     measures at the same commit (its plan and heads in a folder of --open) is not run either. The rest goes to \

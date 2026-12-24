@@ -32,8 +32,8 @@ Thumbs.db
 !/claude/
 !/gh-admin/
 !/guidance-delivery/
+!/mac/
 !/rule-writer/
-!/setup/
 !/skills/
 !/skills-on-demand/
 !/write-guard/

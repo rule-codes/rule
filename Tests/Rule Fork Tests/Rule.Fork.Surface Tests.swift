@@ -30,6 +30,22 @@
 
         static let sendable = Symbol.Relationship(kind: "conformsTo", source: "s:3BoxAAV", target: "s:s8SendableP", fallback: "Swift.Sendable")
 
+        @Test(arguments: [
+            #"let package = Package(name: "box", targets: [.target(name: "Box")])"#,
+            #"let package = Package(name: "box", targets: [.target(name: "Box", plugins: ["P"]), .executableTarget(name: "tool")])"#,
+        ])
+        func `a manifest without a tool, or whose targets use a plugin, stays as it is`(manifest: Swift.String) {
+            #expect(Surface.importable(manifest: manifest) == manifest)
+        }
+
+        @Test func `a manifest with an executable target ends by removing what no user can import`() {
+            let manifest = #"let package = Package(name: "box", targets: [.target(name: "Box"), .executableTarget(name: "tool")])"#
+            let written = Surface.importable(manifest: manifest)
+            #expect(written.hasPrefix(manifest + "\n"))
+            #expect(written.contains("package.targets.removeAll"))
+            #expect(written.contains("flatMap(\\.dependencies)"))
+        }
+
         @Test func `equal graphs have no gap, whatever file a symbol is in and however a fallback is spelled`() {
             let upstream = [Self.graph([Self.box, Self.value("var value: Int { get set }")], [Self.sendable])]
             let plain = Symbol.Relationship(kind: "conformsTo", source: "s:3BoxAAV", target: "s:s8SendableP")
@@ -137,6 +153,21 @@
             #expect(Surface.gaps(upstream: plain, fork: plain, sides: Self.mixed).map(\.message) == ["the declaration differs"])
             #expect(Surface.gaps(upstream: plain, fork: concurrent, sides: (Self.mixed.fork, Self.mixed.fork)).map(\.message) == ["the declaration differs"])
             #expect(Surface.gaps(upstream: main, fork: main, sides: Self.mixed).isEmpty)
+        }
+
+        @Test func `an async member of an actor runs on it under either default, unless it is nonisolated or static`() {
+            func member(_ type: Swift.String, _ declaration: Swift.String) -> [Symbol.Graph] {
+                let box = Symbol(identifier: "s:3BoxAAC", kind: "class", components: ["Box"], declaration: "\(type) Box", signature: "\(type)Box")
+                let sleep = Self.function(declaration)
+                return [Self.graph([box, sleep], [Symbol.Relationship(kind: "memberOf", source: sleep.identifier, target: box.identifier)])]
+            }
+            func gaps(_ type: Swift.String, _ declaration: Swift.String) -> [Swift.String] {
+                Surface.gaps(upstream: member(type, declaration), fork: member(type, declaration), sides: Self.mixed).map(\.message)
+            }
+            #expect(gaps("actor", "func sleep() async").isEmpty)
+            #expect(gaps("class", "func sleep() async") == ["the declaration differs"])
+            #expect(gaps("actor", "nonisolated func sleep() async") == ["the declaration differs"])
+            #expect(gaps("actor", "static func sleep() async") == ["the declaration differs"])
         }
 
         @Test func `a function that takes or returns an async function is not async itself`() {

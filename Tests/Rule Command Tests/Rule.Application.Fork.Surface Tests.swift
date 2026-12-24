@@ -8,6 +8,20 @@
     extension Rule.Application.Fork.Surface {
         @Suite struct Test {
             @Test
+            func `the module map of a C target at the package's root is found`() throws {
+                let anchor = try File.Path.Temporary.deterministic(prefix: "rule-fork-surface-tests", key: "", suffix: "")
+                let root = File.Directory(try File.Path.Temporary.sibling(of: anchor, prefix: "rule-fork-surface-root-"))
+                defer { try? root.delete.recursive() }
+                let include = "\(root.path)/CRoot/include"
+                try Rule.Application.Compose.make(include)
+                try Rule.Application.Compose.write("module CRoot {}\n", at: "\(include)/module.modulemap")
+
+                let arguments = Rule.Application.Fork.Surface.clang(of: "\(root.path)", build: "\(root.path)/.build")
+                #expect(arguments.contains("-fmodule-map-file=\(include)/module.modulemap"))
+                #expect(arguments.contains("-I\(include)"))
+            }
+
+            @Test
             func `the module maps of a package are those of its C targets and of its system libraries`() throws {
                 let anchor = try File.Path.Temporary.deterministic(prefix: "rule-fork-surface-tests", key: "", suffix: "")
                 let root = File.Directory(try File.Path.Temporary.sibling(of: anchor, prefix: "rule-fork-surface-tests-"))

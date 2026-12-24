@@ -15,7 +15,7 @@
             let path = try directory.map { directory throws(Rule::Rule.Error) in try Rule.Application.Compose.path(directory) }
             #if os(Windows)
                 let executable = Package::Package.Manager.launcher
-                let arguments = program
+                let arguments = ["/c"] + program
                 let timeout: Swift.Duration? = .seconds(left)
             #else
                 let executable = "/bin/sh"
