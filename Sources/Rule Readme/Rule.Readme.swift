@@ -59,7 +59,9 @@
                 }
             }
             section("Laws", laws.functions.map { code($0.name) })
-            if let kept = notice(in: existing) ?? notice(in: earlier) { lines += [kept, ""] }
+            for kept in Kept.allCases {
+                if let text = kept.section(in: existing) ?? kept.section(in: earlier) { lines += [text, ""] }
+            }
             while lines.last?.isEmpty == true { lines.removeLast() }
             return lines.joined(separator: "\n") + "\n"
         }
@@ -81,7 +83,9 @@
             } else if existing != generated {
                 findings.append(.differs)
             }
-            if notice(in: existing) == nil, notice(in: earlier) != nil { findings.append(.noticeLost) }
+            for kept in Kept.allCases where kept.section(in: existing) == nil && kept.section(in: earlier) != nil {
+                findings.append(.lost(kept))
+            }
             return findings
         }
 
@@ -103,20 +107,6 @@
                 }
             }
             return bullets
-        }
-
-        package static let heading: Swift.String = "## Notice"
-
-        package static func notice(in text: Swift.String?) -> Swift.String? {
-            var kept: [Substring] = []
-            var inside = false
-            var fence = Fence()
-            for line in (text ?? "").split(separator: "\n", omittingEmptySubsequences: false) {
-                if !fence.holds(line), line.hasPrefix("## ") { inside = line.trimmingSuffix(while: { $0 == " " }) == heading }
-                if inside { kept.append(line) }
-            }
-            while kept.last?.allSatisfy({ $0 == " " }) == true { kept.removeLast() }
-            return kept.isEmpty ? nil : kept.joined(separator: "\n")
         }
     }
 
