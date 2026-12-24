@@ -32,6 +32,7 @@
                 values.append(value(arguments[0], &facts))
                 var right = facts
                 learn(arguments[0], name == "&&", &right)
+                narrow(arguments[0], name == "&&", &right)
                 values.append(value(arguments[1], &right))
             } else {
                 for argument in arguments {
@@ -56,21 +57,23 @@
             let given = arguments.contains { $0.kind != "default_argument_expr" } || !receivers.isEmpty
             if callee?.kind != "declref_expr" && callee?.kind != "other_constructor_ref_expr" || usr.isEmpty {
                 let written = node["fn"].map(Self.bare)?.kind == "closure_expr"
-                if !node.implicit, !local.contains(name), !written { add(.unseen, node, "a closure") }
+                if !node.implicit, !local.contains(name), !written { add(.unseen, node, "a closure", shown: node["fn"].flatMap { handed($0, facts) }) }
+                for argument in arguments { test(argument, &facts) }
                 return Rule.Trap.Interval.of(type: node.type)
             }
             if let declaration = index.declarations[usr] {
+                defer { for part in receivers + arguments { test(part, &facts) } }
                 if declaration.requirement {
                     let witnesses = index.witnesses(declaration.name, on: subject)
                     if let start = node.start, let end = node.end, !witnesses.isEmpty {
-                        calls.append(.init(kind: .call, start: start, end: end, reason: declaration.name, callees: witnesses, passed: passes(node)))
+                        pass(node, declaration.name, witnesses, arguments, receivers.first, facts, start, end)
                     } else {
-                        add(.unseen, node, "a protocol requirement")
+                        add(.unseen, node, "a protocol requirement", shown: Self.abstract(subject) && !declaration.hiddenProtocol ? [] : nil)
                     }
                 } else if declaration.overridable, !receivers.isEmpty {
-                    add(.unseen, node, "a method a subclass can override")
+                    add(.unseen, node, "a method a subclass can override", shown: declaration.opened ? [] : nil)
                 } else if given, let start = node.start, let end = node.end {
-                    calls.append(.init(kind: .call, start: start, end: end, reason: declaration.name, callees: [usr], passed: passes(node)))
+                    pass(node, declaration.name, [usr], arguments, receivers.first, facts, start, end)
                 }
                 return Rule.Trap.Interval.of(type: node.type)
             }
@@ -80,6 +83,17 @@
             guard Rule.Trap.Standard.declares(usr) else {
                 if !node.implicit { add(.unseen, node, "code with no recorded precondition") }
                 return Rule.Trap.Interval.of(type: node.type)
+            }
+            if Self.requirement(usr), Self.abstract(subject) || arguments.contains(where: { Self.abstract($0.type) }) {
+                if !node.implicit {
+                    add(.unseen, node, "a protocol requirement", shown: [])
+                    if Rule.Trap.Standard.arithmetic.contains(name) || name == "index" || name == "init", !found.isEmpty { found[found.count - 1].filled = true }
+                }
+                for part in receivers + arguments { test(part, &facts) }
+                return Rule.Trap.Interval.of(type: node.type)
+            }
+            if Self.abstract(subject), Rule.Trap.Standard.eager.contains(name), !receivers.isEmpty {
+                add(.unseen, node, "an algorithm over a generic type", shown: [])
             }
             return standard(node, name, arguments, labels, values, receivers, &facts)
         }
@@ -103,32 +117,42 @@
             if let kind = Rule.Trap.Standard.traps[name] {
                 if kind == .precondition || kind == .assertion, name == "precondition" || name == "assert", let condition = arguments.first {
                     let body = Self.bare(condition)["single_expr_body"] ?? Self.bare(condition)["body"] ?? condition
-                    if !holds(body, facts) { add(kind, node, "the condition may not hold", stated: true) }
+                    if !holds(body, facts) { add(kind, node, "the condition may not hold", stated: true, shown: broken(body, facts)) }
+                    let before = facts
+                    narrow(body, true, &facts)
+                    enter(body, true, from: before, &facts)
                     learn(body, true, &facts)
                 } else {
-                    add(kind, node, "it is reached", stated: true)
+                    add(kind, node, "it is reached", stated: true, shown: facts.path)
                 }
                 return nil
             }
             if Rule.Trap.Standard.arithmetic.contains(name) { return arithmetic(node, name, arguments, values, &facts) }
             if name == "..<" || name == "..." {
                 if arguments.count == 2, !node.implicit, !ordered(arguments[0], arguments[1], facts) {
-                    add(.range, node, "the lower bound may pass the upper")
+                    add(.range, node, "the lower bound may pass the upper", shown: crossed(arguments[0], arguments[1], facts))
+                    for argument in arguments { test(argument, &facts) }
                 }
                 return nil
             }
             if name == "abs", let value = values.first ?? nil, let whole = Rule.Trap.Interval.of(type: arguments[0].type) {
-                if value.low <= whole.low, whole.low < 0 { add(.arithmetic, node, "the smallest value has no negation") }
+                if value.low <= whole.low, whole.low < 0 { add(.arithmetic, node, "the smallest value has no negation", shown: lowest(arguments[0], whole, facts)) }
                 return .init(0, Swift.max(value.high, -value.low))
             }
-            if name == "init" { return initialize(node, arguments, labels, values) }
+            if name == "init" { return initialize(node, arguments, labels, values, &facts) }
             if name == "insert", labels == ["", "at"], arguments.last.flatMap(Self.literal) == .exactly(0) { return type }
             if labels.contains("at") {
-                add(.index, node, "the index may be out of bounds")
+                let position = arguments[labels.firstIndex(of: "at") ?? 0]
+                let shown = receivers.first.flatMap { base in writing(base) { $0.missing(base, position, facts) } }
+                add(.index, node, "the index may be out of bounds", shown: shown)
+                for argument in arguments { test(argument, &facts) }
                 return type
             }
             if Rule.Trap.Standard.countTaking.contains(name) {
-                if arguments.first?.kind != "default_argument_expr", let first = values.first ?? nil, first.low < 0, !labels.contains("while") { add(.precondition, node, "a count may be negative") }
+                if arguments.first?.kind != "default_argument_expr", let first = values.first ?? nil, first.low < 0, !labels.contains("while") {
+                    add(.precondition, node, "a count may be negative", shown: negative(arguments[0], facts))
+                    test(arguments[0], &facts)
+                }
                 return type
             }
             if name == "index", labels == ["after"], let collection = receivers.first.flatMap({ searched($0, facts) }),
@@ -142,20 +166,35 @@
                 let least = collection.flatMap { facts.ranges["\($0).count"]?.low } ?? 0
                 let removed = arguments.first.map { Self.literal($0)?.high ?? Swift.Int128.max } ?? 1
                 let affix = collection.flatMap { facts.ranges["\($0).hasSuffix"]?.low ?? facts.ranges["\($0).hasPrefix"]?.low } ?? 0
-                if Swift.max(least, affix) < removed { add(.precondition, node, "the collection may be too short") }
+                if Swift.max(least, affix) < removed {
+                    let one = arguments.isEmpty || Self.literal(arguments[0]) != nil
+                    let shown = one ? receivers.first.flatMap { base in writing(base) { $0.empty(base, facts) } } : nil
+                    add(.precondition, node, "the collection may be too short", shown: shown)
+                }
                 return type
             }
             if name == "stride" {
                 if let last = arguments.last, let step = Self.literal(last), step.low != 0 { return nil }
-                add(.precondition, node, "the step may be zero")
+                let step = arguments.last.flatMap { reach($0, facts) }
+                add(.precondition, node, "the step may be zero", shown: step.flatMap { $0.holds(0) ? $0.roots : nil })
                 return nil
+            }
+            if name == "split", let place = labels.firstIndex(of: "maxSplits"), arguments[place].kind != "default_argument_expr" {
+                if (values[place]?.low ?? -1) < 0 { add(.precondition, node, "a count may be negative", shown: negative(arguments[place], facts)) }
+                return type
+            }
+            if name == "distance", let base = receivers.first, ["$sSS", "$sSs"].contains(where: { base.type.hasPrefix($0) }) {
+                if !arguments.allSatisfy({ Self.edge($0, of: base) }) {
+                    add(.index, node, "an index may be out of bounds", shown: arguments.compactMap { open($0, facts) }.first)
+                }
+                return type
             }
             guard Rule.Trap.Standard.total.contains(name) else {
                 if !node.implicit { add(.unseen, node, "the standard library records no precondition") }
                 return type
             }
             if Rule.Trap.Standard.comparisons.contains(name), let first = arguments.first, Self.generic(first.type) {
-                add(.unseen, node, "a protocol requirement")
+                add(.unseen, node, "a protocol requirement", shown: Self.abstract(first.type) ? [] : nil)
             }
             if name == "count", let type { return .init(0, Swift.min(type.high, Rule.Trap.Interval.bound)) }
             if name == "??", let known = interval(node, facts) { return known }
@@ -188,27 +227,37 @@
             _ node: Rule.Trap.Node,
             _ arguments: [Rule.Trap.Node],
             _ labels: [Swift.String],
-            _ values: [Rule.Trap.Interval?]
+            _ values: [Rule.Trap.Interval?],
+            _ facts: inout Rule.Trap.Facts
         ) -> Rule.Trap.Interval? {
             let type = Rule.Trap.Interval.of(type: node.type)
-            if labels.contains("uniqueKeysWithValues") { add(.precondition, node, "two keys may be equal") }
-            if labels.contains("count") || labels.contains("capacity") {
-                for (label, value) in Swift.zip(labels, values) where (label == "count" || label == "capacity") && (value?.low ?? -1) < 0 {
-                    add(.precondition, node, "the count may be negative")
-                }
+            defer { for argument in arguments { test(argument, &facts) } }
+            if labels.contains("uniqueKeysWithValues") { add(.precondition, node, "two keys may be equal", shown: arguments.first.flatMap { open($0, facts) }) }
+            for (place, label) in labels.enumerated()
+            where ["count", "capacity", "byteCount"].contains(label) && (values[place]?.low ?? -1) < 0 {
+                add(.precondition, node, "the count may be negative", shown: negative(arguments[place], facts))
+            }
+            if labels == ["ascii"], !Self.constant(arguments[0]) {
+                add(.precondition, node, "the character may not be ASCII", shown: open(arguments[0], facts))
             }
             if labels.contains("unsafeUninitializedCapacity") { add(.unseen, node, "memory the closure fills") }
-            if node.type == "$sSJD", arguments.first?.type == "$sSSD" { add(.precondition, node, "the string may hold other than one character") }
+            if node.type == "$sSJD", arguments.first?.type == "$sSSD" { add(.precondition, node, "the string may hold other than one character", shown: open(arguments[0], facts)) }
             guard let type, arguments.count == 1, labels.first == "" else { return type }
             let source = arguments[0].type
+            if Self.abstract(source) {
+                add(.conversion, node, "the value may not fit", shown: open(arguments[0], facts))
+                return type
+            }
             if source.hasPrefix("$sS") == false && source.hasPrefix("$ss") == false { return type }
             if ["$sSdD", "$sSfD", "$ss7Float16VD", "$s14CoreFoundation7CGFloatVD"].contains(source) {
-                add(.conversion, node, "the number may not fit, or be no number")
+                add(.conversion, node, "the number may not fit, or be no number", shown: number(arguments[0], facts))
                 return type
             }
             guard Rule.Trap.Interval.of(type: source) != nil else { return type }
-            guard let value = values[0], value.within(type) else {
-                add(.conversion, node, "the value may not fit")
+            let wide = source == "$ss7UInt128VD" && node.type != source && values[0]?.high == Swift.Int128.max
+            guard let value = values[0], value.within(type), !wide else {
+                let reach = reach(arguments[0], facts)
+                add(.conversion, node, "the value may not fit", shown: reach.flatMap { $0.leaves(type) || wide && $0.high == .max ? $0.roots : nil })
                 return type
             }
             return value
@@ -232,7 +281,7 @@
                 if let value = values.first ?? nil, let whole, value.low > whole.low || whole.low == 0 {
                     return .init(-value.high, -value.low)
                 }
-                add(.arithmetic, node, "the smallest value has no negation")
+                add(.arithmetic, node, "the smallest value has no negation", shown: whole.flatMap { lowest(first, $0, facts) })
                 return whole
             }
             let compound = name.count == 2
@@ -260,7 +309,9 @@
                 }
                 return inside
             }
-            add(.arithmetic, node, sign == "/" || sign == "%" ? "the divisor may be zero" : "the result may not fit")
+            let shown = compound ? writing(first) { $0.overflow(sign, first, arguments[1], whole, facts) } : overflow(sign, first, arguments[1], whole, facts)
+            add(.arithmetic, node, sign == "/" || sign == "%" ? "the divisor may be zero" : "the result may not fit", shown: shown)
+            for key in mentions(first, facts).union(mentions(arguments[1], facts)) { facts.limits[key, default: .init()].step = true }
             if compound, let target { facts.forget([target]) }
             return whole
         }

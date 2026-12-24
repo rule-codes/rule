@@ -35,6 +35,14 @@
             ]
         }
 
+        static var eager: Swift.Set<Swift.String> {
+            [
+                "map", "compactMap", "flatMap", "filter", "reduce", "forEach", "sorted", "contains", "allSatisfy", "elementsEqual", "starts",
+                "first", "last", "firstIndex", "lastIndex", "isEmpty", "dropFirst", "dropLast", "prefix", "suffix", "min", "max", "split",
+                "lexicographicallyPrecedes", "firstRange", "reversed", "shuffled", "randomElement", "popFirst", "removeFirst", "removeLast",
+            ]
+        }
+
         static var suspends: Swift.Set<Swift.String> {
             ["withCheckedContinuation", "withCheckedThrowingContinuation", "withUnsafeContinuation", "withUnsafeThrowingContinuation"]
         }

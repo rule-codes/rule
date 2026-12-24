@@ -64,6 +64,10 @@
             if node.kind == "pattern" {
                 guard let initial = node["initializer"] else { return }
                 let values = values(initial, &facts)
+                let before = facts
+                facts.path = open(initial, facts).flatMap { roots in facts.path.map { $0.union(roots) } }
+                test(initial, &facts)
+                if let pattern = node["pattern"] { take(pattern, from: initial, before, &facts) }
                 guard let pattern = node["pattern"], let name = Self.bound(pattern) else { return }
                 let known = bounds(of: initial, facts)
                 facts.forget([name])
@@ -83,6 +87,26 @@
             }
             value(node, &facts)
             learn(node, true, &facts)
+            let before = facts
+            narrow(node, true, &facts)
+            enter(node, true, from: before, &facts)
+        }
+
+        private func untaken(_ conditions: [Rule.Trap.Node], _ facts: inout Rule.Trap.Facts) {
+            let before = facts
+            if conditions.count == 1, conditions[0].kind != "pattern" {
+                learn(conditions[0], false, &facts)
+                narrow(conditions[0], false, &facts)
+                enter(conditions[0], false, from: before, &facts)
+                return
+            }
+            for condition in conditions {
+                if condition.kind == "pattern" { condition["initializer"].map { test($0, &facts) } } else { narrow(condition, nil, &facts) }
+            }
+            let ways = conditions.lazy.compactMap { condition in
+                condition.kind == "pattern" ? condition["initializer"].flatMap { vanishes($0, before) } : reaches(condition, false, before)
+            }
+            facts.path = before.path.flatMap { path in ways.first.map { path.union($0) } }
         }
 
         private func found(_ name: Swift.String, in initial: Rule.Trap.Node, _ facts: inout Rule.Trap.Facts) {
@@ -119,7 +143,7 @@
             var taken = facts
             for element in conditions { condition(element, &taken) }
             var other = facts
-            if conditions.count == 1, conditions[0].kind != "pattern" { learn(conditions[0], false, &other) }
+            untaken(conditions, &other)
             let then = node["then_stmt"]
             let otherwise = node["else_stmt"]
             if let then { value(then, &taken) }
@@ -142,7 +166,7 @@
             var taken = facts
             for element in conditions { condition(element, &taken) }
             var other = facts
-            if conditions.count == 1, conditions[0].kind != "pattern" { learn(conditions[0], false, &other) }
+            untaken(conditions, &other)
             if let body = node["body"] { value(body, &other) }
             facts = taken
         }
@@ -192,6 +216,8 @@
         }
 
         mutating func loop(_ node: Rule.Trap.Node, _ facts: inout Rule.Trap.Facts) {
+            depth += 1
+            defer { depth -= 1 }
             let kept = invariants(node, facts)
             keep(&facts, across: node, changed(node))
             for fact in kept { facts.set(fact.name, atMost: fact.bound) }
@@ -213,9 +239,15 @@
         mutating func iterate(_ node: Rule.Trap.Node, _ facts: inout Rule.Trap.Facts) {
             guard let sequence = node["parsed_sequence"], let pattern = node["pattern"] else { return }
             value(sequence, &facts)
+            traverse(node, sequence, facts)
+            depth += 1
+            defer { depth -= 1 }
             keep(&facts, across: node, changed(node))
             var inside = facts
             let bare = Self.bare(sequence)
+            inside.path = open(sequence, facts).flatMap { roots in facts.path.map { $0.union(roots) } }
+            inside.shadow(Self.names(pattern))
+            if let source = source(sequence, facts), Self.sized(sequence.type), let name = Self.bound(pattern) { inside.open[name] = source.root }
             let sign = Self.callee(bare)?.reference?.name
             if let name = Self.bound(pattern) {
                 inside.forget([name])
@@ -260,6 +292,8 @@
             if let filter = node["where"] {
                 value(filter, &inside)
                 learn(filter, true, &inside)
+                narrow(filter, true, &inside)
+                inside.path = nil
             }
             if let body = node["body"] { value(body, &inside) }
         }
@@ -273,6 +307,7 @@
             for item in node.all("cases") {
                 var inside = facts
                 let labels = item.all("case_label_items")
+                match(node["subject_expr"], labels, &inside)
                 if labels.count == 1, let subject, let match = labels[0]["pattern"]?["match_expr"],
                     let literal = Self.arguments(match).first.flatMap(Self.literal)
                 {
@@ -282,6 +317,8 @@
                     if let filter = label["guard_expr"] {
                         value(filter, &inside)
                         learn(filter, true, &inside)
+                        narrow(filter, labels.count == 1 ? true : nil, &inside)
+                        inside.path = nil
                     }
                 }
                 if let body = item["body"] { value(body, &inside) }
@@ -294,8 +331,12 @@
             value(test, &facts)
             var taken = facts
             learn(test, true, &taken)
+            narrow(test, true, &taken)
+            enter(test, true, from: facts, &taken)
             var untaken = facts
             learn(test, false, &untaken)
+            narrow(test, false, &untaken)
+            enter(test, false, from: facts, &untaken)
             let first = values(then, &taken)
             let second = values(other, &untaken)
             guard let first, let second else { return nil }
@@ -306,6 +347,10 @@
             var inside = facts
             inside.forget(changing)
             if node.kind == "closure_expr", !once { inside.fresh = [] }
+            inside.shadow(.init(Rule.Trap.Index.parameters(node)))
+            depth += 1
+            defer { depth -= 1 }
+            if node.kind != "autoclosure_expr" { inside.path = nil }
             once = false
             if let body = node["body"] ?? node["single_expr_body"] ?? (node.kind == "brace_stmt" ? node : nil) { value(body, &inside) }
         }
@@ -315,9 +360,15 @@
                 guard let pattern = entry["pattern"] else { continue }
                 let initial = entry["processed_init"] ?? entry["original_init"]
                 let values = initial.flatMap { self.values($0, &facts) }
-                guard let name = Self.bound(pattern) else { continue }
+                guard let name = Self.bound(pattern) else {
+                    facts.shadow(Self.names(pattern))
+                    if let initial { split(pattern, initial, &facts) }
+                    continue
+                }
                 let known = initial.map { bounds(of: $0, facts) }
                 facts.forget([name])
+                facts.shadow([name])
+                if let initial, !changing.contains(name), Self.plain(initial), !Rule.Trap.Facts.uses(initial, name) { facts.made[name] = initial }
                 if let values { facts.ranges[name] = values }
                 guard let initial else { continue }
                 if let known { take(known, for: name, &facts) }

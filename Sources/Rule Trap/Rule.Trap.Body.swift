@@ -11,6 +11,7 @@
             let end: Swift.Int
             var found: [Found] = []
             var calls: [Found] = []
+            var parameters: [Swift.String] = []
         }
     }
 #endif

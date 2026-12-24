@@ -35,15 +35,18 @@
                     overflow, a range whose bounds can cross, a read of an unowned reference, a call to a function \
                     with a stated precondition (in another package: any function that can trap), and a call the \
                     reading cannot see through: a closure, a protocol requirement, an overridable method, or code \
-                    with no recorded precondition. A place is left out when the guards, loop ranges and value \
-                    ranges around it show it cannot trap. What is not read: the branches of #if that this platform \
+                    with no recorded precondition. A place is a finding when the source shows an input that \
+                    reaches the trap: an argument, a value an initializer takes untested, a closure the caller \
+                    gives or a requirement another type fills in, with no test of it before the place. A place that \
+                    is shown neither to trap nor to be safe is listed apart as undecided. A place is left out when \
+                    the guards, loop ranges and value ranges around it show it cannot trap. What is not read: the branches of #if that this platform \
                     does not compile, test targets, macro expansions and synthesized code. Exhausted memory and \
                     stack are not counted.
 
                     An answers file holds one JSON object a line, {"key":…,"safe":true,"reason":…}: the key of a \
                     place is bound to its code, its declaration and what it calls, so an answer ends when one of \
                     them changes. "safe":false records a precondition of the declaration, which its callers then \
-                    carry. --json prints one JSON object a place and a last one with the totals. The exit status \
+                    carry. --json prints one JSON object a place, with its list, and a last one with the totals. The exit status \
                     is 0, or 2 when the package could not be measured.
                     """
             )
@@ -190,31 +193,32 @@
             func relative(_ path: Swift.String) -> Swift.String {
                 path.hasPrefix("\(root)/") ? Swift.String(path.dropFirst(root.count + 1)) : path
             }
-            for place in listing.places {
+            let listed = listing.places.map { ("finding", $0) } + listing.undecided.map { ("undecided", $0) }
+            for (list, place) in listed {
                 if json {
                     print(
                         JSON.object([
-                            ("kind", .string(place.kind.rawValue)), ("file", .string(relative(place.file))), ("line", .number(place.line)),
+                            ("list", .string(list)), ("kind", .string(place.kind.rawValue)), ("file", .string(relative(place.file))), ("line", .number(place.line)),
                             ("column", .number(place.column)), ("code", .string(place.code)), ("reason", .string(place.reason)),
                             ("key", .string(place.key)),
                         ]).serialize()
                     )
                 } else {
                     let code = place.code.split(separator: "\n").first ?? ""
-                    print("\(place.kind.rawValue)\t\(relative(place.file)):\(place.line):\(place.column)\t\(code.prefix(80))\t\(place.reason)\t\(place.key)")
+                    print("\(list)\t\(place.kind.rawValue)\t\(relative(place.file)):\(place.line):\(place.column)\t\(code.prefix(80))\t\(place.reason)\t\(place.key)")
                 }
             }
             let thousandths = lines == 0 ? 0 : listing.places.count * 1000 / lines
             if json {
                 print(
                     JSON.object([
-                        ("places", .number(listing.places.count)), ("answered", .number(listing.answered.count)), ("lines", .number(lines)),
-                        ("places per 1000 lines", .number(thousandths)), ("milliseconds", .number(duration.milliseconds)),
+                        ("findings", .number(listing.places.count)), ("undecided", .number(listing.undecided.count)), ("answered", .number(listing.answered.count)), ("lines", .number(lines)),
+                        ("findings per 1000 lines", .number(thousandths)), ("milliseconds", .number(duration.milliseconds)),
                     ]).serialize()
                 )
             } else {
                 print(
-                    "\(listing.places.count) places in \(lines) lines, \(thousandths) per 1,000; \(listing.answered.count) answered; \(duration.components.seconds) s"
+                    "\(listing.places.count) findings in \(lines) lines, \(thousandths) per 1,000; \(listing.undecided.count) undecided; \(listing.answered.count) answered; \(duration.components.seconds) s"
                 )
             }
         }

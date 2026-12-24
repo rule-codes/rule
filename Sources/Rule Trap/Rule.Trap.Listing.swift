@@ -4,6 +4,7 @@
     extension Rule.Trap {
         package struct Listing {
             package let places: [Rule.Trap]
+            package let undecided: [Rule.Trap]
             package let answered: [Rule.Trap]
         }
     }
@@ -25,6 +26,7 @@
 
             package mutating func add(_ module: Rule.Trap.Module) {
                 gathering.index.count(module.files.map(\.tree))
+                gathering.index.release(module.files.map(\.tree))
                 for _ in 0..<2 {
                     for file in module.files { gathering.index.add(file.tree, module: module.name, own: module.own) }
                 }

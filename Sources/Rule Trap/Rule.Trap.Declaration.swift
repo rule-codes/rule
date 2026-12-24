@@ -10,7 +10,9 @@
             var requirement = false
             var overridable = false
             var unowned = false
-            var mutableClosure = false
+            var hiddenProtocol = false
+            var opened = false
+            var parameters: [Swift.String] = []
         }
     }
 #endif

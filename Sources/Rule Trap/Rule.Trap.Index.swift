@@ -7,6 +7,10 @@
             var named: [Swift.String: Swift.Set<Swift.String>] = [:]
             var overridden: Swift.Set<Swift.String> = []
             var counters: Swift.Set<Swift.String> = []
+            var free: Swift.Set<Swift.String> = []
+            var empty: Swift.Set<Swift.String> = []
+            var handed: Swift.Set<Swift.String> = []
+            var wrapping: Swift.Set<Swift.String> = []
 
             package init() {}
         }
@@ -27,6 +31,7 @@
 
         private struct Scope {
             var protocolMembers = false
+            var hiddenProtocol = false
             var overridableClass = false
             var openClass = false
         }
@@ -48,7 +53,7 @@
                     add(node.all("members"), module: module, own: own, in: inner)
 
                 case "protocol":
-                    add(node.all("members"), module: module, own: own, in: .init(protocolMembers: true))
+                    add(node.all("members"), module: module, own: own, in: .init(protocolMembers: true, hiddenProtocol: !Self.visible(node)))
 
                 case "func_decl", "constructor_decl", "var_decl", "subscript_decl", "accessor_decl", "enum_element_decl":
                     record(node, module: module, own: own, in: scope)
@@ -64,10 +69,17 @@
             }
         }
 
+        private static func visible(_ node: Rule.Trap.Node) -> Swift.Bool {
+            ["public", "package", "open"].contains(node.texts["access"] ?? "")
+        }
+
         private mutating func record(_ node: Rule.Trap.Node, module: Swift.String, own: Swift.Bool, in scope: Scope) {
             guard let usr = node.texts["usr"] else { return }
             var declaration = Rule.Trap.Declaration(usr: usr, name: node.name, module: module, own: own)
             declaration.requirement = scope.protocolMembers
+            declaration.hiddenProtocol = scope.hiddenProtocol
+            declaration.opened = scope.openClass && node.texts["access"] == "open"
+            declaration.parameters = Self.parameters(node)
             let final = node.flags.contains("final") || node.texts["access"] == "private" || node.kind == "constructor_decl"
             declaration.overridable = scope.overridableClass && !final && (scope.openClass || node.texts["access"] == "open")
             if scope.overridableClass, !final, overridden.contains(node.name) { declaration.overridable = true }

@@ -9,6 +9,11 @@
             var present: Swift.Set<Swift.String> = []
             var aliases: [Swift.String: Swift.String] = [:]
             var fresh: Swift.Set<Swift.String> = []
+            var open: [Swift.String: Swift.String] = [:]
+            var made: [Swift.String: Rule.Trap.Node] = [:]
+            var limits: [Swift.String: Rule.Trap.Limit] = [:]
+            var reaches: [Swift.String: Rule.Trap.Reach] = [:]
+            var path: Swift.Set<Swift.String>? = []
         }
     }
 
@@ -47,6 +52,19 @@
 
         mutating func set(_ key: Swift.String, atMost bound: Swift.String) {
             atMost[resolved(key), default: []].insert(resolved(bound))
+        }
+
+        static func uses(_ node: Rule.Trap.Node, _ name: Swift.String) -> Swift.Bool {
+            node.kind == "declref_expr" && node.reference?.name == name || node.children.contains { uses($0, name) }
+        }
+
+        mutating func shadow(_ names: Swift.Set<Swift.String>) {
+            for name in names {
+                open[name] = nil
+                reaches[name] = nil
+                made = made.filter { $0.key != name && !Self.uses($0.value, name) }
+                limits = limits.filter { $0.key != name && !$0.key.hasPrefix("\(name).") }
+            }
         }
 
         mutating func forget(_ changed: Swift.Set<Swift.String>) {

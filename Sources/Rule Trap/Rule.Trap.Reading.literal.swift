@@ -22,14 +22,23 @@
             case "force_value_expr": unwrap(node, &facts)
 
             case "force_try_expr":
-                add(.try, node, "an error ends the program")
+                add(.try, node, "an error ends the program", shown: thrown(node, facts))
                 return descend(node, &facts)
 
             case "forced_checked_cast_expr":
-                add(.cast, node, "the value may be of another type")
+                add(.cast, node, "the value may be of another type", shown: facts.path == [] ? node["sub_expr"].flatMap { open($0, facts) } : nil)
                 return descend(node, &facts)
 
             case "assign_expr": assign(node, &facts)
+            case "do_catch_stmt": attempt(node, &facts)
+
+            case "var_decl":
+                if node.all("attrs").contains(where: { $0.flags.contains("unowned") }) { unowned.insert(node.name) }
+
+            case "try_expr", "optional_try_expr":
+                let read = descend(node, &facts)
+                test(node, &facts)
+                return read
 
             case "capture_list_expr":
                 for entry in node.all("capture_list") {
@@ -75,21 +84,24 @@
             guard let reference = node.reference else { return nil }
             if node.kind == "declref_expr" { facts.fresh.remove(reference.name) }
             if index.declarations[reference.usr]?.unowned == true || (reference.usr.isEmpty && unowned.contains(reference.name)) {
-                add(.unowned, node, "the object may be gone")
+                add(.unowned, node, "the object may be gone", shown: index.free.contains(reference.usr) ? [] : nil)
             }
             if let declaration = index.declarations[reference.usr] {
                 if declaration.requirement {
                     let witnesses = index.witnesses(declaration.name, on: node["base"]?.type ?? "")
                     if let start = node.start, let end = node.end, !witnesses.isEmpty {
-                        calls.append(.init(kind: .call, start: start, end: end, reason: declaration.name, callees: witnesses, passed: passes(node)))
+                        pass(node, declaration.name, witnesses, [], node["base"], facts, start, end)
                     } else {
-                        add(.unseen, node, "a protocol requirement")
+                        let generic = Self.abstract(node["base"]?.type ?? "") && !declaration.hiddenProtocol
+                        add(.unseen, node, "a protocol requirement", shown: generic ? [] : nil)
                     }
                 } else if declaration.overridable {
-                    add(.unseen, node, "a property a subclass can override")
+                    add(.unseen, node, "a property a subclass can override", shown: declaration.opened ? [] : nil)
                 } else if let start = node.start, let end = node.end, !node.implicit {
-                    calls.append(.init(kind: .call, start: start, end: end, reason: declaration.name, callees: [reference.usr], passed: passes(node)))
+                    pass(node, declaration.name, [reference.usr], [], node["base"], facts, start, end)
                 }
+            } else if Self.requirement(reference.usr), !node.implicit, let base = node["base"], Self.abstract(base.type) {
+                add(.unseen, node, "a protocol requirement", shown: [])
             }
             if let key = key(node, facts), let known = facts.ranges[key] { return known }
             if node.kind == "member_ref_expr", let property = property(node, reference.name, reference.usr) { return property }
@@ -126,7 +138,8 @@
             {
                 return
             }
-            add(.unwrap, node, "the value may be nil")
+            add(.unwrap, node, "the value may be nil", shown: absent(bare, facts))
+            test(inner, &facts)
         }
 
         private mutating func element(_ node: Rule.Trap.Node, _ facts: inout Rule.Trap.Facts) {
@@ -139,14 +152,21 @@
             for argument in arguments { values.append(self.values(argument, &facts)) }
             if let declaration = index.declarations[usr] {
                 if declaration.requirement {
-                    add(.unseen, node, "a protocol requirement")
+                    add(.unseen, node, "a protocol requirement", shown: Self.abstract(base.type) && !declaration.hiddenProtocol ? [] : nil)
                 } else if let start = node.start, let end = node.end {
-                    calls.append(.init(kind: .call, start: start, end: end, reason: "subscript", callees: [usr], passed: passes(node)))
+                    pass(node, "subscript", [usr], arguments, base, facts, start, end)
                 }
+                for argument in arguments { test(argument, &facts) }
                 return
             }
             if usr.hasPrefix("s:SD"), !(Self.bare(base).type.isEmpty), node.type.hasSuffix("SgD") || node.type.hasSuffix("SgzD") { return }
             if usr.hasPrefix("s:SD"), labels.contains("default") { return }
+            if usr.hasPrefix("s:SP") || usr.hasPrefix("s:Sp") { return }
+            if Self.requirement(usr), Self.abstract(base.type) {
+                add(.unseen, node, "a protocol requirement", shown: [])
+                if !found.isEmpty { found[found.count - 1].filled = true }
+                return
+            }
             guard Rule.Trap.Standard.declares(usr) else {
                 add(.unseen, node, "a subscript with no recorded precondition")
                 return
@@ -155,7 +175,8 @@
                 let slice = Self.bare(base).kind == "subscript_expr" || base.type.hasPrefix("$ss10ArraySliceV")
                 if within(arguments[0], values[0], collection, slice: slice, facts) { return }
             }
-            add(.index, node, "the index may be out of bounds")
+            add(.index, node, "the index may be out of bounds", shown: arguments.count == 1 ? missing(base, arguments[0], facts) : nil)
+            for argument in arguments { test(argument, &facts) }
         }
 
         private func within(

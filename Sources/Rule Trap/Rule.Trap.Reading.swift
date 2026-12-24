@@ -11,6 +11,12 @@
             var local: Swift.Set<Swift.String> = []
             var parameters: Swift.Set<Swift.String> = []
             var once = false
+            var caught = false
+            var making = false
+            var hidden = false
+            var writes: [Swift.String: Swift.Int] = [:]
+            var depth = 0
+            var writable: Swift.String?
             var assigned: [(name: Swift.String, atMost: Swift.Set<Swift.String>)] = []
 
             init(index: Index, parameters: Swift.Set<Swift.String> = []) {
@@ -24,6 +30,8 @@
         mutating func read(_ body: Rule.Trap.Node, facts: Rule.Trap.Facts = .init()) {
             var facts = facts
             changing = changed(body)
+            writes = written(body)
+            for name in parameters { facts.open[name] = name }
             _ = value(body, &facts)
         }
 
@@ -36,9 +44,30 @@
             return bare.children.contains { passes($0) }
         }
 
-        mutating func add(_ kind: Rule.Trap.Kind, _ node: Rule.Trap.Node, _ reason: Swift.String, stated: Swift.Bool = false) {
+        mutating func add(_ kind: Rule.Trap.Kind, _ node: Rule.Trap.Node, _ reason: Swift.String, stated: Swift.Bool = false, shown: Swift.Set<Swift.String>? = nil) {
             guard let start = node.start, let end = node.end else { return }
-            found.append(.init(kind: kind, start: start, end: end, reason: reason, passed: stated || passes(node), stated: stated))
+            var place = Rule.Trap.Found(kind: kind, start: start, end: end, reason: reason, passed: stated || passes(node), stated: stated)
+            place.shown = caught ? nil : shown
+            found.append(place)
+        }
+
+        func written(_ node: Rule.Trap.Node) -> [Swift.String: Swift.Int] {
+            var count: [Swift.String: Swift.Int] = [:]
+            func visit(_ node: Rule.Trap.Node) {
+                if node.kind == "assign_expr" || node.kind == "inout_expr", let target = node["dest"] ?? node["sub_expr"],
+                    let name = key(target, .init())
+                {
+                    count[name, default: 0] += 1
+                }
+                for child in node.children { visit(child) }
+            }
+            visit(node)
+            return count
+        }
+
+        func sole(_ node: Rule.Trap.Node) -> Swift.String? {
+            guard depth == 0, let name = key(node, .init()), writes[name] == 1 else { return nil }
+            return name
         }
 
         static func bare(_ node: Rule.Trap.Node) -> Rule.Trap.Node {
