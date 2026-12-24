@@ -92,9 +92,15 @@
                 )
             }
 
-            @Test func `only the repository of legal texts is assigned by name`() {
-                #expect(Class.assignments == [.init(owner: "rule-law", name: "legal"): .legal])
+            @Test func `only the legal texts and the reproducers are assigned by name`() {
+                #expect(
+                    Class.assignments == [
+                        .init(owner: "rule-law", name: "legal"): .legal,
+                        .init(owner: "rule-codes", name: "toolchain-issues"): .reproducers,
+                    ]
+                )
                 #expect(Class.of(repository: .init(owner: "rule-law", name: "legal"), manifest: nil) == .legal)
+                #expect(Class.of(repository: .init(owner: "rule-codes", name: "toolchain-issues"), manifest: "…") == .reproducers)
             }
 
             @Test(arguments: ["coenttb", "rule-law", "rule-works", "rule-interfaces"])

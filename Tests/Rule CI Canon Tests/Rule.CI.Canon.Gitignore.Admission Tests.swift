@@ -68,6 +68,7 @@
                 "Sources/A Test Support/Fixtures/day.xml", "Sources/A Guidance/Texts/a/SKILL.md",
                 "Sources/A Guidance/Texts/a/references/b.md", "Tests/A Tests/Migrations.lock", "rule-a-server/Package.swift",
                 ".gitattributes", "a-release/Package.swift", "a-release/Sources/a-release/main.swift",
+                "Sources/A Content/Posts/a.md",
             ]
 
             @Test(.timeLimit(.minutes(1)))
@@ -97,6 +98,14 @@
                         ".github/pull_request_template.md",
                     ],
                     ["notes.md", "profile/notes.md", "Makefile", "Sources/A/A.swift", ".cache/a", "profile/.cache/a"]
+                ),
+                (
+                    Class.reproducers,
+                    [
+                        "swift-issue-a/ISSUE", "swift-issue-a/Sources/Reproducer/Crash.swift.txt", "records/issue-1.md",
+                        "reduction/cases/a/command", "Tooling/Package.swift", "UPSTREAM-PROCEDURE.md", "README.md",
+                    ],
+                    ["notes.md", "Sources/A/A.swift", "swift-issue-a/.build/a", "Tooling/.build/a", "Package.resolved"]
                 ),
                 (
                     Class.legal,

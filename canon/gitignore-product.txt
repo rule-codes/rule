@@ -82,6 +82,8 @@ Thumbs.db
 !**/[Tt]ests/**/[Ff]ixtures/**/*.md
 # A target named ... Guidance holds in Texts the Markdown it serves.
 !/Sources/* Guidance/Texts/**/*.md
+# A target named ... Content holds the Markdown it serves.
+!/Sources/* Content/**/*.md
 
 *.pdf
 

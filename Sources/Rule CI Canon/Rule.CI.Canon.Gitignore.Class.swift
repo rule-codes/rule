@@ -19,6 +19,8 @@
             case profile
 
             case legal
+
+            case reproducers
         }
     }
 
@@ -26,7 +28,8 @@
         internal var canonPath: Git.Path { "canon/gitignore-\(rawValue).txt" }
 
         package static let assignments: [Rule::Rule.Repository.Slug: Self] = [
-            .init(owner: "rule-law", name: "legal"): .legal
+            .init(owner: "rule-law", name: "legal"): .legal,
+            .init(owner: "rule-codes", name: "toolchain-issues"): .reproducers,
         ]
 
         package static func of(repository: Rule::Rule.Repository.Slug, manifest: String?) -> Rule.CI.Canon.Gitignore.Class {
