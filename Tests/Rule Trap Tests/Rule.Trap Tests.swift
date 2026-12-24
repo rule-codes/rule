@@ -8,9 +8,10 @@
     @Suite struct `Rule.Trap Tests` {
         static func module(_ source: Swift.String, over lower: Swift.String = "", named name: Swift.String = "t") throws -> Rule.Trap.Module {
             let script = """
+                if [ -z "$SDKROOT" ] && command -v xcrun > /dev/null; then SDKROOT=$(xcrun --show-sdk-path) && export SDKROOT; fi
                 directory=$(mktemp -d) && printf '%s' "$1" > "$directory/t.swift" && printf '%s' "$2" > "$directory/low.swift" &&
                 (cd "$directory" && swiftc -emit-module -parse-as-library -module-name low low.swift) &&
-                swiftc -frontend -dump-ast -dump-ast-format json -module-name "$3" -I "$directory" "$directory/t.swift"
+                swiftc -frontend ${SDKROOT:+-sdk "$SDKROOT"} -dump-ast -dump-ast-format json -module-name "$3" -I "$directory" "$directory/t.swift"
                 status=$?
                 rm -rf "$directory"
                 exit $status
