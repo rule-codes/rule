@@ -161,13 +161,25 @@
                 text = text[..<range.lowerBound] + "staticvar" + text[range.upperBound...] + "{get}"
             }
             if side.declares(symbol) { text = text.replacing(/#file(?![A-Za-z])/, with: side.concise ? "#fileID" : "#filePath") }
-            guard words.contains("async"), words.contains("func") || words.contains("init") else { return text }
+            guard Self.isAsynchronous(symbol.declaration), words.contains("func") || words.contains("init") else { return text }
             var mark = Self.marks.first(where: { text.contains($0) }) ?? ""
             for explicit in Self.marks { text = text.replacing(explicit, with: "") }
             let isolated = words.contains("isolated") || words.contains(where: { $0.hasPrefix("@") && $0.hasSuffix("Actor") })
             guard side.declares(symbol) else { return text }
             if mark.isEmpty, !isolated { mark = side.nonsending ? Self.marks[1] : Self.marks[0] }
             return mark + text
+        }
+
+        static func isAsynchronous(_ declaration: Swift.String) -> Swift.Bool {
+            var depth = 0
+            var own = ""
+            for character in declaration {
+                if character == "(" { depth += 1 }
+                if depth == 0 { own.append(character) }
+                if character == ")" { depth -= 1 }
+            }
+            let effects = own.firstRange(of: "->").map { own[..<$0.lowerBound] } ?? own[...]
+            return effects.split { !$0.isLetter }.contains("async")
         }
 
         static func undiagnosed(_ declaration: Swift.String) -> Swift.String {
