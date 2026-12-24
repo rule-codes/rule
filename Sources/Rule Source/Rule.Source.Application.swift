@@ -177,6 +177,11 @@
                 proposed[path] = nil
                 declined[path.description] = Self.unparsed(rule: "swift-format", file: path.description)
             }
+            for (path, replacement) in proposed
+            where Rule.Source.Literals.altered(originals[path] ?? [], to: replacement) {
+                proposed[path] = nil
+                declined[path.description] = Self.altering(rule: "swift-format")
+            }
             for (path, replacement) in proposed where changes(originals[path], to: replacement) {
                 proposed[path] = nil
                 declined[path.description] = Self.kept(rule: "swift-format")

@@ -120,9 +120,9 @@
     @Test(.timeLimit(.minutes(1)))
     func `repair rewrites each file whose rewrite leaves no finding, and only those`() async throws {
         let package = try Package(files: [
-            "Sources/A.swift": "let a = \"BAD\"\n",
+            "Sources/A.swift": "let a = BAD\n",
             "Sources/B.swift": "let b = 1\n",
-            "Sources/C.swift": "let c = \"STUCK BAD\"\n",
+            "Sources/C.swift": "let c = STUCKBAD\n",
         ])
         let format = Format()
 
@@ -141,9 +141,9 @@
                 )
             ]
         )
-        #expect(package.text("Sources/A.swift") == "let a = \"GOOD\"\n")
+        #expect(package.text("Sources/A.swift") == "let a = GOOD\n")
         #expect(package.text("Sources/B.swift") == "let b = 1\n")
-        #expect(package.text("Sources/C.swift") == "let c = \"STUCK BAD\"\n")
+        #expect(package.text("Sources/C.swift") == "let c = STUCKBAD\n")
         #expect(!Fixture.exists(Fixture.join(package.root, ".source/repair")))
         let configurations = Set(
             try format.commands.withLock { $0 }.map { try File.Path($0[$0.count > 3 && $0[0] == "lint" ? 3 : 2]) }
@@ -186,8 +186,8 @@
 
     @Test(.timeLimit(.minutes(1)))
     func `repair refuses a preparation made for another subject`() async throws {
-        let package = try Package(files: ["Sources/A.swift": "let a = \"BAD\"\n"])
-        let other = try Package(files: ["Sources/A.swift": "let a = \"BAD\"\n", "Sources/B.swift": "let b = 1\n"])
+        let package = try Package(files: ["Sources/A.swift": "let a = BAD\n"])
+        let other = try Package(files: ["Sources/A.swift": "let a = BAD\n", "Sources/B.swift": "let b = 1\n"])
 
         await #expect(throws: Rule.Error.self) {
             _ = try await Rule.Source.Application(process: Format().process).repair(
@@ -196,14 +196,14 @@
                 preparation: other.preparation
             )
         }
-        #expect(package.text("Sources/A.swift") == "let a = \"BAD\"\n")
+        #expect(package.text("Sources/A.swift") == "let a = BAD\n")
         package.remove()
         other.remove()
     }
 
     @Test(.timeLimit(.minutes(1)))
     func `repair refuses a preparation whose tool changed since it was made`() async throws {
-        let package = try Package(files: ["Sources/A.swift": "let a = \"BAD\"\n"])
+        let package = try Package(files: ["Sources/A.swift": "let a = BAD\n"])
         #expect(
             Fixture.createFile(package.preparation.format.executable, contents: Swift.Array("another tool".utf8))
         )
@@ -215,7 +215,7 @@
                 preparation: package.preparation
             )
         }
-        #expect(package.text("Sources/A.swift") == "let a = \"BAD\"\n")
+        #expect(package.text("Sources/A.swift") == "let a = BAD\n")
         package.remove()
     }
 

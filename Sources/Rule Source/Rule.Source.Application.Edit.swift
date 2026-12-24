@@ -319,6 +319,20 @@
                     engine.environment
                 )
                 let correcting = Self.rules(in: found.output, prefix: prefix)
+                for path in governed where correcting[path]?.contains("invisible_character") == true {
+                    guard let contents = state[path] else { continue }
+                    let escaped = Rule.Source.Literals.escaped(contents)
+                    guard escaped != contents, !changes(contents, to: escaped) else { continue }
+                    try Self.stage(escaped, at: path, in: staged)
+                    repairs.append(
+                        .init(
+                            rule: "invisible_character",
+                            file: try Self.tracked(path),
+                            lines: Rule.Source.Repaired.Repair.lines(before: contents, after: escaped)
+                        )
+                    )
+                    state[path] = escaped
+                }
                 let corrected = await correct(correctable.map(\.token), in: governed.map { prefix + $0 }, under: scratch, with: engine)
                 if corrected.status == 0 {
                     for path in governed {
@@ -326,7 +340,8 @@
                             continue
                         }
                         var tokens = correcting[path] ?? []
-                        if changes(state[path], to: contents) {
+                        let altered = Rule.Source.Literals.altered(state[path] ?? [], to: contents)
+                        if altered || changes(state[path], to: contents) {
                             let single = try await correct(
                                 tokens,
                                 from: state[path] ?? [],
@@ -336,7 +351,8 @@
                                 under: scratch,
                                 with: engine
                             )
-                            declined[path] = Self.kept(rule: tokens.filter { !single.tokens.contains($0) }.joined(separator: ", "))
+                            let dropped = tokens.filter { !single.tokens.contains($0) }.joined(separator: ", ")
+                            declined[path] = altered ? Self.altering(rule: dropped) : Self.kept(rule: dropped)
                             contents = single.contents
                             tokens = single.tokens
                             guard state[path] != contents else { continue }
@@ -497,7 +513,9 @@
             try Self.stage(kept, at: path.description, in: staged)
             for rule in rules {
                 let corrected = await correct([rule], in: [prefix + path.description], under: scratch, with: engine)
-                guard corrected.status == 0, case .success(let contents) = staged.read(path.description), !changes(original, to: contents) else {
+                guard corrected.status == 0, case .success(let contents) = staged.read(path.description),
+                    !changes(original, to: contents), !Rule.Source.Literals.altered(original, to: contents)
+                else {
                     try Self.stage(kept, at: path.description, in: staged)
                     continue
                 }
@@ -555,6 +573,10 @@
                 text += path + "\u{0}" + digest(state[path] ?? []) + "\n"
             }
             return digest(Swift.Array(text.utf8))
+        }
+
+        static func altering(rule: Swift.String) -> Swift.String {
+            "the repair of '\(rule)' would change what a string literal holds and was not applied"
         }
 
         static func parses(_ contents: [Swift.UInt8]) -> Swift.Bool {
