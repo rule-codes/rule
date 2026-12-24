@@ -6,7 +6,7 @@
     internal import SwiftSyntax
 
     extension Lint.Rule {
-        public static let `array of utf8 view` = Lint.Rule(.`array of utf8 view`, default: .note) { source in
+        public static let `array of utf8 view` = Lint.Rule(.`array of utf8 view`, default: .warning) { source in
             allocationSites(in: source, at: allocationUTF8Copies)
         }
     }
