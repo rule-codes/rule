@@ -113,7 +113,7 @@ let package = Package(
         .package(url: "https://github.com/rule-codes/thread", branch: "main"),
         .package(url: "https://github.com/rule-codes/version", branch: "main", traits: ["Parser"]),
         .package(url: "https://github.com/rule-codes/guidance", branch: "main"),
-        .package(url: "https://github.com/rule-codes/commonmark", branch: "main"),
+        .package(url: "https://github.com/rule-codes/markdown", branch: "main"),
         .package(url: "https://github.com/rule-codes/plist", branch: "main"),
     ],
     targets: [
@@ -651,7 +651,7 @@ let package = Package(
         .target(
             name: "Rule Readme",
             dependencies: [
-                .product(name: "CommonMark", package: "commonmark", condition: .when(traits: ["Command"])),
+                .product(name: "Markdown", package: "markdown", condition: .when(traits: ["Command"])),
                 .product(name: "Git", package: "git", condition: .when(traits: ["Command"])),
                 .target(name: "Rule"),
                 .product(name: "JSON", package: "json", condition: .when(traits: ["Command"])),

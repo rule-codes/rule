@@ -1,6 +1,6 @@
 #if Command
     package import Rule
-    internal import CommonMark
+    internal import Markdown
 
     extension Rule {
         package enum Readme {}
@@ -67,7 +67,7 @@
 
     extension Rule.Readme {
         package static func code(_ text: Swift.String) -> Swift.String {
-            let fence = Swift.String(repeating: "`", count: CommonMark.Document.Writer.longestRun(in: text) + 1)
+            let fence = Swift.String(repeating: "`", count: Markdown.Writer.longestRun(in: text) + 1)
             let pad = text.hasPrefix("`") || text.hasSuffix("`") ? " " : ""
             return fence + pad + text + pad + fence
         }
