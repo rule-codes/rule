@@ -1,0 +1,67 @@
+# rule for Windows, built from each push to main, as rule-windows-x86_64.exe.
+# The assets of the release `build`, so that a session without a built rule downloads one:
+#   https://github.com/rule-codes/rule/releases/download/build/rule-linux-x86_64
+# Each platform's asset has a list beside it, rule-<platform>.commits: the commits of main up to the one the asset
+# was built from, newest first. An installed rule reads that list to see whether it is behind, and then replaces
+# itself with the asset (`rule version` says how). No workflow reads what another published.
+
+name: Release Windows
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+# Pushes come more often than a build takes: a push that stopped the running build would let no build end. So a running
+# build ends, and only the newest push waits. Each platform is a workflow of its own: a push that replaces a waiting
+# build of one platform leaves the runs of the other two as they are, and each passes or fails by itself.
+concurrency:
+  group: release-windows
+  cancel-in-progress: false
+
+jobs:
+  # rule for Windows, for the Windows sweep (rule-codes/.github, sweep-daily.yml), which runs it on the same
+  # toolchain: the standard library comes from the toolchain installed there. rule#48.
+  windows:
+    if: ${{ !github.event.repository.private }}
+    name: rule for Windows
+    runs-on: windows-latest
+    timeout-minutes: 150
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: SwiftyLab/setup-swift@38f54a76b70d989321de9dc7c840618c08cf56e9 # v1.14.0
+        with:
+          swift-version: "6.4"
+          cache-snapshot: false
+      # A short build folder keeps Windows paths under their limit; the native build system keeps each link's
+      # command under Windows' length (rule-codes/.github#498).
+      - name: Build rule
+        run: |
+          git config --global core.longpaths true
+          swift --version
+          # SwiftPM on Windows can crash while it fetches and checks out (132, 139, or 127 with no message as in
+          # run 48971800910; rule-codes/toolchain-issues#90), and one retry was not enough (run 48754219210). Each
+          # attempt keeps what the one before fetched and checked out, so resolution runs alone, up to four times,
+          # before the build.
+          for attempt in 1 2 3 4; do
+            status=0
+            swift package resolve --enable-all-traits --scratch-path C:/b || status=$?
+            case "$status" in 127|132|139) ;; *) break ;; esac
+            echo "swift package resolve crashed (exit $status), attempt $attempt"
+          done
+          if [ "$status" -ne 0 ]; then exit "$status"; fi
+          swift build --enable-all-traits -c release --product rule --build-system native --scratch-path C:/b
+          mkdir -p "$RUNNER_TEMP/out"
+          cp "$(swift build --enable-all-traits -c release --build-system native --scratch-path C:/b --show-bin-path)/rule.exe" "$RUNNER_TEMP/out/rule-windows-x86_64.exe"
+          "$RUNNER_TEMP/out/rule-windows-x86_64.exe" codes sweep --help
+      - name: Publish it
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload build "$RUNNER_TEMP/out/rule-windows-x86_64.exe" --clobber
