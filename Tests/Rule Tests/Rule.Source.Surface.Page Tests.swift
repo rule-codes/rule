@@ -54,6 +54,21 @@
                     """
                 ),
                 (path: "Sources/Shim/Shim.swift", text: "@_exported import Combine\n"),
+                (
+                    path: "Sources/Combine/Isolated.swift",
+                    text: """
+                    public final class Isolated<Value> {
+                        private let lock = NSRecursiveLock()
+                    }
+
+                    public struct Values {
+                        private final class Cache {
+                            let lock: NSRecursiveLock
+                            init() { self.lock = NSRecursiveLock() }
+                        }
+                    }
+                    """
+                ),
             ]
         )
 
@@ -239,6 +254,62 @@
             #expect(!Self.passes("architecture foundation type", at: "Demand", in: own))
             #expect(!Self.passes("architecture foundation type", at: "Demand", in: hidden))
             #expect(!Self.passes("architecture foundation type", at: "Demand", in: "extension Demand: Sendable {}\n"))
+        }
+
+        @Test func `a recursive lock passes in a type where the upstream stores one`() {
+            let text = """
+                public final class Isolated<Value> {
+                    private let lock = NSRecursiveLock()
+                }
+
+                extension Values {
+                    final class Cache {
+                        var lock: NSRecursiveLock
+                        init() { lock = NSRecursiveLock() }
+                    }
+                }
+                """
+            let path = "Sources/Combine/Elsewhere.swift"
+            #expect(Self.passes("nonstandard lock", at: "private let", in: text, path: path))
+            #expect(Self.passes("legacy lock", at: "NSRecursiveLock()", in: text, path: path))
+            #expect(Self.passes("nonstandard lock", at: "var lock", in: text, path: path))
+            #expect(Self.passes("legacy lock", at: "lock: NSRecursiveLock", in: text, path: path))
+            #expect(Self.passes("legacy lock", at: "NSRecursiveLock() }", in: text, path: path))
+        }
+
+        @Test func `a recursive lock in the fork's own type is found`() {
+            let text = """
+                public final class Own {
+                    private let lock = NSRecursiveLock()
+                    public let other: NSRecursiveLock
+                    func f() { let local = NSRecursiveLock() }
+                }
+                """
+            #expect(!Self.passes("nonstandard lock", at: "private let", in: text))
+            #expect(!Self.passes("legacy lock", at: "NSRecursiveLock()", in: text))
+            #expect(!Self.passes("legacy lock", at: "other:", in: text))
+            #expect(!Self.passes("legacy lock", at: "NSRecursiveLock() }", in: text))
+        }
+
+        @Test func `a local recursive lock and another lock are found in the upstream's type`() {
+            let text = """
+                public final class Isolated<Value> {
+                    private let plain = NSLock()
+                    func f() { let local = NSRecursiveLock() }
+                }
+                """
+            #expect(!Self.passes("nonstandard lock", at: "private let", in: text))
+            #expect(!Self.passes("legacy lock", at: "NSLock()", in: text))
+            #expect(!Self.passes("legacy lock", at: "NSRecursiveLock()", in: text))
+        }
+
+        @Test func `a recursive lock still asks for its reason in a fork`() {
+            let text = """
+                public final class Isolated<Value> {
+                    private let lock = NSRecursiveLock()
+                }
+                """
+            #expect(!Self.passes("lock without reason", at: "private let", in: text))
         }
 
         static func yielding(_ member: Swift.String) -> Swift.String {

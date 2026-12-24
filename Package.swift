@@ -356,6 +356,7 @@ let package = Package(
         .target(
             name: "Rule Source",
             dependencies: [
+                .target(name: "Rule Counted"),
                 .product(name: "Git", package: "git", condition: .when(traits: ["Command"])),
                 .product(name: "Environment", package: "environment", condition: .when(traits: ["Command"])),
                 .product(name: "Byte", package: "byte", condition: .when(traits: ["Command"])),

@@ -9,6 +9,7 @@
             let target: Swift.String?
             let walker: Walker
             let tree: Syntax
+            let locks: Locks
             let converter: SourceLocationConverter
 
             package init(path: Swift.String, text: Swift.String) {
@@ -18,6 +19,7 @@
                 self.target = Rule.Source.Surface.target(of: path)
                 self.walker = walker
                 self.tree = Syntax(tree)
+                self.locks = Locks(of: Syntax(tree))
                 self.converter = SourceLocationConverter(fileName: path, tree: tree)
             }
         }
@@ -28,6 +30,7 @@
         static let inheriting: Swift.Set<Swift.String> = ["foundation import"]
         static let filing: Swift.Set<Swift.String> = ["extension file naming"]
         static let witnessing: Swift.Set<Swift.String> = ["existential parameter"]
+        static let locking: Swift.Set<Swift.String> = ["legacy lock", "nonstandard lock"]
         static let yielding: Swift.Set<Swift.String> = ["task sleep"]
 
         package func passes(
@@ -39,6 +42,9 @@
             guard line > 0, column > 0, !Self.filing.contains(rule) else { return false }
             if rule == "empty target" { return target.map(upstream.targets.contains) ?? false }
             let position = converter.position(ofLine: line, column: column)
+            if Self.locking.contains(rule), let owner = locks.site(at: position) {
+                return owner.map(upstream.locks.contains) ?? false
+            }
             guard Self.importing.contains(rule) else {
                 if walker.declarations.contains(where: { $0.passes(at: position, in: upstream) }) { return true }
                 if Self.yielding.contains(rule) { return yields(at: position, in: upstream) }

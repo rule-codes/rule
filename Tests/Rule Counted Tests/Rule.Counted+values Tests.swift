@@ -16,6 +16,41 @@
         }
 
         @Test
+        func `a member typealias of a UTF-8 view is given one, also where the function takes it inout`() {
+            let source = """
+                public enum Grammar {
+                    public struct Line: Sendable {
+                        public init() {}
+                    }
+                }
+                public protocol Parsing {
+                    associatedtype Input
+                }
+                extension Grammar.Line: Parsing {
+                    public typealias Input = Substring.UTF8View
+                    public func parse(_ input: inout Input) -> Int { 0 }
+                }
+                """
+            let plan = Self.plan(source)
+            #expect(plan.refusals.isEmpty)
+            #expect(Self.expression(plan, "Grammar.Line.parse(_:)")?.hasSuffix(".parse(&argument1)") == true)
+            #expect(plan.values.contains { $0.expression == "Swift.Substring(\"a\").utf8" })
+        }
+
+        @Test
+        func `a literal type of a generic float is the standard type's own`() {
+            let source = """
+                public struct Scale<Scalar: BinaryFloatingPoint>: Sendable {
+                    public init() {}
+                    public func whole(_ value: Scalar.IntegerLiteralType) -> Int { 0 }
+                    public func part(_ value: Scalar.FloatLiteralType) -> Int { 0 }
+                }
+                """
+            let plan = Self.plan(source)
+            #expect(plan.refusals.isEmpty)
+        }
+
+        @Test
         func `an async declaration is called with await, as a hand-written call counts it`() {
             let source = """
                 public struct Box: Sendable {

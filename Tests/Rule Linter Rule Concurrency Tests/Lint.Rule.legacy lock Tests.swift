@@ -25,6 +25,17 @@
                 #expect(Self.findings("let gate = DispatchSemaphore(value: 1)") == 1)
             }
 
+            @Test func `a recursive lock gets the advice for one`() {
+                let rule = Lint.Rule.`legacy lock`
+                for source in ["let lock = NSRecursiveLock()", "final class C { let lock: NSRecursiveLock }"] {
+                    let findings = rule.observe(
+                        Lint.Source.parsed(from: source, file: Lint.Source.Name("Sources/Consumer/File.swift")),
+                        .warning
+                    ).findings
+                    #expect(findings.map(\.message) == [rule.definition?.message(case: "recursive lock") ?? ""])
+                }
+            }
+
             @Test func `a serial queue used with sync in its type is a finding`() {
                 #expect(
                     Self.findings("final class C { let queue = DispatchQueue(label: \"c\")\nvar n = 0\nfunc f() { queue.sync { n += 1 } } }") == 1

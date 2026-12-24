@@ -68,13 +68,13 @@
                 #expect(Self.findings("final class C { let state: Async.Mutex<Int> }", file: "Tests/Consumer Tests/File.swift").count == 1)
             }
 
-            @Test func `a recursive lock is not a finding, and lock without reason still covers it`() {
+            @Test func `a recursive lock is a finding, and lock without reason covers it too`() {
                 for source in [
                     "final class C { let lock: NSRecursiveLock }",
                     "final class C { let lock = NSRecursiveLock() }",
                     "public final class C { public let lock = Foundation.NSRecursiveLock() }",
                 ] {
-                    #expect(Self.findings(source).isEmpty)
+                    #expect(Self.findings(source).map(\.message) == [Self.rule.definition?.message(case: "recursive lock") ?? ""])
                     let stated = Lint.Rule.`lock without reason`.observe(
                         Lint.Source.parsed(from: source, file: Lint.Source.Name("Sources/Consumer/File.swift")),
                         .warning

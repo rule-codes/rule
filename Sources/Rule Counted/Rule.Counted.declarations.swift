@@ -242,7 +242,7 @@
             for member in node.memberBlock.members {
                 guard let variable = member.decl.as(VariableDeclSyntax.self), !Self.has(variable.modifiers, "static") else { continue }
                 let mutable = variable.bindingSpecifier.tokenKind == .keyword(.var)
-                for binding in variable.bindings where Self.isStored(binding.accessorBlock) {
+                for binding in variable.bindings where binding.isStored {
                     guard mutable || binding.initializer == nil else { continue }
                     guard let pattern = binding.pattern.as(IdentifierPatternSyntax.self), let type = binding.typeAnnotation?.type,
                         Self.isPublicToRead(variable.modifiers)
@@ -261,12 +261,6 @@
 
         static func has(_ attributes: AttributeListSyntax, _ name: Swift.String) -> Swift.Bool {
             attributes.contains { $0.as(AttributeSyntax.self)?.attributeName.trimmedDescription == name }
-        }
-
-        static func isStored(_ accessors: AccessorBlockSyntax?) -> Swift.Bool {
-            guard let accessors else { return true }
-            guard case .accessors(let list) = accessors.accessors else { return false }
-            return list.allSatisfy { ["willSet", "didSet"].contains($0.accessorSpecifier.text) }
         }
 
         override func visit(_ node: EnumDeclSyntax) -> SyntaxVisitorContinueKind {
