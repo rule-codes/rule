@@ -59,6 +59,23 @@
         }
 
         @Test
+        func `a row with a column that the value lacks is none, read or made`() {
+            let table = "@Table struct R { let id: Int; let a: Int; let b: Int; let c: Int; let d: Int; let e: Int }\n"
+            let passed = "a: r.a, b: r.b, c: r.c, d: r.d, e: r.e"
+            #expect(Self.findings(in: table + "extension V { init(_ r: R) { self.init(\(passed)) } }").isEmpty)
+            #expect(Self.findings(in: table + "extension R { static func of(_ r: V, id: Int) -> R { R(id: id, \(passed)) } }").isEmpty)
+            #expect(Self.findings(in: table + "func f(_ r: V) -> R { .init(id: 1, \(passed)) }\nfunc g(_ r: V) -> R { R(\(passed)) }").isEmpty)
+        }
+
+        @Test
+        func `a row whose every column the value has is a finding, read or made`() {
+            let table = "@Table struct R { let a: Int; let b: Int; let c: Int; let d: Int; let e: Int; static let f = 1; var g: Int { a } }\n"
+            let passed = "a: r.a, b: r.b, c: r.c, d: r.d, e: r.e"
+            #expect(Self.findings(in: table + "extension V { init(_ r: R) { self.init(\(passed)) } }").count == 1)
+            #expect(Self.findings(in: table + "extension R { init(_ r: V) { self.init(\(passed)) } }").count == 1)
+        }
+
+        @Test
         func `copies from two values are two rows`() {
             #expect(Self.findings(in: "@Table struct R {}; let v = V(a: r.a, b: r.b, c: r.c, d: s.d, e: s.e, f: s.f)").isEmpty)
         }

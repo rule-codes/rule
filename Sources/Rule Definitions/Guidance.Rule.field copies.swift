@@ -27,7 +27,8 @@
                 check: .detector(
                     sees: "five or more fields in a row stored from parameters in a struct's initializer that `@Memberwise` writes as "
                         + "it stands, or, in a file with `@Table` or `@Selection`, copied by name from one value; shorter runs, converted "
-                        + "values, and an initializer with another label, parameter, attribute, default or access level are passed over",
+                        + "values, a row of the file with a column that the value lacks, and an initializer with another label, parameter, "
+                        + "attribute, default or access level are passed over",
                     repair: .cheap
                 ),
                 examples: [
@@ -80,6 +81,11 @@
                         "in an argument list",
                         at: "Sources/Idiom Core/Row.swift",
                         "@Table struct R {}; func f(_ r: R) -> V { V(a: r.a, b: r.b, c: r.c, d: r.d, e: r.e) }"
+                    ),
+                    .passes(
+                        "of a row with a column the value lacks",
+                        at: "Sources/Idiom Core/Record.swift",
+                        "@Table struct R { let id: Int; let a: Int; let b: Int; let c: Int; let d: Int; let e: Int }; extension V { init(_ r: R) { self.init(a: r.a, b: r.b, c: r.c, d: r.d, e: r.e) } }"
                     ),
                     .passes(
                         "between two values",
