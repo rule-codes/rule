@@ -13,7 +13,8 @@
             var parents: [Swift.String: Swift.String] = [:]
 
             init(_ graphs: [Compiler.Symbol.Graph]) {
-                for graph in graphs {
+                let blocks = Self.blocks(in: graphs)
+                for graph in graphs.map({ Self.settled($0, blocks) }) {
                     for symbol in graph.symbols where !symbol.isSynthesized {
                         if let known = symbols[symbol.identifier]?.symbol, !known.location.isEmpty || symbol.location.isEmpty { continue }
                         symbols[symbol.identifier] = (module: graph.module, symbol: symbol)
@@ -39,6 +40,49 @@
     }
 
     extension Rule.Fork.Surface.Index {
+        static func blocks(in graphs: [Compiler.Symbol.Graph]) -> [Swift.String: Swift.String] {
+            var blocks: [Swift.String: Swift.String] = [:]
+            for graph in graphs {
+                for symbol in graph.symbols where symbol.kind == "extension" {
+                    let type = graph.relationships.first { $0.kind == "extensionTo" && $0.source == symbol.identifier }?.target ?? symbol.name
+                    blocks[symbol.identifier] = "extension of \(type) in \(graph.module) where \(symbol.requirements.sorted().joined(separator: ", "))"
+                }
+            }
+            return blocks
+        }
+
+        static func settled(_ graph: Compiler.Symbol.Graph, _ blocks: [Swift.String: Swift.String]) -> Compiler.Symbol.Graph {
+            Compiler.Symbol.Graph(
+                module: graph.module,
+                symbols: graph.symbols.map { symbol in
+                    guard let block = blocks[symbol.identifier] else { return symbol }
+                    return Compiler.Symbol(
+                        identifier: block,
+                        kind: symbol.kind,
+                        components: symbol.components,
+                        access: symbol.access,
+                        declaration: symbol.declaration,
+                        requirements: symbol.requirements,
+                        constraints: symbol.constraints,
+                        location: symbol.location,
+                        line: symbol.line,
+                        signature: symbol.signature,
+                        availability: symbol.availability,
+                        spi: symbol.spi
+                    )
+                },
+                relationships: graph.relationships.map { relationship in
+                    Compiler.Symbol.Relationship(
+                        kind: relationship.kind,
+                        source: blocks[relationship.source] ?? relationship.source,
+                        target: blocks[relationship.target] ?? relationship.target,
+                        fallback: relationship.fallback,
+                        requirements: relationship.requirements
+                    )
+                }
+            )
+        }
+
         func requirements(of symbol: Compiler.Symbol) -> [Swift.String] {
             guard let parent = parents[symbol.identifier], let type = symbols[parent]?.symbol else { return symbol.requirements }
             return symbol.requirements.filter { !type.constraints.contains($0) }

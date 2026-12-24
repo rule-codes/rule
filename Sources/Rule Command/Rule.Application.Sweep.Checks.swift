@@ -58,7 +58,7 @@
                     <work>/checkfleet. For the allocation, hop and hidden-dependency counts its dependencies are taken at their commits of \
                     heads.json, fetched into <work>/pinned and given to SwiftPM as mirrors; a count in which one resolves to \
                     another commit is notrun. These run in it: rule codes allocations --count --json, with one build directory for the \
-                    whole shard at <work>/checkbuild, rule codes ci -- package validate, and rule codes unused --json with the repository's dependents of graph.json fetched into \
+                    whole shard at <work>/checkbuild, rule codes ci -- package validate (with <work>/inventory.json when the work holds it), and rule codes unused --json with the repository's dependents of graph.json fetched into \
                     <work>/userfleet. It writes one line for each repository to <work>/allocations-<shard>.jsonl, \
                     <work>/validate-<shard>.jsonl, in the shape census record reads, \
                     <work>/unused-<shard>.jsonl, and each command's output to <work>/checklogs. With --census and --run, it \
@@ -225,8 +225,10 @@
                         mirrors: pinned.directory
                     )
                 }
+                let stated = File(try Rule.Application.Compose.path("\(work)/inventory.json")).stat.isFile
                 let package = try await Rule.Application.Sweep.step(
-                    [rule, "codes", "ci", "--", "package", "validate", "--repository", "\(head.owner)/\(name)", "--root", root],
+                    [rule, "codes", "ci", "--", "package", "validate", "--repository", "\(head.owner)/\(name)", "--root", root]
+                        + (stated ? ["--inventory", "\(work)/inventory.json"] : []),
                     in: root,
                     until: end
                 )

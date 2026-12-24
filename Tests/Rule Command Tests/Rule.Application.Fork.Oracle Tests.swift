@@ -29,7 +29,7 @@
                 }
                 for arguments in Self.commits { try Self.git(arguments, at: upstream) }
 
-                #expect(try Rule.Application.Fork.Oracle.lay(upstream, at: "1.0.0", to: clone) == ["A Tests"])
+                #expect(try Rule.Application.Fork.Oracle.lay(upstream, at: "1.0.0", to: clone).map(\.name) == ["A Tests"])
                 try Rule.Application.Compose.write("fork\n", at: "\(tests)/reference.txt")
                 try Rule.Application.Compose.write("fork\n", at: "\(tests)/recorded.txt")
 
@@ -86,12 +86,36 @@
                 try Rule.Application.Compose.write("own\n", at: "\(checkout)/Tests/Own/B.swift")
                 for arguments in Self.commits { try Self.git(arguments, at: upstream) }
 
-                #expect(try Rule.Application.Fork.Oracle.lay(upstream, at: "1.0.0", to: clone) == ["A Tests"])
+                #expect(try Rule.Application.Fork.Oracle.lay(upstream, at: "1.0.0", to: clone).map(\.name) == ["A Tests"])
                 let kept = try Rule.Application.Fork.Oracle.lay(tests: "\(clone)/Tests", beside: ["Tests/Own"], of: checkout, into: tests)
                 #expect(kept == ["Tests/Own"])
                 #expect(Rule.CI.Command.text(atPath: "\(tests)/A.swift") == "import Testing\n")
                 #expect(Rule.CI.Command.text(atPath: "\(tests)/RuleForkOracle.swift") != nil)
                 #expect(Rule.CI.Command.text(atPath: "\(tests)/Own/B.swift") == "own\n")
+            }
+
+            @Test
+            func `an upstream's test folder beside Tests is laid, and one deeper in another folder is refused`() throws {
+                let anchor = try File.Path.Temporary.deterministic(prefix: "rule-fork-oracle-tests", key: "", suffix: "")
+                let root = File.Directory(try File.Path.Temporary.sibling(of: anchor, prefix: "rule-fork-oracle-beside-"))
+                defer { try? root.delete.recursive() }
+                let clone = "\(root.path)/clone"
+                for (upstream, folder) in [("\(root.path)/beside", "ATests"), ("\(root.path)/deeper", "Code/ATests")] {
+                    try Rule.Application.Compose.make("\(upstream)/\(folder)")
+                    try Rule.Application.Compose.write(
+                        Self.manifest.replacing("name: \"A Tests\"", with: "name: \"A Tests\", path: \"\(folder)\""),
+                        at: "\(upstream)/Package.swift"
+                    )
+                    try Rule.Application.Compose.write("import Testing\n", at: "\(upstream)/\(folder)/A.swift")
+                    for arguments in Self.commits { try Self.git(arguments, at: upstream) }
+                }
+
+                let laid = try Rule.Application.Fork.Oracle.lay("\(root.path)/beside", at: "1.0.0", to: clone)
+                #expect(laid.map(\.directory) == ["ATests"])
+                #expect(Rule.CI.Command.text(atPath: "\(clone)/ATests/RuleForkOracle.swift") != nil)
+                #expect(throws: Rule.Error.self) {
+                    try Rule.Application.Fork.Oracle.lay("\(root.path)/deeper", at: "1.0.0", to: clone)
+                }
             }
 
             static let commits: [[Swift.String]] = [

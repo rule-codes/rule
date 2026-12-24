@@ -267,7 +267,7 @@
             var maps: [Swift.String] = []
             let packages = [directory] + entries("\(build)/checkouts")
             for target in packages.flatMap({ entries("\($0)/Sources") }) {
-                maps += entries("\(target)/include").filter { $0.hasSuffix("/module.modulemap") }
+                maps += (entries(target) + entries("\(target)/include")).filter { $0.hasSuffix("/module.modulemap") }
             }
             let includes = maps.map { Swift.String($0.dropLast("/module.modulemap".count)) }
             for generated in entries("\(build)/out/Intermediates.noindex") where generated.contains("/GeneratedModuleMaps") {

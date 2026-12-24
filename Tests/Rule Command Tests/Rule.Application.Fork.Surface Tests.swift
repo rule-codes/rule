@@ -1,0 +1,36 @@
+#if Command
+    import File_System
+    import Rule
+    import Testing
+
+    @testable import Rule_Command
+
+    extension Rule.Application.Fork.Surface {
+        @Suite struct Test {
+            @Test
+            func `the module maps of a package are those of its C targets and of its system libraries`() throws {
+                let anchor = try File.Path.Temporary.deterministic(prefix: "rule-fork-surface-tests", key: "", suffix: "")
+                let root = File.Directory(try File.Path.Temporary.sibling(of: anchor, prefix: "rule-fork-surface-tests-"))
+                defer { try? root.delete.recursive() }
+                let sources = "\(root.path)/Sources"
+                for directory in ["CTarget/include", "_CSystem", "Library"] {
+                    try Rule.Application.Compose.make("\(sources)/\(directory)")
+                }
+                for file in ["CTarget/include/module.modulemap", "_CSystem/module.modulemap", "Library/Library.swift"] {
+                    try Rule.Application.Compose.write("", at: "\(sources)/\(file)")
+                }
+
+                let arguments = Rule.Application.Fork.Surface.clang(of: "\(root.path)", build: "\(root.path)/.build")
+
+                #expect(
+                    arguments == [
+                        "-Xcc", "-fmodule-map-file=\(sources)/CTarget/include/module.modulemap",
+                        "-Xcc", "-fmodule-map-file=\(sources)/_CSystem/module.modulemap",
+                        "-Xcc", "-I\(sources)/CTarget/include",
+                        "-Xcc", "-I\(sources)/_CSystem",
+                    ]
+                )
+            }
+        }
+    }
+#endif

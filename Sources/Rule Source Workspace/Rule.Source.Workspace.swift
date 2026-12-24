@@ -132,6 +132,7 @@
                     throw .configuration("invalid source artifact path \(path)")
                 }
                 let file = File(root.path / parsed)
+                if upstream, file.stat.isSymlink { continue }
                 guard file.stat.isFile, !file.stat.isSymlink else {
                     throw .filesystem("source artifact is missing or not a regular file: \(path)")
                 }
