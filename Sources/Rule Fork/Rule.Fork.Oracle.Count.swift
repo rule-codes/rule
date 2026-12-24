@@ -13,7 +13,7 @@
             }
 
             package init(reports: [Swift.String], upstream targets: [Swift.String]) {
-                let modules = Swift.Set(targets.map(Self.module(of:)))
+                let modules = Swift.Set(targets.map(Rule.Module.name(of:)))
                 self.init()
                 for (name, module) in Rule.Sweep.XUnit(reports: reports).modules {
                     if modules.contains(name) {
@@ -23,14 +23,6 @@
                     }
                 }
             }
-        }
-    }
-
-    extension Rule.Fork.Oracle.Count {
-        static func module(of target: Swift.String) -> Swift.String {
-            let name = Swift.String(target.map { $0.isLetter || $0.isNumber || $0 == "_" ? $0 : "_" })
-            guard let first = name.first, first.isNumber else { return name }
-            return "_\(name)"
         }
     }
 #endif

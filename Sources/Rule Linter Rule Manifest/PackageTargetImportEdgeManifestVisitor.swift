@@ -2,6 +2,7 @@
     internal import Lint
     internal import Lint_Place
     internal import Lint_Rule_Scope
+    internal import Rule
     package import SwiftSyntax
 
     package struct PackageTargetImportEdgeManifestVisitor {
@@ -81,7 +82,7 @@
                     var members: Swift::Set<Swift::String> = []
                     for element in array.elements {
                         if let target = stringLiteralValue(element.expression) {
-                            members.insert(packageTargetImportEdgeNormalize(target))
+                            members.insert(Rule::Rule.Module.name(of: target))
                         }
                     }
                     manifest.products[name] = members

@@ -101,7 +101,7 @@
         package var libraries: [Swift.String] { products.filter { $0.kind == "library" }.map(\.name) }
 
         package var module: Swift.String? {
-            libraries.first.map { Swift.String($0.map { $0.isLetter || $0.isNumber || $0 == "_" ? $0 : "_" }) }
+            libraries.first.map(Rule.Module.name(of:))
         }
 
         static func member(_ call: FunctionCallExprSyntax) -> Swift.String? {

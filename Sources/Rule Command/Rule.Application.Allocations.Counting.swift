@@ -79,7 +79,7 @@
     }
 
     extension Rule.Application.Allocations.Counting {
-        var module: Swift.String { Rule::Rule.Counted.Scratch.module(library.target) }
+        var module: Swift.String { Rule::Rule.Module.name(of: library.target) }
 
         var file: Swift.String {
             let test = Rule::Rule.Counted.Scratch.test(library.target)

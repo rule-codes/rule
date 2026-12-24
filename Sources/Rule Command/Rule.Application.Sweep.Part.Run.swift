@@ -108,7 +108,7 @@
                 }
                 var own: [Swift.String] = []
                 do { own = try Rule.Application.Sweep.Graph.entries(of: "\(fleet)/\(name)/Tests") } catch {}
-                let found = own.sorted().map(Self.c99).filter(modules.contains)
+                let found = own.sorted().map(Rule::Rule.Module.name(of:)).filter(modules.contains)
                 guard !found.isEmpty else {
                     let declares = try Self.declares(test: "\(fleet)/\(name)")
                     say(name, .green, "it builds; no test of it was found", proof: declares ? nil : .undeclared)
@@ -290,10 +290,6 @@
                 for entry in chunk where entry.modules.contains(Swift.String(module)) { owners.insert(entry.name) }
             }
             return owners.count == 1 ? owners.first : nil
-        }
-
-        static func c99(_ name: Swift.String) -> Swift.String {
-            Swift.String(name.map { $0.isASCII && ($0.isLetter || $0.isNumber || $0 == "_") ? $0 : "_" })
         }
 
         static func named(by failures: [Swift.Substring], among names: [Swift.String], fleet: Swift.String) -> Swift.Set<Swift.String> {

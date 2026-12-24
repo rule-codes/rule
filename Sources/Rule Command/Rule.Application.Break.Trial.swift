@@ -17,6 +17,8 @@
             let manifest: Swift.String
             let sources: [Swift.String: Swift.String]
             let libraries: [Rule::Rule.Coverage.Export.Library]
+            var exported: Swift.Bool = false
+            var changes: Rule::Rule.Break.Changes? = nil
         }
     }
 
@@ -24,7 +26,7 @@
         typealias Regions = (all: [Rule::Rule.Coverage.Region], unrun: [Rule::Rule.Coverage.Region], processor: Swift.Duration)
         typealias Runner = (path: Swift.String, place: Swift.String)
 
-        init(root: Swift.String, build: Swift.String, bodies: Swift.Bool) throws(Rule::Rule.Error) {
+        init(root: Swift.String, build: Swift.String, bodies: Swift.Bool, exported: Swift.Bool = false) throws(Rule::Rule.Error) {
             let text = try Rule.Application.Rename.text(at: Rule.Application.Compose.path("\(root)/Package.swift"))
             let targets = Rule::Rule.Counted.Manifest(text).libraries
             var sources: [Swift.String: Swift.String] = [:]
@@ -43,6 +45,26 @@
                 sources: sources,
                 libraries: targets.map { (target: $0.target, directory: "\(root)/\($0.path)") }
             )
+            self.exported = exported
+        }
+
+        func changes(since commit: Swift.String) async throws(Rule::Rule.Error) -> Rule::Rule.Break.Changes {
+            let diff = try await Rule.Application.Sweep.Lint.run([
+                "git", "-C", root, "-c", "core.quotepath=false", "diff", "--merge-base", "--no-color", "--no-ext-diff", "--relative", "-U0",
+                commit, "--", ".",
+            ])
+            guard diff.code == 0 else { throw .unmeasured("cannot compare the checkout with \(commit): \(diff.err)") }
+            let untracked = try await Rule.Application.Sweep.Lint.run([
+                "git", "-C", root, "-c", "core.quotepath=false", "ls-files", "--others", "--exclude-standard", "--", ".",
+            ])
+            guard untracked.code == 0 else { throw .unmeasured("cannot list the new files: \(untracked.err)") }
+            return .init(diff: diff.out, untracked: untracked.out.split(separator: "\n").map(Swift.String.init))
+        }
+
+        func narrowed(_ regions: Regions) -> Regions {
+            guard let changes else { return regions }
+            let unrun = regions.unrun.filter { changes.holds($0.file, $0.start.line, through: $0.end.line) }
+            return (regions.all, unrun, regions.processor)
         }
 
         func regions() async throws(Rule::Rule.Error) -> Regions {
@@ -63,9 +85,15 @@
         func tried(_ regions: [Rule::Rule.Coverage.Region]) async throws(Rule::Rule.Error) -> Rule.Application.Break.Outcome {
             let copy = "\(build)/break/\(root.split(separator: "/").last ?? "package")"
             let read = sources.sorted { $0.key < $1.key }.map { (file: $0.key, source: Rule::Rule.Break.Source($0.value, file: $0.key)) }
-            let found = read.flatMap(\.source.breaks).filter { ($0.kind == .body) == bodies }
+            let every = read.flatMap(\.source.breaks).filter { ($0.kind == .body) == bodies }
+            let found = every.filter { candidate in
+                (!exported || candidate.isPublic) && (changes.map(candidate.isOn) ?? true)
+            }
+            let reasons = try reasons()
             var left = Swift.Dictionary(uniqueKeysWithValues: Rule::Rule.Break.chosen(found, in: regions).enumerated().map { ($0.offset, $0.element) })
             var outcome = Rule.Application.Break.Outcome()
+            let keys = Swift.Set(every.map(\.key))
+            outcome.stale = reasons.given.keys.filter { !keys.contains($0) }.sorted()
             try await prepare(copy)
             while true {
                 let byFile = Dictionary(grouping: left, by: \.value.file)
@@ -81,7 +109,13 @@
                 guard !refused.isEmpty else { throw .unmeasured("the broken copy does not build, and no break is the cause:\n\(Self.tail(built.output))") }
                 outcome.refused += refused.sorted().compactMap { left.removeValue(forKey: $0) }
             }
-            return try await judged(left, in: copy, runners: try runners(in: copy), outcome)
+            return try await judged(left, in: copy, runners: try runners(in: copy), reasons, outcome)
+        }
+
+        private func reasons() throws(Rule::Rule.Error) -> Rule::Rule.Break.Reasons {
+            let path = try Rule.Application.Compose.path("\(root)/\(Rule::Rule.Break.Reasons.file)")
+            guard File.System.Stat.exists(at: path) else { return .init("") }
+            return .init(try Rule.Application.Rename.text(at: path))
         }
 
         private func prepare(_ copy: Swift.String) async throws(Rule::Rule.Error) {
@@ -131,6 +165,7 @@
             _ breaks: [Swift.Int: Rule::Rule.Break],
             in copy: Swift.String,
             runners: [Runner],
+            _ reasons: Rule::Rule.Break.Reasons,
             _ built: Rule.Application.Break.Outcome
         ) async throws(Rule::Rule.Error) -> Rule.Application.Break.Outcome {
             var outcome = built
@@ -139,7 +174,7 @@
             guard whole.verdict == .unnoticed else { throw .unmeasured("the tests fail in the copy with every break switched off") }
             outcome.running += whole.processor
             let seconds = 2 + 5 * Swift.Int(whole.processor.components.seconds + 1)
-            let clock = 20 + 20 * Swift.Int((Swift.ContinuousClock.now - start).components.seconds + 1)
+            let clock = 20 + 3 * Swift.Int((Swift.ContinuousClock.now - start).components.seconds + 1)
             let ordered = breaks.sorted { $0.key < $1.key }
             let runs: [Swift.Result<Run, Rule::Rule.Error>] = await Async.Fanout(jobs: 4).map(ordered) { entry in
                 do throws(Rule::Rule.Error) {
@@ -156,7 +191,13 @@
                 }
                 outcome.running += run.processor
                 switch run.verdict {
-                case .unnoticed: outcome.unnoticed.append(entry.value)
+                case .unnoticed:
+                    if let reason = reasons.given[entry.value.key] {
+                        outcome.reasoned.append((entry.value, reason))
+                    } else {
+                        outcome.unnoticed.append(entry.value)
+                    }
+
                 case .noticed: outcome.noticed += 1
                 case .stopped: outcome.stopped += 1
                 }
@@ -238,27 +279,47 @@
                         print(
                             JSON.object([
                                 ("state", .string(state)), ("kind", .string(found.kind.spelled)), ("file", .string(found.file)),
-                                ("line", .number(found.position.line)), ("change", .string(found.change)),
+                                ("line", .number(found.position.line)), ("change", .string(found.change)), ("key", .string(found.key)),
                             ]).serialize()
                         )
                     } else {
-                        print("\(state)\t\(found.file):\(found.position.line)\t\(found.change)")
+                        print("\(state)\t\(found.file):\(found.position.line)\t\(found.change)\t\(found.key)")
                     }
                 }
             }
-            let tried = outcome.unnoticed.count + outcome.noticed + outcome.stopped
+            for (found, reason) in outcome.reasoned {
+                if json {
+                    print(
+                        JSON.object([
+                            ("state", .string("reasoned")), ("file", .string(found.file)), ("line", .number(found.position.line)),
+                            ("change", .string(found.change)), ("key", .string(found.key)), ("reason", .string(reason)),
+                        ]).serialize()
+                    )
+                } else {
+                    print("reasoned\t\(found.file):\(found.position.line)\t\(found.change)\t\(reason)")
+                }
+            }
+            for key in outcome.stale {
+                if json {
+                    print(JSON.object([("state", .string("stale reason")), ("key", .string(key))]).serialize())
+                } else {
+                    print("stale reason\t\(key)\tno break has this key any more; delete its line in \(Rule::Rule.Break.Reasons.file)")
+                }
+            }
+            let tried = outcome.unnoticed.count + outcome.reasoned.count + outcome.noticed + outcome.stopped
             if json {
                 print(
                     JSON.object([
                         ("breaks", .number(tried + outcome.refused.count)), ("refused", .number(outcome.refused.count)), ("tried", .number(tried)),
                         ("noticed", .number(outcome.noticed)), ("stopped", .number(outcome.stopped)), ("unnoticed", .number(outcome.unnoticed.count)),
+                        ("reasoned", .number(outcome.reasoned.count)),
                         ("builds", .number(outcome.builds)), ("build processor", .number(outcome.building.milliseconds)),
                         ("run processor", .number(outcome.running.milliseconds)),
                     ]).serialize()
                 )
             } else {
                 print(
-                    "\(tried + outcome.refused.count) breaks: \(outcome.refused.count) refused by the compiler, \(outcome.noticed) noticed, \(outcome.stopped) stopped by a limit, \(outcome.unnoticed.count) unnoticed; \(outcome.builds) builds used \(Rule::Rule.Limits.spelled(outcome.building)) of processor time, the runs \(Rule::Rule.Limits.spelled(outcome.running))"
+                    "\(tried + outcome.refused.count) breaks: \(outcome.refused.count) refused by the compiler, \(outcome.noticed) noticed, \(outcome.stopped) stopped by a limit, \(outcome.unnoticed.count) unnoticed, \(outcome.reasoned.count) with a recorded reason; \(outcome.builds) builds used \(Rule::Rule.Limits.spelled(outcome.building)) of processor time, the runs \(Rule::Rule.Limits.spelled(outcome.running))"
                 )
             }
         }
