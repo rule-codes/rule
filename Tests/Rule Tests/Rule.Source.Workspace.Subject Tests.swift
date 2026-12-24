@@ -77,6 +77,25 @@
         #expect(library.artifacts.map(\.path.description) == paths)
     }
 
+    @Test
+    func `A fork's subject leaves out a link among its upstream's sources, and a library's refuses one`() throws {
+        let fixture = try sourcePackageFixture()
+        defer { try? Fixture.remove(fixture.root) }
+        try Fixture.createSymbolicLink(
+            atPath: Fixture.join(fixture.root, "Sources/Linked.swift"),
+            destinationPath: "Example.swift"
+        )
+        let paths = ["Package.swift", "Sources/Example.swift", "Sources/Linked.swift"]
+        let root = File.Directory(try File.Path(fixture.root))
+
+        let fork = try Rule.Source.Workspace.subject(identity: "rule-forks/example@HEAD", root: root, paths: paths)
+
+        #expect(fork.artifacts.map(\.path) == ["Package.swift", "Sources/Example.swift"])
+        #expect(throws: Rule.Error.self) {
+            try Rule.Source.Workspace.subject(identity: "rule-codes/example@HEAD", root: root, paths: paths)
+        }
+    }
+
     private func sourcePackageFixture() throws(Fixture.Fault) -> (root: Swift.String, revision: Swift.String) {
         do {
             let rootName = Fixture.uniqueName()
