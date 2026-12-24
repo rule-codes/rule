@@ -589,7 +589,8 @@
                 var waiting: [Swift.String] = []
                 for parameter in pending {
                     let own = bySubject[parameter] ?? []
-                    if let same = own.compactMap(\.same).first {
+                    let sames = own.compactMap(\.same)
+                    if let same = sames.first(where: { $0 != Rule.Counted.Requirement.unstated }) ?? sames.first {
                         var unbound = false
                         _ = Planner.substitute(same) { path in
                             let first = Swift.String(path.split(separator: ".").first ?? "")
