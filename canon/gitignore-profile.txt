@@ -9,7 +9,8 @@ Thumbs.db
 
 # Top-level entries (opt-in only)
 # A `.github` repository holds what GitHub reads for its account: the
-# profile page, the community files and `.github/`.
+# profile page, the community files and `.github/`; and the account's own
+# record and mark.
 /*
 !/.github/
 !/profile/
@@ -23,6 +24,15 @@ Thumbs.db
 !/LICENSE-COMMERCIAL.md
 !/README.md
 !/.gitignore
+
+# The account's record and its mark: the data files and the brand images.
+!/inventory.json
+!/metadata.yaml
+!/orgs.yaml
+!/brand/
+/brand/*
+!/brand/*.png
+!/brand/*.svg
 
 # Prose: the community files, the templates and the profile page.
 *.md

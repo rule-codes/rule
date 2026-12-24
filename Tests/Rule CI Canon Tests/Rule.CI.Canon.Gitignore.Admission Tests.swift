@@ -95,9 +95,13 @@
                     [
                         "profile/README.md", "README.md", "CODE_OF_CONDUCT.md", "CONTRIBUTING.md",
                         "PULL_REQUEST_TEMPLATE.md", "SECURITY.md", ".github/ISSUE_TEMPLATE/bug.yml",
-                        ".github/pull_request_template.md",
+                        ".github/pull_request_template.md", "inventory.json", "metadata.yaml", "orgs.yaml",
+                        "brand/a.png", "brand/a.svg",
                     ],
-                    ["notes.md", "profile/notes.md", "Makefile", "Sources/A/A.swift", ".cache/a", "profile/.cache/a"]
+                    [
+                        "notes.md", "profile/notes.md", "Makefile", "Sources/A/A.swift", ".cache/a", "profile/.cache/a",
+                        "other.json", "brand/notes.md", "brand/a.sketch", "brand/.cache/a.png",
+                    ]
                 ),
                 (
                     Class.reproducers,
