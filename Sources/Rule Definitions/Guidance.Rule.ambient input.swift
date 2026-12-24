@@ -11,9 +11,8 @@
                 fix: nil,
                 applies: .always,
                 check: .detector(
-                    sees: "a date, UUID, clock or random draw that code in a root makes for itself, and in tests also a read "
-                        + "of the environment; a leaf, a known value, a draw from a generator handed in and a live test target "
-                        + "are passed over",
+                    sees: "a date, UUID, clock or random draw that code in a root makes for itself, and in tests what `ambient input in "
+                        + "tests` sees; a leaf, a known value, a draw from a generator handed in and a live test target are passed over",
                     repair: .cheap
                 ),
                 examples: [

@@ -58,7 +58,7 @@
 
             @Test func `a note is not counted, a warning and an error are`() {
                 let counts = Ratchet.counts([
-                    Self.finding("namespace adoption typealias", .note),
+                    Self.finding("field copies", .note),
                     Self.finding("comment in source", .warning),
                     Self.finding("comment in source", .error),
                 ])
@@ -66,7 +66,7 @@
             }
 
             @Test func `a note over no baseline count is no overrun`() {
-                let counts = Ratchet.counts([Self.finding("namespace adoption typealias", .note)])
+                let counts = Ratchet.counts([Self.finding("field copies", .note)])
                 #expect(Self.overruns(counts, baseline: [:]).isEmpty)
             }
         }

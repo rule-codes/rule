@@ -59,7 +59,7 @@
                     "public var payload: Foundation.Data"
                 ),
             ]
-            if let interface = interfaces.sorted().first {
+            if let interface = interfaces.min() {
                 examples += [
                     .passes(
                         "interface class in an interface file",

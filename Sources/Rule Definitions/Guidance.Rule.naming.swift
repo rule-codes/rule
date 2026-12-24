@@ -16,7 +16,6 @@
                 .`int public parameter`,
                 .`macro expansion short name`,
                 .`module selector spelling`,
-                .`namespace adoption typealias`,
                 .`nested tag`,
                 .`phantom suppression`,
                 .`property named flags`,

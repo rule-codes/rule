@@ -50,7 +50,7 @@
         contracts: [Swift::String: Swift::Set<Swift::String>]
     ) -> [(node: Syntax, name: Swift::String, contract: Swift::String)] {
         func shadowed(_ names: Swift::Set<Swift::String>) -> Swift::String? {
-            contracts.sorted { $0.key < $1.key }.first { $0.value.isSubset(of: names) }?.key
+            contracts.filter { $0.value.isSubset(of: names) }.keys.min()
         }
         var found: [(node: Syntax, name: Swift::String, contract: Swift::String)] = []
         Lint.Syntax.walk(in: tree) { node in
