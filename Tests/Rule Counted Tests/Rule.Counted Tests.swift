@@ -46,6 +46,32 @@
             """
 
         @Test
+        func `a value generic takes the number an extension states`() {
+            let source = """
+                public struct Grid<let Rows: Int, let Columns: Int> {
+                    public init() {}
+                }
+
+                extension Grid where Rows == 3, Columns == 3 {
+                    public static var square: Int { 0 }
+                }
+
+                extension Grid where Rows == Columns, Columns == 4 {
+                    public static var large: Int { 0 }
+                }
+
+                extension Grid {
+                    public static var any: Int { 0 }
+                }
+                """
+            let plan = Rule.Counted.plan(Rule.Counted.declarations(in: source), types: Rule.Counted.types(in: source))
+            let expressions = plan.calls.map(\.expression)
+            #expect(expressions.contains("Grid<3, 3>.square"))
+            #expect(expressions.contains("Grid<4, 4>.large"))
+            #expect(expressions.contains("Grid<2, 2>.any"))
+        }
+
+        @Test
         func `public members are read, and hidden ones left out`() {
             let spelled = Rule.Counted.declarations(in: Self.source).map(\.spelled)
             #expect(spelled.contains("Kit.Box.init(size:mode:)"))

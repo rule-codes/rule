@@ -630,7 +630,7 @@
                 let name = parameter.name.text
                 names.append(name)
                 if parameter.specifier?.tokenKind == .keyword(.let) {
-                    requirements.append(.init(subject: name, same: "2"))
+                    requirements.append(.init(subject: name, same: Rule.Counted.Requirement.unstated))
                 } else if let inherited = parameter.inheritedType {
                     requirements.append(.init(subject: name, protocols: protocols(inherited.trimmedDescription)))
                 }

@@ -16,6 +16,8 @@
             package let inhabited: Swift.Bool
             @Default(nil)
             package let condition: Swift.String?
+            @Default(false)
+            package let holdsWeakly: Swift.Bool
             package var declared: Swift.Set<Swift.String> = []
             package var sendableWritten: Swift.Bool = false
         }
@@ -26,6 +28,10 @@
 
         package var simple: Swift.String {
             Swift.String(key.split(separator: ".").last ?? "")
+        }
+
+        package func asks(_ conformance: Rule.Conformance.Name) -> Swift.Bool {
+            !holdsWeakly || conformance == .sendable
         }
 
         package func declares(_ conformance: Rule.Conformance.Name) -> Swift.Bool {

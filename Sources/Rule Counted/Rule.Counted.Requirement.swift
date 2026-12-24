@@ -14,4 +14,9 @@
             }
         }
     }
+
+    extension Rule.Counted.Requirement {
+
+        static let unstated = "2"
+    }
 #endif
