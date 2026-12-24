@@ -37,6 +37,16 @@ extension Rule.Checkout {
             #expect(try Rule.Checkout(query: odd.query) == odd)
         }
 
+        @Test func `the folder of a nested package is stated, and the package at the top states none`() throws {
+            let nested = Rule.Checkout(repository: .init(owner: "a", name: "b"), folder: "b-app", targets: ["B App"])
+            #expect(nested.query == "repository=a/b&folder=b-app&target=B%20App")
+            #expect(try Rule.Checkout(query: nested.query) == nested)
+            let top = Rule.Checkout(repository: .init(owner: "a", name: "b"), folder: "")
+            #expect(top.folder == nil)
+            #expect(top.query == "repository=a/b")
+            #expect(try Rule.Checkout(query: "repository=a/b&folder=") == top)
+        }
+
         @Test func `a query in another order, with a plus for a space, reads as the same checkout`() throws {
             let read = try Rule.Checkout(
                 query: "kind=test&target=Rule+Command&kind=source&repository=rule-codes%2Frule"
@@ -51,6 +61,7 @@ extension Rule.Checkout {
             #expect(throws: Rule.Error.self) { try Rule.Checkout(query: "repository=a/b&kind=readme") }
             #expect(throws: Rule.Error.self) { try Rule.Checkout(query: "repository=a/b&repository=c/d") }
             #expect(throws: Rule.Error.self) { try Rule.Checkout(query: "repository=a/b&target=%G0") }
+            #expect(throws: Rule.Error.self) { try Rule.Checkout(query: "repository=a/b&folder=c&folder=d") }
         }
     }
 }

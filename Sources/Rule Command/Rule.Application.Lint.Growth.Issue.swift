@@ -20,6 +20,12 @@
             }
         }
 
+        static func linked(in text: Swift.String) -> [Self] {
+            text.matches(of: /github\.com\/(?<owner>[A-Za-z0-9_.\-]+)\/(?<name>[A-Za-z0-9_.\-]+)\/issues\/(?<number>[0-9]+)/).map {
+                Self(repository: "\($0.owner)/\($0.name)", number: Swift.String($0.number))
+            }
+        }
+
         static func state(of issue: Self) async -> State {
             await answer(of: issue).state
         }
