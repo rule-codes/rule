@@ -523,6 +523,23 @@
             #expect(composition.manifest(name: "fleet").hasPrefix("// swift-tools-version: 6.0\n"))
         }
 
+        @Test func `a member older than what the addition uses gives a root manifest and a copy at 5.9`() throws {
+            let prisms = `Rule.Composition Tests`.prisms(tools: .init(major: 5, minor: 3))
+            let manifest = try Rule.Composition([prisms]).manifest(name: "fleet")
+            #expect(manifest.hasPrefix("// swift-tools-version: 5.9\n"))
+            let body = "\nimport PackageDescription\n"
+            for line in ["// swift-tools-version:5.3", "// swift-tools-version: 5.3", "//swift-tools-version:5.3.0"] {
+                #expect(Rule.Composition.raised(line + body, of: prisms) == "// swift-tools-version: 5.9" + body)
+            }
+        }
+
+        @Test func `a manifest SwiftPM did not read, or one new enough, keeps its version`() {
+            let old = `Rule.Composition Tests`.prisms(tools: .init(major: 5, minor: 3))
+            let new = `Rule.Composition Tests`.prisms(tools: .init(major: 5, minor: 10))
+            #expect(Rule.Composition.raised("// swift-tools-version:5.1\n", of: old) == "// swift-tools-version:5.1\n")
+            #expect(Rule.Composition.raised("// swift-tools-version:5.10\n", of: new) == "// swift-tools-version:5.10\n")
+        }
+
         @Test func `with deprecations as warnings, each target of a member gets the setting last`() throws {
             let optics = `Rule.Composition Tests`.optics()
             let stated = try Rule.Composition([optics])
