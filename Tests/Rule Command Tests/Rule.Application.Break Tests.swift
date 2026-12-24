@@ -29,7 +29,7 @@
                         }
                     }
                     public static func isLong(_ length: Int) -> Bool {
-                        length > 10
+                        guard length > 10 else { return false }; return true
                     }
                     public static func doubled(_ value: Int) -> Int {
                         let doubled = value * 2

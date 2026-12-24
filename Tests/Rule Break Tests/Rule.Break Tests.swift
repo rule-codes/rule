@@ -13,7 +13,7 @@
                     hasher.combine(1)
                 }
                 func isLong(_ other: Int) -> Bool {
-                    if other > 10 && value == 2 { return false }
+                    guard other > 10 && value == 2 else { return false }
                     log(other)
                     return check(other)
                 }
@@ -66,7 +66,7 @@
             let written = source.written(Swift.Dictionary(uniqueKeysWithValues: chosen.enumerated().map { ($0.offset, $0.element) }))
             let lines = written.split(separator: "\n", omittingEmptySubsequences: false).map { $0.drop { $0 == " " } }
             #expect(lines.count == 15)
-            #expect(lines[7] == "if (__ruleBreak(0) ? other >= 10 : other > 10) && value == 2 { return false }")
+            #expect(lines[7] == "guard (__ruleBreak(0) ? other >= 10 : other > 10) && value == 2 else { return false }")
             #expect(lines[8] == "if !__ruleBreak(1) { log(other) }")
             #expect(lines[9] == "if __ruleBreak(2) { return false }; return check(other)")
             #expect(lines[11] == "var half: Int { if __ruleBreak(3) { return 0 }; return value / 2 }")
@@ -78,7 +78,7 @@
             let text = """
                 func all(_ values: [Int]) -> [Int] {
                     return values.filter {
-                        $0 < 3
+                        $0 != 3
                     }
                 }
                 """
@@ -89,7 +89,7 @@
                 written == """
                     func all(_ values: [Int]) -> [Int] {
                         if __ruleBreak(4) { return [] }; return values.filter {
-                            (__ruleBreak(5) ? $0 <= 3 : $0 < 3)
+                            (__ruleBreak(5) ? $0 == 3 : $0 != 3)
                         }
                     }
                     """
@@ -213,29 +213,19 @@
             #expect(Self.breaks(text).filter { $0.kind != .body }.map(\.change) == ["`two()` deleted"])
         }
 
-        @Test func `a shifted order that cannot change the result is not made`() {
+        @Test func `an order is shifted only in a guard or a precondition, and against zero only in a precondition`() {
             let text = """
-                func a(_ x: Int, _ y: Int, _ byte: UInt8, _ all: [Int]) {
-                    _ = x < y ? x : y
-                    _ = all.sorted { $0 < $1 }
-                    _ = byte < 0x80
-                    _ = x < y
-                }
-                """
-            #expect(Self.breaks(text).filter { $0.kind == .comparison }.map(\.position.line) == [5])
-        }
-
-        @Test func `a loop bound, an order against zero and the message of a trap are left, and a precondition is not`() {
-            let text = """
-                func a(_ count: Int, _ end: Int, _ front: Bool) {
-                    var slot = 0
-                    while slot < end { slot += 1 }
-                    if count > 0 { go() }
-                    precondition(count > 0, front == true ? "a" : "b")
+                func a(_ x: Int, _ y: Int, _ byte: UInt8, _ front: Bool) -> Bool {
+                    if x > y { go() }
+                    while x < y { go() }
+                    guard x > 0, byte < 0x80 else { return false }
+                    guard x < y else { return false }
+                    precondition(x > 0, front == true ? "a" : "b")
                     fatalError(front == true ? "a" : "b")
+                    return x < y
                 }
                 """
-            #expect(Self.breaks(text).filter { $0.kind == .comparison }.map(\.position.line) == [5])
+            #expect(Self.breaks(text).filter { $0.kind == .comparison }.map(\.position.line) == [5, 6])
         }
 
         @Test func `the copy does not turn warnings into errors`() {

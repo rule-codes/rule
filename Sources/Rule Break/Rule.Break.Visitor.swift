@@ -147,14 +147,14 @@
         static func isSame(_ node: InfixOperatorExprSyntax, _ sign: Swift.String) -> Swift.Bool {
             guard ["<", "<=", ">", ">="].contains(sign) else { return false }
             let operands = [node.leftOperand.trimmedDescription, node.rightOperand.trimmedDescription]
-            return operands.contains { ["0x80", "128"].contains($0) } || isChoice(node, between: operands) || isOrder(Syntax(node))
-                || isLoop(Syntax(node)) || operands.contains { ["0", ".zero"].contains($0) } && !isTrapped(Syntax(node))
+            if isTrapped(Syntax(node)) { return operands.contains { ["0x80", "128"].contains($0) } }
+            return !isGuarded(Syntax(node)) || operands.contains { ["0", ".zero", "0x80", "128"].contains($0) }
         }
 
-        private static func isLoop(_ node: Syntax) -> Swift.Bool {
+        private static func isGuarded(_ node: Syntax) -> Swift.Bool {
             var current = node.parent
-            while let node = current, !node.is(CodeBlockSyntax.self), !node.is(ClosureExprSyntax.self) {
-                if node.is(WhileStmtSyntax.self) { return true }
+            while let node = current, !node.is(CodeBlockItemSyntax.self), !node.is(ClosureExprSyntax.self) {
+                if node.is(ConditionElementListSyntax.self) { return node.parent?.is(GuardStmtSyntax.self) == true }
                 current = node.parent
             }
             return false
@@ -164,28 +164,6 @@
             var current = node.parent
             while let node = current, !node.is(CodeBlockItemSyntax.self) {
                 if let call = node.as(FunctionCallExprSyntax.self), name(call) == "precondition" { return true }
-                current = node.parent
-            }
-            return false
-        }
-
-        private static func isChoice(_ node: InfixOperatorExprSyntax, between operands: [Swift.String]) -> Swift.Bool {
-            guard let choice = node.parent?.as(TernaryExprSyntax.self), choice.condition.id == ExprSyntax(node).id else { return false }
-            let chosen = [choice.thenExpression.trimmedDescription, choice.elseExpression.trimmedDescription]
-            return chosen.sorted() == operands.sorted()
-        }
-
-        private static func isOrder(_ node: Syntax) -> Swift.Bool {
-            var current = node.parent
-            while let node = current, !node.is(MemberBlockItemSyntax.self) {
-                if node.is(ClosureExprSyntax.self) {
-                    var outer = node.parent
-                    while let found = outer, !found.is(CodeBlockItemSyntax.self) {
-                        if let call = found.as(FunctionCallExprSyntax.self) { return ["sorted", "sort"].contains(name(call)) }
-                        outer = found.parent
-                    }
-                    return false
-                }
                 current = node.parent
             }
             return false
