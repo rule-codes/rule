@@ -30,6 +30,7 @@ Thumbs.db
 !/bin/
 !/build-retention/
 !/claude/
+!/gh-admin/
 !/guidance-delivery/
 !/rule-writer/
 !/skills/
