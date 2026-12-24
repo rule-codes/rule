@@ -151,8 +151,8 @@
         static let marks = ["@concurrent", "nonisolated(nonsending)"]
 
         static func meaning(of symbol: Compiler.Symbol, on side: Side) -> Swift.String {
-            var text = Self.existential(symbol.signature.replacing("@frozen", with: ""))
-            let words = symbol.declaration.split { !($0.isLetter || $0.isNumber || $0 == "_" || $0 == "@") }
+            var text = Self.existential(Self.undiagnosed(symbol.signature).replacing("@frozen", with: ""))
+            let words = Self.undiagnosed(symbol.declaration).split { !($0.isLetter || $0.isNumber || $0 == "_" || $0 == "@") }
             if words.contains("var"), !text.contains("{") { text += "{getset}" }
             if words.contains("let"), !text.contains("{"), let range = text.firstRange(of: "staticlet") {
                 text = text[..<range.lowerBound] + "staticvar" + text[range.upperBound...] + "{get}"
@@ -165,6 +165,10 @@
             guard side.declares(symbol) else { return text }
             if mark.isEmpty, !isolated { mark = side.nonsending ? Self.marks[1] : Self.marks[0] }
             return mark + text
+        }
+
+        static func undiagnosed(_ declaration: Swift.String) -> Swift.String {
+            declaration.replacing(/@diagnose\((?:"(?:\\.|[^"\\])*"|[^")])*\)\s*/, with: "")
         }
 
         static func existential(_ text: Swift.String) -> Swift.String {

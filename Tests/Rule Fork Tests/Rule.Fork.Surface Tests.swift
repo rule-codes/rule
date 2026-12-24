@@ -201,6 +201,14 @@
             #expect(Surface.gaps(upstream: [Self.graph([Self.box])], fork: [Self.graph([frozen])]).isEmpty)
         }
 
+        @Test func `what a declaration says of its own file's warnings is no difference`() {
+            let upstream = [Self.graph([Self.value("var value: Int { get }")])]
+            for mark in ["@diagnose(Deprecated, as: ignored)", #"@diagnose(Deprecated, as: ignored, "a \"let\" (async) func")"#] {
+                #expect(Surface.gaps(upstream: upstream, fork: [Self.graph([Self.value("\(mark) var value: Int { get }")])]).isEmpty)
+                #expect(Surface.gaps(upstream: upstream, fork: [Self.graph([Self.value("\(mark) var value: Int { get set }")])]).count == 1)
+            }
+        }
+
         @Test func `an extension's requirement that its type declares itself is no difference`() {
             let generic = Symbol(
                 identifier: "s:3BoxAAV",
