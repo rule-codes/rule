@@ -37,6 +37,7 @@ Thumbs.db
 !/Sources/* Shims/**/*.c
 !/Sources/* Shims/**/*.h
 !/Sources/* Shims/**/*.modulemap
+!/Sources/* Schema/**/Migrations.lock
 /Tests/**/*
 !/Tests/**/
 !/Tests/**/*.swift

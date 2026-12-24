@@ -14,5 +14,7 @@
         public static let yaml: Swift.Set<Swift.String> = ["yml", "yaml"]
 
         public static let c: Swift.Set<Swift.String> = ["c", "h", "modulemap"]
+
+        public static let lock: Swift.String = "Migrations.lock"
     }
 #endif

@@ -37,7 +37,8 @@
         public static func message(_ path: Git.Path, class: Swift.String) -> Swift.String {
             "`\(path)` (\(kind(of: path))) is a kind of file a library does not track; this repository's class is \(`class`). "
                 + "A library tracks Swift, README.md, LICENSE.md, LICENSE-COMMERCIAL.md, .gitignore, .spi.yml and YAML under "
-                + ".github, and C, headers and module maps only in a target named … Shims. Remove it, or fold what it holds into Swift."
+                + ".github, C, headers and module maps only in a target named … Shims, and Migrations.lock only under Tests or in a "
+                + "target named … Schema. Remove it, or fold what it holds into Swift."
         }
 
         static func `extension`(of name: Swift.String) -> Swift.String {
@@ -54,6 +55,10 @@
             if Admitted.names.contains(name) { return true }
             if Admitted.root.contains(path) { return true }
             if components.first == ".github", Admitted.yaml.contains(suffix) { return true }
+            if name == Admitted.lock, components.count > 2 {
+                if components[0] == "Tests" { return true }
+                if components[0] == "Sources", components[1].hasSuffix(" Schema") { return true }
+            }
             guard Admitted.c.contains(suffix) else { return false }
             return components.count > 2 && components[0] == "Sources" && components[1].hasSuffix(" Shims")
         }

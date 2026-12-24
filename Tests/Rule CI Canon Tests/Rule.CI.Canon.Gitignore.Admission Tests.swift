@@ -14,6 +14,8 @@
                 "Sources/A/A.swift", "Sources/A/Resources/data.json", "Sources/A/Doc.docc/A.md",
                 "Sources/A Shims/shim.c", "Sources/A Shims/include/shim.h", "Sources/A/shim.c",
                 "Tests/A Tests/A.swift", "Tests/A Tests/script.py",
+                "Sources/A/Migrations.lock", "Sources/A Schema/Migrations.lock", "Sources/A Schema/a.lock",
+                "Tests/A Tests/Migrations.lock", "Migrations.lock",
                 "Scripts/run.sh", ".swiftlint.yml", ".swift-format",
                 ".editorconfig", ".env.example", "canon/a.txt", "Makefile",
                 "README.md", "LICENSE.md", "LICENSE-COMMERCIAL.md", "Package.swift", ".spi.yml", ".github/FUNDING.yml",

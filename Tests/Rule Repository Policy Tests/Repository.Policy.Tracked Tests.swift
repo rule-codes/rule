@@ -21,6 +21,9 @@
             "Package.swift",
             "README.md",
             "Sources/Core/Core.swift",
+            "Sources/Core/Migrations.lock",
+            "Sources/Core Schema/Migrations.lock",
+            "Tests/Core Tests/Migrations.lock",
             "Sources/Core Shims/include/core.h",
             "Sources/Core Shims/core.c",
             "Sources/Core Shims/module.modulemap",
@@ -39,6 +42,7 @@
             "NOTICE.md",
             "Package.resolved",
             "Sources/Core/Core.docc/Core.md",
+            "Sources/Core/Migrations.lock",
             "Sources/Core/helper.c",
             "Tests/Core Tests/Fixtures/input.json",
             "Tests/Core Tests/__Snapshots__/Core Tests/value.1.txt",
@@ -63,7 +67,7 @@
             func `a finding is counted by its kind`() {
                 #expect(
                     Rule.Repository.Policy.Tracked.counts(of: found) == [
-                        "*.lock": 1,
+                        "*.lock": 2,
                         "NOTICE.md": 1,
                         "*.resolved": 1,
                         "DocC catalog": 1,
