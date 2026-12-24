@@ -17,23 +17,15 @@
             var failures: [Failure] = []
             for report in reports {
                 var current: (suite: Swift.String, name: Swift.String)?
-                var rest = report[...]
-                while let open = rest.firstIndex(of: "<") {
-                    let tag = rest[open...]
-                    let end = tag.firstIndex(of: ">") ?? tag.endIndex
-                    let element = tag[..<end]
+                elements(in: report) { element, after in
                     if element.hasPrefix("<testcase") {
                         current = (plain(attribute("classname", in: element)), plain(attribute("name", in: element)))
                     } else if element.hasPrefix("<failure") || element.hasPrefix("<error"), let failed = current {
                         var message = plain(attribute("message", in: element))
-                        if message.isEmpty, end < tag.endIndex {
-                            let body = tag[tag.index(after: end)...]
-                            message = plain(body[..<(body.firstIndex(of: "<") ?? body.endIndex)])
-                        }
+                        if message.isEmpty { message = plain(after[..<(after.firstIndex(of: "<") ?? after.endIndex)]) }
                         failures.append(.init(suite: failed.suite, name: failed.name, message: message))
                         current = nil
                     }
-                    rest = tag[tag.index(after: tag.startIndex)...]
                 }
             }
             return failures

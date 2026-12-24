@@ -13,11 +13,7 @@
                 var modules: [Swift.String: Module] = [:]
                 for report in reports {
                     var current: Swift.String?
-                    var rest = report[...]
-                    while let open = rest.firstIndex(of: "<") {
-                        let tag = rest[open...]
-                        let end = tag.firstIndex(of: ">") ?? tag.endIndex
-                        let element = tag[..<end]
+                    Self.elements(in: report) { element, _ in
                         if element.hasPrefix("<testcase") {
                             let module = Self.attribute("classname", in: element).split(separator: ".").first.map(Swift.String.init) ?? ""
                             var entry = modules[module] ?? .init()
@@ -32,7 +28,6 @@
                         } else if element.hasPrefix("<skipped"), let module = current {
                             modules[module]?.skipped += 1
                         }
-                        rest = tag[tag.index(after: tag.startIndex)...]
                     }
                 }
                 self.modules = modules
@@ -41,9 +36,35 @@
     }
 
     extension Rule.Sweep.XUnit {
-    }
+        package static func outcomes(in reports: [Swift.String]) -> [Swift.String: Swift.Bool] {
+            var passed: [Swift.String: Swift.Bool] = [:]
+            for report in reports {
+                var current: Swift.String?
+                elements(in: report) { element, _ in
+                    if element.hasPrefix("<testcase") {
+                        let test = "\(plain(attribute("classname", in: element)))/\(plain(attribute("name", in: element)))"
+                        passed[test] = passed[test] ?? true
+                        current = test
+                    } else if element.hasPrefix("<failure") || element.hasPrefix("<error"), let test = current {
+                        passed[test] = false
+                    } else if element.hasPrefix("<skipped"), let test = current {
+                        passed[test] = nil
+                    }
+                }
+            }
+            return passed
+        }
 
-    extension Rule.Sweep.XUnit {
+        static func elements(in report: Swift.String, _ each: (_ element: Swift.Substring, _ after: Swift.Substring) -> Void) {
+            var rest = report[...]
+            while let open = rest.firstIndex(of: "<") {
+                let tag = rest[open...]
+                let end = tag.firstIndex(of: ">") ?? tag.endIndex
+                each(tag[..<end], end < tag.endIndex ? tag[tag.index(after: end)...] : tag[tag.endIndex...])
+                rest = tag[tag.index(after: tag.startIndex)...]
+            }
+        }
+
         static func attribute(_ name: Swift.String, in element: Swift.Substring) -> Swift.Substring {
             guard let range = element.firstRange(of: " \(name)=\"") else { return "" }
             let value = element[range.upperBound...]

@@ -86,9 +86,9 @@
                 #expect(Rule.Application.Sweep.Part.Run.started(in: "Building for debugging...") == nil)
                 let chunk: [(name: Swift.String, modules: [Swift.String])] = [("json", ["JSON_Tests"]), ("yaml", ["YAML_Tests"])]
                 let listed = ["JSON_Tests.Parser/testFirst", "JSON_Tests.Parser/testHangs", "YAML_Tests.Reader/waits()", "JSON_Tests.Writer/writes()"]
-                #expect(Rule.Application.Sweep.Part.Run.owner(of: "Parser.testHangs", among: chunk, listed: listed) == "json")
-                #expect(Rule.Application.Sweep.Part.Run.owner(of: "waits()", among: chunk, listed: listed) == "yaml")
-                #expect(Rule.Application.Sweep.Part.Run.owner(of: "unknown()", among: chunk, listed: listed) == nil)
+                #expect(Rule.Application.Sweep.Part.Run.place(of: "Parser.testHangs", among: chunk, listed: listed)?.name == "json")
+                #expect(Rule.Application.Sweep.Part.Run.place(of: "waits()", among: chunk, listed: listed)?.name == "yaml")
+                #expect(Rule.Application.Sweep.Part.Run.place(of: "unknown()", among: chunk, listed: listed) == nil)
             }
 
             @Test
