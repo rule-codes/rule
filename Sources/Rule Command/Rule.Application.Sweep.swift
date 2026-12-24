@@ -30,6 +30,9 @@
             case claim(Claim)
             case keep(Keep)
             case probe(Probe)
+            case fixture(Fixture)
+            case judge(Judge)
+            case alarm(Alarm)
             case moved(Moved)
             case start(Start)
             case loosened(Loosened)
@@ -195,7 +198,7 @@
             .init(
                 name: "sweep",
                 abstract:
-                    "The steps of the fleet sweep: heads, fetch, graph, plan, groups, part, lint, checks, reports, choose, package, reason, harness, push, expectations, lint-id, claim, keep, probe, moved, start, loosened, harness-record, last, going, devices, macos, credential, skip, expiry, checkout, build, within, failures, database, server and reader."
+                    "The steps of the fleet sweep: heads, fetch, graph, plan, groups, part, lint, checks, reports, choose, package, reason, harness, push, expectations, lint-id, claim, keep, probe, fixture, judge, alarm, moved, start, loosened, harness-record, last, going, devices, macos, credential, skip, expiry, checkout, build, within, failures, database, server and reader."
             )
         }
 
@@ -315,6 +318,24 @@
                         help: .init(abstract: "Write the work of a probe: one part that tests one repository at a commit that does not exist."),
                         initial: { .init() },
                         map: Self.probe
+                    )
+                    Command::Command.Subcommand.Case(
+                        "fixture",
+                        help: .init(abstract: "Write the work of the package that must fail."),
+                        initial: { .init() },
+                        map: Self.fixture
+                    )
+                    Command::Command.Subcommand.Case(
+                        "judge",
+                        help: .init(abstract: "Decide whether a run of a check measured."),
+                        initial: { .init() },
+                        map: Self.judge
+                    )
+                    Command::Command.Subcommand.Case(
+                        "alarm",
+                        help: .init(abstract: "Open, update or close the issue of a check that does not measure."),
+                        initial: { .init() },
+                        map: Self.alarm
                     )
                     Command::Command.Subcommand.Case(
                         "moved",
@@ -505,6 +526,18 @@
             case .probe(var command):
                 try await command.run()
                 self = .probe(command)
+
+            case .fixture(var command):
+                try await command.run()
+                self = .fixture(command)
+
+            case .judge(var command):
+                try await command.run()
+                self = .judge(command)
+
+            case .alarm(var command):
+                try await command.run()
+                self = .alarm(command)
 
             case .moved(var command):
                 try await command.run()
