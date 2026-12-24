@@ -2,34 +2,20 @@
     package import Command
     import Console
     import Process
+    import Product_Macro
     package import Rule
     import Rule_Break
     import Rule_Limits
 
     extension Rule.Application {
+        @Memberwise
         package struct Break: Sendable, Command::Command.`Protocol` {
-            package var build: Swift.String
-            package var bodies: Swift.Bool
-            package var unrun: Swift.Bool
-            package var json: Swift.Bool
-            package var since: Swift.String
-            package var exported: Swift.Bool
-
-            package init(
-                build: Swift.String = ".build",
-                bodies: Swift.Bool = false,
-                unrun: Swift.Bool = false,
-                json: Swift.Bool = false,
-                since: Swift.String = "",
-                exported: Swift.Bool = false
-            ) {
-                self.build = build
-                self.bodies = bodies
-                self.unrun = unrun
-                self.json = json
-                self.since = since
-                self.exported = exported
-            }
+            package var build: Swift.String = ".build"
+            package var bodies: Swift.Bool = false
+            package var unrun: Swift.Bool = false
+            package var json: Swift.Bool = false
+            package var since: Swift.String = ""
+            package var exported: Swift.Bool = false
         }
     }
 

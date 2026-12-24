@@ -1,39 +1,23 @@
 #if Command
+    import Product_Macro
     package import Rule
 
     extension Rule.Conformance {
+        @Memberwise
         package struct Subject: Sendable, Hashable {
             package let name: Swift.String
             package let kind: Kind
             package let file: Swift.String
+            @Default(false)
             package let frozen: Swift.Bool
+            @Default([])
             package let parameters: [Swift.String]?
+            @Default(true)
             package let inhabited: Swift.Bool
+            @Default(nil)
             package let condition: Swift.String?
-            package var declared: Swift.Set<Swift.String>
-            package var sendableWritten: Swift.Bool
-
-            package init(
-                name: Swift.String,
-                kind: Kind,
-                file: Swift.String,
-                frozen: Swift.Bool = false,
-                parameters: [Swift.String]? = [],
-                inhabited: Swift.Bool = true,
-                condition: Swift.String? = nil,
-                declared: Swift.Set<Swift.String> = [],
-                sendableWritten: Swift.Bool = false
-            ) {
-                self.name = name
-                self.kind = kind
-                self.file = file
-                self.frozen = frozen
-                self.parameters = parameters
-                self.inhabited = inhabited
-                self.condition = condition
-                self.declared = declared
-                self.sendableWritten = sendableWritten
-            }
+            package var declared: Swift.Set<Swift.String> = []
+            package var sendableWritten: Swift.Bool = false
         }
     }
 

@@ -6,32 +6,20 @@
     import File_System
     import JSON
     import Process
+    import Product_Macro
     package import Rule
     import Rule_Composition
     import Rule_Fork
 
     extension Rule.Application.Fork {
         // UNFROZEN: the command will gain options.
+        @Memberwise
         package struct Surface: Sendable, Command::Command.`Protocol` {
-            package var directories: [Swift.String]
-            package var work: Swift.String
-            package var output: Swift.String
-            package var inventory: Swift.String
-            package var tag: Swift.String
-
-            package init(
-                directories: [Swift.String] = [],
-                work: Swift.String = "",
-                output: Swift.String = "",
-                inventory: Swift.String = "",
-                tag: Swift.String = ""
-            ) {
-                self.directories = directories
-                self.work = work
-                self.output = output
-                self.inventory = inventory
-                self.tag = tag
-            }
+            package var directories: [Swift.String] = []
+            package var work: Swift.String = ""
+            package var output: Swift.String = ""
+            package var inventory: Swift.String = ""
+            package var tag: Swift.String = ""
         }
     }
 
@@ -73,9 +61,14 @@
                     kind and the symbol in code, with or without its module: "- missing `Box.value`: reason". For a \
                     module the fork leaves out, "- missing `Box.*`: reason" lists every gap of that kind in it. A \
                     gap that an item lists is written with `listed`; an item of these kinds without a gap is a \
-                    finding of kind `listed`; an item of no gap kind is written as `unchecked`. The exit status is 0 \
-                    when every gap that is missing, different, relationship or spi is listed and every listed item has a \
-                    gap, 1 otherwise, 2 when a fork could not be compared.
+                    finding of kind `listed`; an item of no gap kind is written as `unchecked`. An input that the fork still sends to the \
+                    upstream's engine, or to a framework the upstream used, because a rule.codes package cannot take it yet, \
+                    is an item "- fallback `Module.name`: the input, and the issue" under the same heading. It is no gap and no \
+                    accepted difference: it is written with the kind `fallback`, and a line says that the fork is not finished and \
+                    names each such item. The issue is an open one of a rule.codes package, as owner/name#number or its URL; \
+                    an item without one is a finding. The exit status is 0 \
+                    when every gap that is missing, different, relationship or spi is listed, every listed item has a gap \
+                    and every fallback names its open issue, 1 otherwise, 2 when a fork could not be compared.
                     """
             )
         }
@@ -192,13 +185,14 @@
             let accepted = Rule.Application.Fork.accepted(of: checkout)
             let review = accepted.review(gaps)
             let readme = Rule.Application.Fork.lines(accepted, stale: review.stale, of: subject)
+            let unfinished = try await Rule.Application.Fork.unfinished(accepted, of: subject, inventory: inventory, tool: "surface")
             print(
                 "rule codes fork surface: \(subject.repository): \(review.unlisted.count) gaps not listed in the README, "
                     + "\(review.stale.count) listed without a gap, \(accepted.unchecked.count) README differences not checked"
             )
-            let failed = review.unlisted.contains { $0.kind != .added } || !review.stale.isEmpty
+            let failed = review.unlisted.contains { $0.kind != .added } || !review.stale.isEmpty || unfinished.failed
             let written = gaps.map { $0.json(of: subject, in: review).serialize() + "\n" }.joined()
-            return (written + readme, work, failed)
+            return (written + readme + unfinished.lines, work, failed)
         }
 
         static func side(of directory: Swift.String, roots: [Swift.String]) throws(Rule::Rule.Error) -> Rule::Rule.Fork.Surface.Side {

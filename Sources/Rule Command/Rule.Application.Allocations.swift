@@ -6,39 +6,21 @@
     import JSON
     import Object_Code
     import Process
+    import Product_Macro
     package import Rule
     import Rule_Counted
 
     extension Rule.Application {
+        @Memberwise
         package struct Allocations: Sendable, Command::Command.`Protocol` {
-            package var build: Swift.String
-            package var lines: Swift.Bool
-            package var all: Swift.Bool
-            package var check: Swift.Bool
-            package var count: Swift.Bool
-            package var json: Swift.Bool
-            package var path: Swift.String
-            package var limit: Swift.Int
-
-            package init(
-                build: Swift.String = ".build",
-                lines: Swift.Bool = false,
-                all: Swift.Bool = false,
-                check: Swift.Bool = false,
-                count: Swift.Bool = false,
-                json: Swift.Bool = false,
-                path: Swift.String = "",
-                limit: Swift.Int = Rule::Rule.Counted.Suite.limit
-            ) {
-                self.build = build
-                self.lines = lines
-                self.all = all
-                self.check = check
-                self.count = count
-                self.json = json
-                self.path = path
-                self.limit = limit
-            }
+            package var build: Swift.String = ".build"
+            package var lines: Swift.Bool = false
+            package var all: Swift.Bool = false
+            package var check: Swift.Bool = false
+            package var count: Swift.Bool = false
+            package var json: Swift.Bool = false
+            package var path: Swift.String = ""
+            package var limit: Swift.Int = Rule::Rule.Counted.Suite.limit
         }
     }
 

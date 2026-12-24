@@ -122,6 +122,10 @@
             let suite = Rule.Composition.suite(of: "optics", cases: [(module: "A_Tests", cases: found), (module: "B_Tests", cases: found)])
             #expect(suite.contains("final class A_Tests_SharedTests: XCTest::XCTestCase {\n"))
             #expect(suite.contains("final class B_Tests_SharedTests: XCTest::XCTestCase {\n"))
+            let own = [Rule.Composition.Case(name: "LensTests", tests: [])]
+            let forwarded = Rule.Composition.forwarded([(module: "A_Tests", cases: found + own), (module: "B_Tests", cases: found)])
+            #expect(forwarded.map(\.name) == ["A_Tests_SharedTests", "LensTests", "B_Tests_SharedTests"])
+            #expect(forwarded.map(\.module) == ["A_Tests", "A_Tests", "B_Tests"])
         }
 
         @Test func `a class that inherits from itself through another is no case`() {

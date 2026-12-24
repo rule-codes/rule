@@ -7,39 +7,21 @@
     import Git_Client
     import JSON
     import Process
+    import Product_Macro
     package import Rule
     import Rule_Composition
 
     extension Rule.Application {
+        @Memberwise
         package struct Tag: Sendable, Command::Command.`Protocol` {
-            package var repositories: [Swift.String]
-            package var version: Swift.String
-            package var into: Swift.String
-            package var ready: Swift.String
-            package var closed: Swift.Bool
+            package var repositories: [Swift.String] = []
+            package var version: Swift.String = ""
+            package var into: Swift.String = "tag"
+            package var ready: Swift.String = ""
+            package var closed: Swift.Bool = false
             package var timeout: Swift.Int?
-            package var sweep: Swift.Bool
-            package var checks: Swift.String
-
-            package init(
-                repositories: [Swift.String] = [],
-                version: Swift.String = "",
-                into: Swift.String = "tag",
-                ready: Swift.String = "",
-                closed: Swift.Bool = false,
-                timeout: Swift.Int? = nil,
-                sweep: Swift.Bool = false,
-                checks: Swift.String = ""
-            ) {
-                self.repositories = repositories
-                self.version = version
-                self.into = into
-                self.ready = ready
-                self.closed = closed
-                self.timeout = timeout
-                self.sweep = sweep
-                self.checks = checks
-            }
+            package var sweep: Swift.Bool = false
+            package var checks: Swift.String = ""
         }
     }
 

@@ -1,32 +1,24 @@
 #if Command
+    import Product_Macro
     package import Rule
     import SwiftParser
     import SwiftSyntax
 
     extension Rule.Readme {
+        @Memberwise
         package struct Manifest: Sendable, Hashable {
+            @Default([])
             package let products: [Product]
+            @Default([])
             package let traits: [Swift.String]
+            @Default([])
             package let enabled: [Swift.String]
+            @Default([])
             package let platforms: [Swift.String]
+            @Default([])
             package let supports: [Swift.String]
+            @Default([])
             package let sources: [Swift.String]
-
-            package init(
-                products: [Product] = [],
-                traits: [Swift.String] = [],
-                enabled: [Swift.String] = [],
-                platforms: [Swift.String] = [],
-                supports: [Swift.String] = [],
-                sources: [Swift.String] = []
-            ) {
-                self.products = products
-                self.traits = traits
-                self.enabled = enabled
-                self.platforms = platforms
-                self.supports = supports
-                self.sources = sources
-            }
         }
     }
 

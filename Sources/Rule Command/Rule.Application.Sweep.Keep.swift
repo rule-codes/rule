@@ -2,32 +2,18 @@
     package import Command
     import Console
     import Process
+    import Product_Macro
     package import Rule
 
     extension Rule.Application.Sweep {
+        @Memberwise
         package struct Keep: Sendable, Command::Command.`Protocol` {
-            package var directory: Swift.String
-            package var branch: Swift.String
-            package var message: Swift.String
-            package var body: Swift.String
-            package var name: Swift.String
-            package var email: Swift.String
-
-            package init(
-                directory: Swift.String = "work/sweeps",
-                branch: Swift.String = "sweeps",
-                message: Swift.String = "",
-                body: Swift.String = "",
-                name: Swift.String = "Coen ten Thije Boonkkamp",
-                email: Swift.String = "coen@coenttb.com"
-            ) {
-                self.directory = directory
-                self.branch = branch
-                self.message = message
-                self.body = body
-                self.name = name
-                self.email = email
-            }
+            package var directory: Swift.String = "work/sweeps"
+            package var branch: Swift.String = "sweeps"
+            package var message: Swift.String = ""
+            package var body: Swift.String = ""
+            package var name: Swift.String = "Coen ten Thije Boonkkamp"
+            package var email: Swift.String = "coen@coenttb.com"
         }
     }
 

@@ -63,6 +63,27 @@
             }
 
             @Test
+            func `a test that Linux runs through the composition is named as its own package names it, and another repository's is left out`() {
+                let log = """
+                    Test Case 'URLBoxTests.testInvalidValues' started at 2026-12-24 18:36:52.309
+                    Test Case 'URLBoxTests.testInvalidValues' started at 2026-12-24 18:36:52.309
+                    /w/fleet/coder/Tests/CoderTests/URLBoxTests.swift:64: error: URLBoxTests.testInvalidValues : XCTAssertNil failed: "a"
+                    Test Case 'URLBoxTests.testInvalidValues' failed (0.002 seconds)
+                    <EXPR>:0: error: URLBoxTests.testInvalidValues : threw error "URLBoxTests.testInvalidValues failed"
+                    Test Case 'URLBoxTests.testInvalidValues' failed (0.002 seconds)
+                    Test Case 'OtherTests.testElse' started at 2026-12-24 18:36:52.309
+                    Test Case 'OtherTests.testElse' failed (0.002 seconds)
+                    """
+                let unpassed = Run.unpassed(
+                    in: log,
+                    reports: [],
+                    of: ["coder__package_.URLBoxTests/testInvalidValues"],
+                    forwarded: ["coder__package_.URLBoxTests": "CoderTests.URLBoxTests"]
+                )
+                #expect(unpassed == [.init(test: "CoderTests.URLBoxTests/testInvalidValues", outcome: .failed, reason: "XCTAssertNil failed: \"a\"")])
+            }
+
+            @Test
             func `a failure in a shared run without a report is told of the repository that owns the test`() {
                 let told = Run.told(by: "✘ Test a() failed after 0.1 seconds with 1 issue.\n", among: Self.chunk, listed: Self.listed, fleet: "/w/fleet")
                 #expect(told.keys.sorted() == ["alpha"])

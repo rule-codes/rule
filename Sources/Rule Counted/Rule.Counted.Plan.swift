@@ -1,30 +1,16 @@
 #if Command
+    import Product_Macro
     package import Rule
 
     extension Rule.Counted {
+        @Memberwise
         package struct Plan: Sendable, Hashable {
             package var values: [Value]
             package var calls: [Call]
             package var refusals: [Refusal]
-            package var imports: [Swift.String]
-            package var growth: [Growth]
-            package var unsized: [Refusal]
-
-            package init(
-                values: [Value],
-                calls: [Call],
-                refusals: [Refusal],
-                imports: [Swift.String] = [],
-                growth: [Growth] = [],
-                unsized: [Refusal] = []
-            ) {
-                self.values = values
-                self.calls = calls
-                self.refusals = refusals
-                self.imports = imports
-                self.growth = growth
-                self.unsized = unsized
-            }
+            package var imports: [Swift.String] = []
+            package var growth: [Growth] = []
+            package var unsized: [Refusal] = []
         }
     }
 

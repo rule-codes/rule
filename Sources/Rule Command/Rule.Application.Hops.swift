@@ -5,29 +5,17 @@
     import JSON
     import Object_Code
     import Process
+    import Product_Macro
     package import Rule
 
     extension Rule.Application {
+        @Memberwise
         package struct Hops: Sendable, Command::Command.`Protocol` {
-            package var build: Swift.String
-            package var lines: Swift.Bool
-            package var all: Swift.Bool
-            package var check: Swift.Bool
-            package var json: Swift.Bool
-
-            package init(
-                build: Swift.String = ".build",
-                lines: Swift.Bool = false,
-                all: Swift.Bool = false,
-                check: Swift.Bool = false,
-                json: Swift.Bool = false
-            ) {
-                self.build = build
-                self.lines = lines
-                self.all = all
-                self.check = check
-                self.json = json
-            }
+            package var build: Swift.String = ".build"
+            package var lines: Swift.Bool = false
+            package var all: Swift.Bool = false
+            package var check: Swift.Bool = false
+            package var json: Swift.Bool = false
         }
     }
 

@@ -1,0 +1,59 @@
+# rule for macOS (Apple silicon), built from each push to main on GitHub's hosted Xcode image and kept gzipped, as
+# rule-macos-arm64.gz.
+# The assets of the release `build`, so that a session without a built rule downloads one:
+#   https://github.com/rule-codes/rule/releases/download/build/rule-linux-x86_64
+# Each platform's asset has a list beside it, rule-<platform>.commits: the commits of main up to the one the asset
+# was built from, newest first. An installed rule reads that list to see whether it is behind, and then replaces
+# itself with the asset (`rule version` says how). No workflow reads what another published.
+
+name: Release macOS
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+# Pushes come more often than a build takes: a push that stopped the running build would let no build end. So a running
+# build ends, and only the newest push waits. Each platform is a workflow of its own: a push that replaces a waiting
+# build of one platform leaves the runs of the other two as they are, and each passes or fails by itself.
+concurrency:
+  group: release-macos
+  cancel-in-progress: false
+
+jobs:
+  # rule for macOS, which the Mac's installed rule follows. A release build on Xcode's toolchain; macOS holds the
+  # standard library.
+  macos:
+    if: ${{ !github.event.repository.private }}
+    name: rule for macOS
+    runs-on: xcode-27
+    timeout-minutes: 90
+    env:
+      XCODE_VERSION: "27.3"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - name: Xcode
+        run: sudo xcode-select -s "/Applications/Xcode_${XCODE_VERSION}.app"
+      - name: Build rule
+        run: |
+          test "$(uname -m)" = arm64
+          swift --version
+          swift build --enable-all-traits -c release --product rule
+          mkdir -p "$RUNNER_TEMP/out"
+          cp "$(swift build --enable-all-traits -c release --show-bin-path)/rule" "$RUNNER_TEMP/out/rule-macos-arm64"
+          "$RUNNER_TEMP/out/rule-macos-arm64" version | tee /dev/stderr | grep -q "^rule $GITHUB_SHA"
+          "$RUNNER_TEMP/out/rule-macos-arm64" codes sweep --help > /dev/null
+      - name: Publish it
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gzip -9 -c "$RUNNER_TEMP/out/rule-macos-arm64" > "$RUNNER_TEMP/out/rule-macos-arm64.gz"
+          gh release upload build "$RUNNER_TEMP/out/rule-macos-arm64.gz" --clobber
+          git rev-list HEAD > "$RUNNER_TEMP/out/rule-macos-arm64.commits"
+          gh release upload build "$RUNNER_TEMP/out/rule-macos-arm64.commits" --clobber

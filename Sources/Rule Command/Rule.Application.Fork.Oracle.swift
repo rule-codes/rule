@@ -8,6 +8,7 @@
     import Package_Manager
     import Package_Manager_Model
     import Process
+    import Product_Macro
     package import Rule
     import Rule_Composition
     import Rule_Fork
@@ -15,26 +16,13 @@
     import Rule_Sweep
 
     extension Rule.Application.Fork {
+        @Memberwise
         package struct Oracle: Sendable, Command::Command.`Protocol` {
-            package var directories: [Swift.String]
-            package var work: Swift.String
-            package var output: Swift.String
-            package var inventory: Swift.String
-            package var comparison: Swift.String
-
-            package init(
-                directories: [Swift.String] = [],
-                work: Swift.String = "",
-                output: Swift.String = "",
-                inventory: Swift.String = "",
-                comparison: Swift.String = ""
-            ) {
-                self.directories = directories
-                self.work = work
-                self.output = output
-                self.inventory = inventory
-                self.comparison = comparison
-            }
+            package var directories: [Swift.String] = []
+            package var work: Swift.String = ""
+            package var output: Swift.String = ""
+            package var inventory: Swift.String = ""
+            package var comparison: Swift.String = ""
         }
     }
 
@@ -65,8 +53,13 @@
                     starts with the gap's kind and its subject in code: "- test `Suite.name`: reason" (a target's \
                     name, a test file or its directory, a test or its suite; `run` with any subject). A gap that an \
                     item lists is written with `listed`; an item of these kinds without a gap is a finding of kind \
-                    `listed`; an item of no gap kind is written as `unchecked`. The exit status is 0 when every gap \
-                    is listed and every listed item has a gap, 1 otherwise, 2 when the oracle could not run.
+                    `listed`; an item of no gap kind is written as `unchecked`. An input that the fork still sends to the \
+                    upstream's engine, or to a framework the upstream used, because a rule.codes package cannot take it yet, \
+                    is an item "- fallback `Module.name`: the input, and the issue" under the same heading. It is no gap and no \
+                    accepted difference: it is written with the kind `fallback`, and a line says that the fork is not finished and \
+                    names each such item. The issue is an open one of a rule.codes package, as owner/name#number or its URL; \
+                    an item without one is a finding. The exit status is 0 when every gap \
+                    is listed, every listed item has a gap and every fallback names its open issue, 1 otherwise, 2 when the oracle could not run.
                     """
             )
         }
@@ -232,6 +225,7 @@
                 print("\(gap.kind.rawValue)\(gap.round > 0 ? " (build \(gap.round))" : "")\(listed):\(place) \(gap.message)")
             }
             let readme = Rule.Application.Fork.lines(accepted, stale: review.stale, of: subject)
+            let unfinished = try await Rule.Application.Fork.unfinished(accepted, of: subject, inventory: inventory, tool: "oracle")
             let count = Rule::Rule.Fork.Oracle.Count(reports: reports, upstream: targets.theirs)
             print(
                 "rule codes fork oracle: \(repository)@\(revision.prefix(12)) against \(upstream) \(matches): "
@@ -242,7 +236,7 @@
                     + "\(accepted.unchecked.count) README differences not checked"
             )
             let written = gaps.map { $0.json(of: subject, in: review).serialize() + "\n" }.joined()
-            return (written + readme, work, !review.unlisted.isEmpty || !review.stale.isEmpty)
+            return (written + readme + unfinished.lines, work, !review.unlisted.isEmpty || !review.stale.isEmpty || unfinished.failed)
         }
 
         private func original(of repository: Swift.String) async -> Rule::Rule.Fork.Oracle.Original? {

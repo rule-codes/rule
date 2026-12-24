@@ -7,33 +7,19 @@
     import Git_Client
     import JSON
     import Process
+    import Product_Macro
     package import Rule
     import Rule_Sweep
 
     extension Rule.Application.Sweep {
+        @Memberwise
         package struct Push: Sendable, Command::Command.`Protocol` {
-            package var work: Swift.String
-            package var heads: Swift.String
-            package var site: Swift.String
-            package var message: Swift.String
-            package var name: Swift.String
-            package var email: Swift.String
-
-            package init(
-                work: Swift.String = "work",
-                heads: Swift.String = "",
-                site: Swift.String = "https://github.com",
-                message: Swift.String = "",
-                name: Swift.String = "Coen ten Thije Boonkkamp",
-                email: Swift.String = "coen@coenttb.com"
-            ) {
-                self.work = work
-                self.heads = heads
-                self.site = site
-                self.message = message
-                self.name = name
-                self.email = email
-            }
+            package var work: Swift.String = "work"
+            package var heads: Swift.String = ""
+            package var site: Swift.String = "https://github.com"
+            package var message: Swift.String = ""
+            package var name: Swift.String = "Coen ten Thije Boonkkamp"
+            package var email: Swift.String = "coen@coenttb.com"
         }
     }
 

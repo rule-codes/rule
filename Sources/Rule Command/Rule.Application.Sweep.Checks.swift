@@ -7,6 +7,7 @@
     import Package_Manager
     import Package_Manager_Model
     import Process
+    import Product_Macro
     package import Rule
     import Rule_Composition
     import Rule_Counted
@@ -15,35 +16,16 @@
 
     extension Rule.Application.Sweep {
         // UNFROZEN: the command will gain options.
+        @Memberwise
         package struct Checks: Sendable, Command::Command.`Protocol` {
-            package var shard: Swift.Int
-            package var work: Swift.String
-            package var rule: Swift.String
-            package var hidden: Swift.Bool
-            package var census: Swift.String
-            package var run: Swift.String
-            package var deadline: Swift.Int
-            package var image: Swift.String
-
-            package init(
-                shard: Swift.Int = 1,
-                work: Swift.String = "work",
-                rule: Swift.String = "",
-                hidden: Swift.Bool = false,
-                census: Swift.String = "",
-                run: Swift.String = "",
-                deadline: Swift.Int = 18000,
-                image: Swift.String = ""
-            ) {
-                self.shard = shard
-                self.work = work
-                self.rule = rule
-                self.hidden = hidden
-                self.census = census
-                self.run = run
-                self.deadline = deadline
-                self.image = image
-            }
+            package var shard: Swift.Int = 1
+            package var work: Swift.String = "work"
+            package var rule: Swift.String = ""
+            package var hidden: Swift.Bool = false
+            package var census: Swift.String = ""
+            package var run: Swift.String = ""
+            package var deadline: Swift.Int = 18000
+            package var image: Swift.String = ""
         }
     }
 
