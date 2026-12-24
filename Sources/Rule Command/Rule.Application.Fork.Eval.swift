@@ -14,9 +14,11 @@
         package struct Eval: Sendable, Command::Command.`Protocol` {
             package var directory: [Swift.String] = []
             package var revision: Swift.String = ""
-            package var suite: Swift.String = ""
             package var work: Swift.String = ""
+            package var output: Swift.String = ""
             package var inventory: Swift.String = ""
+            package var comparison: Swift.String = ""
+            package var minutes: Swift.Int = 40
         }
     }
 
@@ -24,18 +26,25 @@
         package static var configuration: Command::Command.Configuration {
             .init(
                 name: "eval",
-                abstract: "Build, test and time a fork at one revision, and print one JSON report.",
+                abstract: "Measure the speed of a fork beside its untouched original, in one run.",
                 discussion: """
                     Run it on the checkout of a fork (default: the current directory), with --revision for a commit \
-                    other than HEAD, such as the untouched upstream commit before gutting. It clones the checkout \
-                    into the work directory, so the checkout is not touched. It builds in release, runs the tests, \
-                    runs each executable target of the manifest whose name has "benchmark" or whose path is under \
-                    Benchmarks, and with --suite runs a package of its own benchmarks against the fork: the package \
-                    depends on the fork by .package(path: "../fork") and each executable of it prints one JSON object \
-                    per measure, {"name": …, "unit": …, "value": …}. The same suite runs against any revision. The \
-                    report names the fork, the commit, the platform, the fork's own declarations and lines, each \
-                    step with its seconds and, for tests, their number, and each measure the suite printed. The exit \
-                    status is 0 when every step passed, 1 when one failed, and 2 when the fork could not be measured.
+                    other than HEAD. It clones the checkout and the original, at the baseline that rule.codes' \
+                    inventory states, into the work directory, builds both in release and gives both one load. The \
+                    load is the first of these that gives a measure on both sides: the original's own benchmark \
+                    targets, on package-benchmark, on swift-collections-benchmark or plain executables; a package \
+                    of benchmarks that the fork holds in the folder Benchmarks and the original does not, which \
+                    names the fork by .package(path: "../"); the original's test suites, which is a weak load. Each \
+                    benchmark or suite is a process of its own, so its counts are its own; what a process costs \
+                    that runs nothing is taken off. Measured are the allocations, the instructions, and the CPU \
+                    and wall time. The instructions are counted by the system where it can, else on Linux by \
+                    valgrind where it is installed; a program that valgrind cannot run has none. A task of \
+                    swift-collections-benchmark has its instructions counted only where its time is worse than \
+                    the original's by a fifth or census holds a count of it. A gap is a count of \
+                    allocations or instructions more than 5% above the original's; time is shown and never judged. \
+                    A count whose ratio to the original is more than 5% above the lowest one that census holds \
+                    (--comparison) is named as worse than reached. --output takes the measures as one JSON object. \
+                    The exit status is 0 when something was measured, with or without gaps, and 2 when nothing was.
                     """
             )
         }
@@ -49,22 +58,34 @@
                     help: .init(abstract: "The commit to measure (default: HEAD).")
                 )
                 Command::Command.Option(
-                    \.suite,
-                    name: .long(.literal("suite")),
-                    placeholder: "directory",
-                    help: .init(abstract: "A package of benchmarks against the fork at ../fork.")
-                )
-                Command::Command.Option(
                     \.work,
                     name: .long(.literal("work")),
                     placeholder: "directory",
-                    help: .init(abstract: "Where each fork gets a directory for its clone (default: under TMPDIR).")
+                    help: .init(abstract: "Where each fork gets a directory for both sides (default: under TMPDIR).")
+                )
+                Command::Command.Option(
+                    \.output,
+                    name: .long(.literal("output")),
+                    placeholder: "file",
+                    help: .init(abstract: "The file the measures are written to, as one JSON object.")
                 )
                 Command::Command.Option(
                     \.inventory,
                     name: .long(.literal("inventory")),
                     placeholder: "path",
                     help: .init(abstract: Rule.Inventory.help)
+                )
+                Command::Command.Option(
+                    \.comparison,
+                    name: .long(.literal("comparison")),
+                    placeholder: "path",
+                    help: .init(abstract: "A local copy of census's comparison of the fork with its original (default: fetched from rule.codes).")
+                )
+                Command::Command.Option(
+                    \.minutes,
+                    name: .long(.literal("minutes")),
+                    placeholder: "count",
+                    help: .init(abstract: "How long it may take; a benchmark not reached by then is named as not measured (default: 40).")
                 )
                 Command::Command.Positional<Self, Swift.String>.Many(
                     \.directory,
@@ -79,9 +100,10 @@
         package mutating func run() async throws(Rule::Rule.Error) {
             let checkout = directory.first ?? "."
             do throws(Rule::Rule.Error) {
-                let report = try await measure(checkout)
-                print(report.json.serialize())
-                Process.Exit.normal(report.green ? 0 : 1)
+                let (eval, worse) = try await measure(checkout)
+                if !output.isEmpty { try Rule.Application.Compose.write(eval.json.serialize() + "\n", at: output) }
+                for line in Self.lines(of: eval, worse: worse) { print(line) }
+                Process.Exit.normal(eval.measures.isEmpty ? 2 : 0)
             } catch {
                 print("rule codes fork eval: \(checkout): not measured: \(error)")
                 Process.Exit.normal(2)
@@ -90,74 +112,83 @@
     }
 
     extension Rule.Application.Fork.Eval {
-        private func measure(_ directory: Swift.String) async throws(Rule::Rule.Error) -> Rule::Rule.Fork.Eval {
-            var (subject, checkout) = try await Rule.Application.Fork.subject(of: directory, inventory: inventory)
-            let work = try Rule.Application.Fork.work(self.work, tool: "eval", for: subject.repository)
-            let clone = "\(work)/fork"
-            Rule.Application.Sweep.remove(clone)
-            try await Self.git(["clone", "--quiet", checkout, clone])
-            if !revision.isEmpty { try await Self.git(["-C", clone, "checkout", "--quiet", revision, "--"]) }
-            subject.revision = try await Self.git(["-C", clone, "rev-parse", "HEAD"]).trimmingWhitespace
-            let own = Rule::Rule.Fork.Own(files: try Rule.Application.Fork.Own.sources(of: clone))
-            var steps: [Rule::Rule.Fork.Eval.Step] = []
-            steps.append(await Self.step("build", ["swift", "build", "-c", "release", "--package-path", clone]).step)
-            if steps.allSatisfy(\.passed) {
-                var tested = await Self.step("test", ["swift", "test", "-c", "release", "--package-path", clone])
-                tested.step.tests = Rule::Rule.Fork.Eval.Step.tests(in: tested.output)
-                steps.append(tested.step)
-                let manifest = try Rule::Rule.Composition.text(at: try Rule.Application.Compose.path("\(clone)/Package.swift"))
-                for name in Rule::Rule.Fork.Eval.benchmarks(in: manifest) {
-                    steps.append(await Self.step("benchmark \(name)", ["swift", "run", "-c", "release", "--package-path", clone, name]).step)
-                }
-            }
-            var measures: [Rule::Rule.Fork.Eval.Measure] = []
-            if !suite.isEmpty, steps.allSatisfy(\.passed) {
-                let copy = "\(work)/suite"
-                try await Rule.Application.Conformances.copy(try Rule.Application.Conformances.absolute(suite), to: copy, build: ".build")
-                let manifest = try Rule::Rule.Composition.text(at: try Rule.Application.Compose.path("\(copy)/Package.swift"))
-                for name in Rule::Rule.Fork.Eval.executables(in: manifest) {
-                    let ran = await Self.step("suite \(name)", ["swift", "run", "-c", "release", "--package-path", copy, name])
-                    steps.append(ran.step)
-                    measures += Rule::Rule.Fork.Eval.Measure.all(in: ran.output)
-                }
-            }
-            return .init(
-                subject: subject,
-                platform: Rule.Application.Compose.platformName,
-                declarations: own.declarations.count,
-                lines: own.lines,
-                steps: steps,
-                measures: measures
-            )
+        static func lines(
+            of eval: Rule::Rule.Fork.Eval,
+            worse: [(measure: Rule::Rule.Fork.Eval.Measure, reached: Swift.Int)]
+        ) -> [Swift.String] {
+            let judged = eval.measures.filter(\.metric.judged)
+            let head =
+                "rule codes fork eval: \(eval.subject.repository)@\(eval.subject.revision.prefix(12)) beside \(eval.subject.upstream) "
+                + "\(eval.subject.matches) on \(eval.platform), under \(eval.load.said): \(judged.count) counts of "
+                + "\(Swift.Set(eval.measures.map(\.suite)).count) benchmarks, \(eval.gaps.count) gaps, \(worse.count) worse than reached, "
+                + "\(eval.unmeasured.count) not measured, in \(eval.seconds) s"
+            return worse.map { "worse than reached (\(Rule::Rule.Fork.Eval.Measure.times($0.reached))): \($0.measure.said)" }
+                + eval.gaps.map { "gap: \($0.said)" }
+                + eval.unmeasured.map { "not measured: \($0.suite): \($0.reason)" }
+                + [head]
         }
 
-        @discardableResult
-        private static func git(_ arguments: [Swift.String]) async throws(Rule::Rule.Error) -> Swift.String {
-            let result = try await Rule.Application.Sweep.Lint.run(["git"] + arguments)
-            guard result.code == 0 else { throw .repository("git \(arguments.joined(separator: " ")) failed: \(result.err)") }
-            return result.out
-        }
-
-        private static func step(
-            _ name: Swift.String,
-            _ program: [Swift.String]
-        ) async -> (step: Rule::Rule.Fork.Eval.Step, output: Swift.String) {
+        private func measure(
+            _ directory: Swift.String
+        ) async throws(Rule::Rule.Error) -> (eval: Rule::Rule.Fork.Eval, worse: [(measure: Rule::Rule.Fork.Eval.Measure, reached: Swift.Int)]) {
             let clock = ContinuousClock()
             let started = clock.now
-            let result: (code: Swift.Int, out: Swift.String, err: Swift.String)
-            do throws(Rule::Rule.Error) {
-                result = try await Rule.Application.Sweep.Lint.run(program)
-            } catch {
-                result = (127, "", "\(error)")
+            let end = started.advanced(by: .seconds(minutes * 60))
+            var (subject, checkout) = try await Rule.Application.Fork.subject(of: directory, inventory: inventory)
+            guard let baseline = try await Rule.Inventory.obtain(inventory)[subject.repository]?.baseline else {
+                throw .configuration("rule.codes' inventory states no baseline of \(subject.repository)")
             }
-            let seconds = Swift.Int((clock.now - started).components.seconds)
-            return (.init(name: name, passed: result.code == 0, seconds: seconds), result.out + "\n" + result.err)
+            let work = try Rule.Application.Fork.work(self.work, tool: "eval", for: subject.repository)
+            let sides = Sides(work: work, name: Self.name(of: subject.upstream))
+            subject.revision = try await sides.take(checkout, at: revision.isEmpty ? subject.revision : revision, beside: subject.upstream, at: baseline)
+            let platform = Rule.Application.Compose.platformName
+            let stored = await stored(of: subject.repository)
+            let counter = try await Counter(work: work, end: end)
+            var unmeasured: [Rule::Rule.Fork.Eval.Unmeasured] = []
+            for load in Rule::Rule.Fork.Eval.Load.allCases {
+                let reached = Rule::Rule.Fork.Eval.Reached(comparison: stored, on: platform, under: load)
+                let found: Found
+                do throws(Rule::Rule.Error) {
+                    switch load {
+                    case .benchmarks: found = try await sides.benchmarks(counter, reached: reached)
+                    case .package: found = try await sides.package(counter, reached: reached)
+                    case .tests: found = try await sides.tests(subject, counter)
+                    }
+                } catch {
+                    unmeasured.append(.init(suite: load.said, reason: "\(error)"))
+                    continue
+                }
+                unmeasured += found.unmeasured
+                guard !found.measures.isEmpty else { continue }
+                let seconds = Swift.Int((clock.now - started).components.seconds)
+                let eval = Rule::Rule.Fork.Eval(
+                    subject: subject,
+                    baseline: baseline,
+                    platform: platform,
+                    load: load,
+                    seconds: seconds,
+                    measures: found.measures,
+                    unmeasured: unmeasured
+                )
+                return (eval, reached.worse(in: found.measures))
+            }
+            throw .process(unmeasured.map { "\($0.suite): \($0.reason)" }.joined(separator: "; "))
         }
-    }
 
-    extension Swift.String {
-        fileprivate var trimmingWhitespace: Swift.String {
-            Swift.String(drop(while: \.isWhitespace).reversed().drop(while: \.isWhitespace).reversed())
+        private func stored(of repository: Swift.String) async -> JSON {
+            do throws(Rule::Rule.Error) {
+                let location = Rule::Rule.Fork.Oracle.Original.location(of: repository)
+                let text = try await Rule.Inventory.text(comparison, from: location, as: "census's comparison of \(repository)", option: "--comparison")
+                do throws(JSON.Error) { return try JSON.parse(text) } catch { throw .configuration("census's comparison of \(repository) is no JSON: \(error)") }
+            } catch {
+                print("rule codes fork eval: \(error); no count is compared with one that was reached")
+                return .null
+            }
+        }
+
+        static func name(of upstream: Swift.String) -> Swift.String {
+            let last = upstream.split(separator: "/").last.map(Swift.String.init) ?? upstream
+            return last.hasSuffix(".git") ? Swift.String(last.dropLast(4)) : last
         }
     }
 #endif

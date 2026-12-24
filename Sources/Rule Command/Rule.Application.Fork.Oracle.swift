@@ -138,45 +138,17 @@
             let report = "\(work)/xunit.xml"
             let targets = try await Rule.Application.Compose.blocking { () throws(Rule::Rule.Error) in
                 let reports = [report, "\(work)/upstream-xunit.xml"].flatMap { [$0, $0.replacing(".xml", with: "-swift-testing.xml")] }
-                for stale in [package, clone, logs] + reports {
+                for stale in [logs] + reports {
                     Rule.Application.Sweep.remove(stale)
                 }
-                try Rule.Application.Compose.make(package)
                 try Rule.Application.Compose.make(logs)
-                let theirs = try Self.lay(upstream, at: matches, to: clone)
-                let ours = try Self.tests(of: "\(checkout)")
-                let beside = Swift.Set(theirs.map(\.directory).filter { !$0.hasPrefix("Tests/") && $0 != "Tests" })
-                let parents = Swift.Set(beside.compactMap { $0.split(separator: "/").dropLast().first.map(Swift.String.init) })
-                for folder in beside where !folder.contains("/") {
-                    try Rule::Rule.Composition.link(at: "\(package)/\(folder)", to: "\(clone)/\(folder)")
-                }
-                for folder in parents.sorted() {
-                    try Self.lay(folder, of: "\(checkout)", replacing: beside, from: clone, into: package)
-                }
-                let left = Self.left.union(beside).union(parents)
-                for entry in try Rule.Application.Sweep.Graph.entries(of: "\(checkout)") where !left.contains(entry) {
-                    if entry.hasPrefix("Package"), entry.hasSuffix(".swift") {
-                        let text = try Rule::Rule.Composition.text(at: try Rule.Application.Compose.path("\(checkout)/\(entry)"))
-                        try Rule.Application.Compose.write(text, at: "\(package)/\(entry)")
-                    } else {
-                        try Rule::Rule.Composition.link(at: "\(package)/\(entry)", to: "\(checkout)/\(entry)")
-                    }
-                }
-                let own = ours.filter { $0.directory.hasPrefix("Tests/") && !theirs.map(\.name).contains($0.name) }.map(\.directory)
-                let kept = try Self.lay(tests: "\(clone)/Tests", beside: own, of: "\(checkout)", into: "\(package)/Tests")
-                return (theirs: theirs.map(\.name), ours: ours.map(\.name), own: kept, beside: beside)
+                return try Self.lay("\(checkout)", with: upstream, at: matches, clone: clone, into: package)
             }
             var gaps = Rule::Rule.Fork.Oracle.gaps(targets: targets.theirs, declared: targets.ours)
             let tool = Rule.Application.Compose()
             let built = File.Directory(try Rule.Application.Compose.path(package))
-            var roots = [package: "", "\(checkout)": "", "\(clone)/Tests": "Tests"]
-            for folder in targets.beside { roots["\(clone)/\(folder)"] = folder }
-            let folders = targets.beside.union(["Tests"])
-            for directory in targets.own {
-                roots["\(package)/\(directory)"] = "fork/\(directory)"
-                roots["\(checkout)/\(directory)"] = "fork/\(directory)"
-            }
-            let compiled = try await Self.compile(built, at: package, roots: roots, tests: folders, log: "\(logs)/build")
+            let folders = targets.folders
+            let compiled = try await Self.compile(built, at: package, roots: targets.roots(package: package, checkout: "\(checkout)", clone: clone), tests: folders, log: "\(logs)/build")
             gaps += compiled.gaps
             let (aside, number) = (compiled.aside, compiled.builds)
             let run = try await tool.swift(
@@ -249,6 +221,39 @@
         }
 
         static func lay(
+            _ checkout: Swift.String,
+            with upstream: Swift.String,
+            at version: Swift.String,
+            clone: Swift.String,
+            into package: Swift.String
+        ) throws(Rule::Rule.Error) -> Laid {
+            for stale in [package, clone] { Rule.Application.Sweep.remove(stale) }
+            try Rule.Application.Compose.make(package)
+            let theirs = try Self.lay(upstream, at: version, to: clone)
+            let ours = try Self.tests(of: checkout)
+            let beside = Swift.Set(theirs.map(\.directory).filter { !$0.hasPrefix("Tests/") && $0 != "Tests" })
+            let parents = Swift.Set(beside.compactMap { $0.split(separator: "/").dropLast().first.map(Swift.String.init) })
+            for folder in beside where !folder.contains("/") {
+                try Rule::Rule.Composition.link(at: "\(package)/\(folder)", to: "\(clone)/\(folder)")
+            }
+            for folder in parents.sorted() {
+                try Self.lay(folder, of: checkout, replacing: beside, from: clone, into: package)
+            }
+            let left = Self.left.union(beside).union(parents)
+            for entry in try Rule.Application.Sweep.Graph.entries(of: checkout) where !left.contains(entry) {
+                if entry.hasPrefix("Package"), entry.hasSuffix(".swift") {
+                    let text = try Rule::Rule.Composition.text(at: try Rule.Application.Compose.path("\(checkout)/\(entry)"))
+                    try Rule.Application.Compose.write(text, at: "\(package)/\(entry)")
+                } else {
+                    try Rule::Rule.Composition.link(at: "\(package)/\(entry)", to: "\(checkout)/\(entry)")
+                }
+            }
+            let own = ours.filter { $0.directory.hasPrefix("Tests/") && !theirs.map(\.name).contains($0.name) }.map(\.directory)
+            let kept = try Self.lay(tests: "\(clone)/Tests", beside: own, of: checkout, into: "\(package)/Tests")
+            return Laid(theirs: theirs.map(\.name), ours: ours.map(\.name), own: kept, beside: beside)
+        }
+
+        static func lay(
             _ upstream: Swift.String,
             at version: Swift.String,
             to clone: Swift.String,
@@ -315,11 +320,12 @@
             return kept
         }
 
-        private static func compile(
+        static func compile(
             _ directory: File.Directory,
             at package: Swift.String,
             roots: [Swift.String: Swift.String],
             tests: Swift.Set<Swift.String>,
+            options: [Swift.String] = [],
             log: Swift.String
         ) async throws(Rule::Rule.Error) -> (gaps: [Rule::Rule.Fork.Oracle.Gap], aside: [Swift.String], builds: Swift.Int) {
             var gaps: [Rule::Rule.Fork.Oracle.Gap] = []
@@ -330,7 +336,7 @@
                 guard number <= Self.rounds else {
                     throw .process("the tests still do not compile after \(Self.rounds) builds; see \(log)-*.log")
                 }
-                let build = try await Rule.Application.Compose().swift(["build", "--build-tests"], in: directory, log: "\(log)-\(number).log")
+                let build = try await Rule.Application.Compose().swift(["build", "--build-tests"] + options, in: directory, log: "\(log)-\(number).log")
                 var succeeded = false
                 if case .exited(code: 0) = build.status { succeeded = true }
                 switch Rule::Rule.Fork.Oracle.Round(output: build.text, succeeded: succeeded, roots: roots, tests: tests, number: number) {
