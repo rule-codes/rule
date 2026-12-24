@@ -50,6 +50,13 @@
             )
             #expect(findings.count == 2)
         }
+
+        @Test
+        func `a finding stands at the pointer's type, where a fork's signature of its upstream passes`() {
+            let source = "public func withBytes<R>(_ body: (UnsafeRawBufferPointer) throws -> R) rethrows -> R { fatalError() }"
+            let columns = `Lint.Rule Tests`.`unsafe pointer in public signature Tests`.findings(source).map(\.location.column)
+            #expect(columns == [35])
+        }
     }
 
     extension `Lint.Rule Tests`.`unsafe pointer in public signature Tests`.`Edge Case` {

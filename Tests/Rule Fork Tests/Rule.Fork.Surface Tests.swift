@@ -130,6 +130,19 @@
             #expect(Surface.gaps(upstream: main, fork: main, sides: Self.mixed).isEmpty)
         }
 
+        @Test func `a function that takes or returns an async function is not async itself`() {
+            for declaration in [
+                "func use(_ body: @Sendable (Int) async throws -> Int) throws",
+                "func use(_ body: (Int, () async -> Int) async -> Int) -> Int",
+                "func make() -> () async -> Int",
+            ] {
+                let plain = [Self.graph([Self.function(declaration)])]
+                #expect(Surface.gaps(upstream: plain, fork: plain, sides: Self.mixed).isEmpty)
+            }
+            let both = [Self.graph([Self.function("func use(_ body: () async -> Int) async -> () -> Int")])]
+            #expect(Surface.gaps(upstream: both, fork: both, sides: Self.mixed).map(\.message) == ["the declaration differs"])
+        }
+
         @Test func `a stored var equals a property to get and set, and not one to get only`() {
             let stored = [Self.graph([Self.value("var value: Int")])]
             #expect(Surface.gaps(upstream: stored, fork: [Self.graph([Self.value("var value: Int { get set }")])]).isEmpty)

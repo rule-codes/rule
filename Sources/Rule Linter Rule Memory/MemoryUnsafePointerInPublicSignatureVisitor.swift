@@ -18,11 +18,14 @@
     }
 
     internal func memoryNamesUnsafePointer(_ node: some SyntaxProtocol) -> Swift::Bool {
-        for token in node.tokens(viewMode: .sourceAccurate) {
-            guard case .identifier(let name) = token.tokenKind else { continue }
-            if name.hasPrefix("Unsafe"), name.hasSuffix("Pointer") { return true }
+        memoryUnsafePointer(in: node) != nil
+    }
+
+    internal func memoryUnsafePointer(in node: some SyntaxProtocol) -> TokenSyntax? {
+        node.tokens(viewMode: .sourceAccurate).first { token in
+            guard case .identifier(let name) = token.tokenKind else { return false }
+            return name.hasPrefix("Unsafe") && name.hasSuffix("Pointer")
         }
-        return false
     }
 
     internal func memoryAccess(_ modifiers: DeclModifierListSyntax) -> Swift::String? {
@@ -104,38 +107,36 @@
 
         private static func flagged(_ node: Syntax) -> AbsolutePosition?? {
             if let function = node.as(FunctionDeclSyntax.self) {
-                return check(node, modifiers: function.modifiers, signature: [Syntax(function.signature)], at: function.name)
+                return check(node, modifiers: function.modifiers, signature: [Syntax(function.signature)])
             }
             if let initializer = node.as(InitializerDeclSyntax.self) {
                 return check(
                     node,
                     modifiers: initializer.modifiers,
-                    signature: [Syntax(initializer.signature)],
-                    at: initializer.initKeyword
+                    signature: [Syntax(initializer.signature)]
                 )
             }
             if let subscriptDecl = node.as(SubscriptDeclSyntax.self) {
                 return check(
                     node,
                     modifiers: subscriptDecl.modifiers,
-                    signature: [Syntax(subscriptDecl.parameterClause), Syntax(subscriptDecl.returnClause)],
-                    at: subscriptDecl.subscriptKeyword
+                    signature: [Syntax(subscriptDecl.parameterClause), Syntax(subscriptDecl.returnClause)]
                 )
             }
             if let variable = node.as(VariableDeclSyntax.self) {
                 let types = variable.bindings.compactMap { $0.typeAnnotation.map(Syntax.init) }
-                return check(node, modifiers: variable.modifiers, signature: types, at: variable.bindingSpecifier)
+                return check(node, modifiers: variable.modifiers, signature: types)
             }
             if let alias = node.as(TypeAliasDeclSyntax.self) {
-                return check(node, modifiers: alias.modifiers, signature: [Syntax(alias.initializer)], at: alias.name)
+                return check(node, modifiers: alias.modifiers, signature: [Syntax(alias.initializer)])
             }
             if let enumCase = node.as(EnumCaseDeclSyntax.self) {
                 guard let enumDecl = enumCase.parent?.parent?.parent?.parent?.as(EnumDeclSyntax.self),
                     memoryIsEffectivelyPublic(Syntax(enumDecl), modifiers: enumDecl.modifiers),
                     !memoryDeclaresPointerContract(node),
-                    memoryNamesUnsafePointer(enumCase)
+                    let pointer = memoryUnsafePointer(in: enumCase)
                 else { return .some(nil) }
-                return enumCase.caseKeyword.positionAfterSkippingLeadingTrivia
+                return pointer.positionAfterSkippingLeadingTrivia
             }
             return nil
         }
@@ -143,14 +144,13 @@
         private static func check(
             _ node: Syntax,
             modifiers: DeclModifierListSyntax,
-            signature: [Syntax],
-            at token: TokenSyntax
+            signature: [Syntax]
         ) -> AbsolutePosition? {
             guard memoryIsEffectivelyPublic(node, modifiers: modifiers),
                 !memoryDeclaresPointerContract(node),
-                signature.contains(where: { memoryNamesUnsafePointer($0) })
+                let pointer = signature.lazy.compactMap({ memoryUnsafePointer(in: $0) }).first
             else { return nil }
-            return token.positionAfterSkippingLeadingTrivia
+            return pointer.positionAfterSkippingLeadingTrivia
         }
     }
 #endif
