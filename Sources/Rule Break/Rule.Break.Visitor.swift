@@ -8,6 +8,7 @@
             let file: Swift.String
             let converter: SourceLocationConverter
             var breaks: [Rule.Break] = []
+            var seen: [Swift.String: Swift.Int] = [:]
 
             init(file: Swift.String, converter: SourceLocationConverter) {
                 self.file = file
@@ -21,16 +22,23 @@
             override func visit(_: FunctionParameterClauseSyntax) -> SyntaxVisitorContinueKind { .skipChildren }
 
             override func visit(_ node: FunctionCallExprSyntax) -> SyntaxVisitorContinueKind {
-                Self.asserts.contains(Self.name(node)) ? .skipChildren : .visitChildren
+                if Self.name(node) == "precondition" {
+                    if let condition = node.arguments.first { walk(condition) }
+                    return .skipChildren
+                }
+                return Self.asserts.contains(Self.name(node)) || Self.traps.contains(Self.name(node)) || Self.isSpeed(node)
+                    ? .skipChildren : .visitChildren
             }
 
             override func visit(_ node: IfConfigClauseSyntax) -> SyntaxVisitorContinueKind {
-                if let elements = node.elements { walk(elements) }
+                if let elements = node.elements, !Self.isDebugOnly(node) { walk(elements) }
                 return .skipChildren
             }
 
             override func visit(_ node: InfixOperatorExprSyntax) -> SyntaxVisitorContinueKind {
-                if let sign = node.operator.as(BinaryOperatorExprSyntax.self)?.operator.text, let shifted = Self.shifted[sign] {
+                if let sign = node.operator.as(BinaryOperatorExprSyntax.self)?.operator.text, let shifted = Self.shifted[sign],
+                    !Self.isSame(node, sign)
+                {
                     let (left, right) = (Self.span(node.leftOperand), Self.span(node.rightOperand))
                     add(
                         .comparison,
@@ -126,7 +134,64 @@
 
         static let asserts: Swift.Set<Swift.String> = ["assert", "assertionFailure"]
 
-        static let speeds: Swift.Set<Swift.String> = ["reserveCapacity"]
+        static func isSpeed(_ node: FunctionCallExprSyntax) -> Swift.Bool {
+            let label = node.arguments.first?.label?.text
+            return name(node) == "reserveCapacity" || name(node) == "reserve" && ["minimum", "minimumCapacity", "capacity"].contains(label)
+        }
+
+        static func isDebugOnly(_ clause: IfConfigClauseSyntax) -> Swift.Bool {
+            guard let condition = clause.condition?.trimmedDescription else { return false }
+            return condition.contains("DEBUG") && !condition.contains("!DEBUG")
+        }
+
+        static func isSame(_ node: InfixOperatorExprSyntax, _ sign: Swift.String) -> Swift.Bool {
+            guard ["<", "<=", ">", ">="].contains(sign) else { return false }
+            let operands = [node.leftOperand.trimmedDescription, node.rightOperand.trimmedDescription]
+            return operands.contains { ["0x80", "128"].contains($0) } || isChoice(node, between: operands) || isOrder(Syntax(node))
+                || isLoop(Syntax(node)) || operands.contains { ["0", ".zero"].contains($0) } && !isTrapped(Syntax(node))
+        }
+
+        private static func isLoop(_ node: Syntax) -> Swift.Bool {
+            var current = node.parent
+            while let node = current, !node.is(CodeBlockSyntax.self), !node.is(ClosureExprSyntax.self) {
+                if node.is(WhileStmtSyntax.self) { return true }
+                current = node.parent
+            }
+            return false
+        }
+
+        private static func isTrapped(_ node: Syntax) -> Swift.Bool {
+            var current = node.parent
+            while let node = current, !node.is(CodeBlockItemSyntax.self) {
+                if let call = node.as(FunctionCallExprSyntax.self), name(call) == "precondition" { return true }
+                current = node.parent
+            }
+            return false
+        }
+
+        private static func isChoice(_ node: InfixOperatorExprSyntax, between operands: [Swift.String]) -> Swift.Bool {
+            guard let choice = node.parent?.as(TernaryExprSyntax.self), choice.condition.id == ExprSyntax(node).id else { return false }
+            let chosen = [choice.thenExpression.trimmedDescription, choice.elseExpression.trimmedDescription]
+            return chosen.sorted() == operands.sorted()
+        }
+
+        private static func isOrder(_ node: Syntax) -> Swift.Bool {
+            var current = node.parent
+            while let node = current, !node.is(MemberBlockItemSyntax.self) {
+                if node.is(ClosureExprSyntax.self) {
+                    var outer = node.parent
+                    while let found = outer, !found.is(CodeBlockItemSyntax.self) {
+                        if let call = found.as(FunctionCallExprSyntax.self) { return ["sorted", "sort"].contains(name(call)) }
+                        outer = found.parent
+                    }
+                    return false
+                }
+                current = node.parent
+            }
+            return false
+        }
+
+        static let texts: Swift.Set<Swift.String> = ["description", "debugDescription", "errorDescription"]
 
         static func span(_ node: some SyntaxProtocol) -> Swift.Range<Swift.Int> {
             node.positionAfterSkippingLeadingTrivia.utf8Offset..<node.endPositionBeforeTrailingTrivia.utf8Offset
@@ -154,7 +219,7 @@
             if let node = expression.as(AwaitExprSyntax.self) { return call(node.expression) }
             if let node = expression.as(OptionalChainingExprSyntax.self) { return call(node.expression) }
             guard let node = expression.as(FunctionCallExprSyntax.self) else { return nil }
-            let isLeft = isTrap(node) || asserts.contains(name(node)) || speeds.contains(name(node)) || name(node) == "init"
+            let isLeft = isTrap(node) || asserts.contains(name(node)) || isSpeed(node) || name(node) == "init"
             return isLeft ? nil : node
         }
 
@@ -224,6 +289,12 @@
 
         func add(_ kind: Rule.Break.Kind, at node: some SyntaxProtocol, change: Swift.String, pieces: [Rule.Break.Piece]) {
             let start = converter.location(for: node.positionAfterSkippingLeadingTrivia)
+            let declaration = Rule.Break.Declaration(holding: node)
+            if let names = declaration?.names, names.contains(where: Self.texts.contains) { return }
+            let held = [file, declaration?.path.joined(separator: ".") ?? "", declaration?.tokens ?? "", kind.spelled, change]
+                .joined(separator: "\n")
+            let ordinal = seen[held, default: 0]
+            seen[held] = ordinal + 1
             breaks.append(
                 .init(
                     kind: kind,
@@ -231,6 +302,8 @@
                     position: .init(line: start.line, column: start.column),
                     last: converter.location(for: node.endPositionBeforeTrailingTrivia).line,
                     change: change,
+                    isPublic: declaration?.isPublic ?? false,
+                    bound: "\(held)\n\(ordinal)",
                     span: Self.span(node),
                     pieces: pieces
                 )

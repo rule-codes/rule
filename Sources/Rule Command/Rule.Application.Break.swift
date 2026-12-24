@@ -12,12 +12,23 @@
             package var bodies: Swift.Bool
             package var unrun: Swift.Bool
             package var json: Swift.Bool
+            package var since: Swift.String
+            package var exported: Swift.Bool
 
-            package init(build: Swift.String = ".build", bodies: Swift.Bool = false, unrun: Swift.Bool = false, json: Swift.Bool = false) {
+            package init(
+                build: Swift.String = ".build",
+                bodies: Swift.Bool = false,
+                unrun: Swift.Bool = false,
+                json: Swift.Bool = false,
+                since: Swift.String = "",
+                exported: Swift.Bool = false
+            ) {
                 self.build = build
                 self.bodies = bodies
                 self.unrun = unrun
                 self.json = json
+                self.since = since
+                self.exported = exported
             }
         }
     }
@@ -45,6 +56,12 @@
                     return, a value whose type has no plain default, assert (a release build has none), and reserveCapacity (it changes \
                     only the speed).
 
+                    Two ways narrow what is broken: --since breaks only on the lines that differ from where the checkout \
+                    left the given commit (origin/main for what a push brings), and --public only inside public and open \
+                    declarations. An unnoticed break is printed with a key bound to the exact code of its declaration. A \
+                    line of \(Rule::Rule.Break.Reasons.file) holding that key, a tab and the reason records why no test \
+                    can or should notice it; it is then printed as reasoned. A change of the declaration ends the reason.
+
                     --bodies breaks whole bodies instead: each function that ran returns a default, or at once. --unrun \
                     stops after the unrun code. --json prints one JSON object per line, processor time in milliseconds. The findings do not change the exit status: it is 0, or 2 \
                     when the package could not be measured.
@@ -70,6 +87,17 @@
                     name: .long(.literal("unrun")),
                     help: .init(abstract: "Only list the code that no test runs.")
                 )
+                Command::Command.Option(
+                    \.since,
+                    name: .long(.literal("since")),
+                    placeholder: "commit",
+                    help: .init(abstract: "Break only the lines that differ from where the checkout left the commit.")
+                )
+                Command::Command.Flag(
+                    \.exported,
+                    name: .long(.literal("public")),
+                    help: .init(abstract: "Break only inside public and open declarations.")
+                )
                 Command::Command.Flag(
                     \.json,
                     name: .long(.literal("json")),
@@ -81,8 +109,9 @@
         package mutating func run() async throws(Rule::Rule.Error) {
             do throws(Rule::Rule.Error) {
                 let root = try Rule.Application.Test.Required.here(json: json).root
-                let trial = try Trial(root: root, build: build.hasPrefix("/") ? build : "\(root)/\(build)", bodies: bodies)
-                let regions = try await trial.regions()
+                var trial = try Trial(root: root, build: build.hasPrefix("/") ? build : "\(root)/\(build)", bodies: bodies, exported: exported)
+                if !since.isEmpty { trial.changes = try await trial.changes(since: since) }
+                let regions = trial.narrowed(try await trial.regions())
                 trial.show(regions, json: json)
                 if !unrun { trial.show(try await trial.tried(regions.all), json: json) }
             } catch {

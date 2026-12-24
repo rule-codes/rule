@@ -5,6 +5,8 @@
     extension Rule.Application.Break {
         struct Outcome {
             var unnoticed: [Rule::Rule.Break] = []
+            var reasoned: [(Rule::Rule.Break, Swift.String)] = []
+            var stale: [Swift.String] = []
             var refused: [Rule::Rule.Break] = []
             var noticed = 0
             var stopped = 0
