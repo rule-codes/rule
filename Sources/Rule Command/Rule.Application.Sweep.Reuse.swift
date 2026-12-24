@@ -178,15 +178,17 @@
             }
             let graph = Swift.Dictionary(nodes.map { ($0.name, $0) }, uniquingKeysWith: { first, _ in first })
             let compiler = Rule.Application.Sweep.Measuring.compiler(in: self.compiler)
-            return try names.compactMap { name throws(Rule::Rule.Error) in
+            var reused: [Sweep::Sweep.Result] = []
+            for name in names {
                 guard let head = heads[name],
                     var result = stored.result(of: name, owner: head.owner, in: graph, newest: newest, compiler: compiler, machine: machine, check: check)
-                else { return nil }
+                else { continue }
                 result.sha = try head.commit(of: name)
                 result.part = "\(platform)-reused"
                 if let origin = result.origin { result.detail = "\(result.detail) (reused from \(origin.run) of \(origin.at): nothing it was measured on has changed)" }
-                return result
+                reused.append(result)
             }
+            return reused
         }
 
         func check() async throws(Rule::Rule.Error) -> Swift.String {
