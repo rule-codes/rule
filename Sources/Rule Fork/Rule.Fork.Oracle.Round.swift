@@ -15,7 +15,7 @@
             output: Swift.String,
             succeeded: Swift.Bool,
             roots: [Swift.String: Swift.String],
-            tests: Swift.String = "Tests",
+            tests: Swift.Set<Swift.String> = ["Tests"],
             number: Swift.Int
         ) {
             var gaps: [Rule.Fork.Oracle.Gap] = []
@@ -31,7 +31,7 @@
                 else { continue }
                 let below = place.path.dropFirst(root.key.count + 1)
                 let inside = root.value.isEmpty ? Swift.String(below) : "\(root.value)/\(below)"
-                guard inside.hasPrefix("\(tests)/") else {
+                guard let slash = inside.firstIndex(of: "/"), tests.contains(Swift.String(inside[..<slash])) else {
                     if outside == nil { outside = "\(inside):\(place.line):\(place.column): error: \(place.message)" }
                     continue
                 }

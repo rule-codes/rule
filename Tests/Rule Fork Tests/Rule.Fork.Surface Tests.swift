@@ -99,6 +99,15 @@
             )
         }
 
+        @Test func `Void and () are one type`() {
+            func call(_ signature: Swift.String) -> [Compiler.Symbol.Graph] {
+                [Self.graph([Symbol(identifier: "s:3Box4callyyF", kind: "func", components: ["call(_:)"], declaration: "func call", signature: signature)])]
+            }
+            let written = call("funccall(_:(<s:Si>)->())throws")
+            #expect(Surface.gaps(upstream: written, fork: call("funccall(_:(<s:Si>)-><s:s4Voida>)throws")).isEmpty)
+            #expect(Surface.gaps(upstream: written, fork: call("funccall(_:(<s:Si>)-><s:Si>)throws")).map(\.kind) == [.different])
+        }
+
         static func function(_ declaration: Swift.String, location: Swift.String = "file:///box/Sources/Box/Box.swift") -> Symbol {
             Symbol(
                 identifier: "s:3BoxAAV5sleepyyYaF",
