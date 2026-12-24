@@ -62,10 +62,11 @@
                     Laws. The Laws section lists the law functions only, and a package with none has no Laws \
                     section. --write writes the generated README to README.md, \
                     which it reads first; a shell redirect to README.md empties the file before it can be read, \
-                    so its Notice section would be lost. A `## Notice` section of README.md, which holds the \
-                    licence notices of third-party code, stays word for word at the end of the generated README; \
-                    where README.md has none, the section of the newest commit of README.md that held one comes \
-                    back. A repository \
+                    so its `## Left out` and `## Notice` sections would be lost. Those two sections of README.md \
+                    stay word for word at the end of the generated README, `## Left out` first: it lists what the \
+                    package leaves out of what it implements, with the reason, and `## Notice` holds the licence \
+                    notices of third-party code. Where README.md has one of them no more, the section of the newest \
+                    commit of README.md that held it comes back; a package that never had one gets none. A repository \
                     with no interface record gets no Interface section. --local makes both \
                     from the checkout instead, for a repository rule.codes does not hold, such as a private one: the \
                     inventory statement from .github/metadata.yaml (its description and class lines) and the platforms \
@@ -82,8 +83,9 @@
                     cannot be linked into one app. --check prints \
                     README-GENERATED when README.md is not the generated text, README-INTERFACE-STALE in its place when \
                     Sources or Package.swift changed since the commit of rule.codes' interface record (without --check \
-                    the command then stops and writes nothing), and README-NOTICE when README.md has \
-                    no Notice section but an earlier commit of it had one. --check --json prints instead one JSON \
+                    the command then stops and writes nothing), and README-LEFT-OUT or \
+                    README-NOTICE when README.md has no `## Left out` or `## Notice` section but an earlier commit \
+                    of it had one. --check --json prints instead one JSON \
                     object, as coverage and conformances print theirs: package, state (green or red), the count of \
                     each finding under its code, and the counts of law functions and law bullets. The exit status is 0 when it printed the README or \
                     found nothing, 1 when it found something, and 2 when it could not run.
@@ -137,7 +139,7 @@
                 Command::Command.Flag(
                     \.write,
                     name: .long(.literal("write")),
-                    help: .init(abstract: "Write the generated README to README.md, keeping its Notice section.")
+                    help: .init(abstract: "Write the generated README to README.md, keeping its Left out and Notice sections.")
                 )
                 Command::Command.Flag(
                     \.json,
@@ -205,7 +207,8 @@
             }
             let path = try Rule.Application.Compose.path("README.md")
             let existing = File(path).stat.isFile ? try Rule.Application.Rename.text(at: path) : nil
-            let earlier = Rule::Rule.Readme.notice(in: existing) == nil ? Self.earlier() : nil
+            let recovered = Rule::Rule.Readme.Kept.allCases.filter { $0.section(in: existing) == nil }.compactMap(Self.earlier)
+            let earlier = recovered.isEmpty ? nil : recovered.joined(separator: "\n\n")
             let generated = Rule::Rule.Readme.render(
                 repository: repository,
                 row: row,
@@ -235,6 +238,7 @@
                         ("README-GENERATED", count("README-GENERATED")),
                         ("README-INTERFACE-STALE", count("README-INTERFACE-STALE")),
                         ("README-NOTICE", count("README-NOTICE")),
+                        ("README-LEFT-OUT", count("README-LEFT-OUT")),
                         ("law functions", .number(laws.functions.count)),
                         ("law bullets", .number(Rule::Rule.Readme.bullets(in: existing ?? "").count)),
                     ]).serialize()
@@ -245,12 +249,12 @@
             return findings.isEmpty ? 0 : 1
         }
 
-        private static func earlier() -> Swift.String? {
-            guard let log = git(["log", "--format=%H", "-S", Rule::Rule.Readme.heading, "--", "README.md"]) else { return nil }
+        private static func earlier(_ kept: Rule::Rule.Readme.Kept) -> Swift.String? {
+            guard let log = git(["log", "--format=%H", "-S", kept.rawValue, "--", "README.md"]) else { return nil }
             guard let commit = log.split(separator: "\n").first else { return nil }
             for revision in ["\(commit)", "\(commit)^"] {
                 let text = git(["show", "\(revision):README.md"])
-                if Rule::Rule.Readme.notice(in: text) != nil { return text }
+                if let section = kept.section(in: text) { return section }
             }
             return nil
         }
