@@ -311,7 +311,7 @@
             }
 
             @Test
-            func `the graphs of a count are those of every Swift target that is no test`() throws {
+            func `the graphs of a count are those of every Swift library target`() throws {
                 let described = """
                     {"targets": [
                         {"type": "library", "module_type": "SwiftTarget", "c99name": "Kit_Test_Support"},
@@ -320,7 +320,7 @@
                         {"type": "executable", "module_type": "SwiftTarget", "c99name": "Kit"}
                     ]}
                     """
-                #expect(try Rule.Application.Test.Required.modules(described: described) == ["Kit", "Kit_Test_Support"])
+                #expect(try Rule.Application.Test.Required.modules(described: described) == ["Kit_Test_Support"])
             }
         }
     #endif

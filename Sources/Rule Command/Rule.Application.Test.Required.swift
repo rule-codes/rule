@@ -106,7 +106,7 @@
                 throw .unmeasured("cannot read what swift package describe printed: \(error)")
             }
             return (package["targets"].array ?? [])
-                .filter { Swift.String($0["type"]) != "test" && Swift.String($0["module_type"]) == "SwiftTarget" }
+                .filter { Swift.String($0["type"]) == "library" && Swift.String($0["module_type"]) == "SwiftTarget" }
                 .map { Swift.String($0["c99name"]) }
                 .sorted()
         }
