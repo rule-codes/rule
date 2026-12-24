@@ -151,6 +151,19 @@
             #expect(Surface.gaps(upstream: own("open"), fork: own("public")).map(\.message) == ["the access is public, upstream open"])
         }
 
+        @Test func `an @objc member moved into an extension of its own class is the same, and one of another module's class is not`() {
+            func member(_ identifier: Swift.String, _ declaration: Swift.String = "@objc var value: Int { get }") -> [Symbol.Graph] {
+                [Self.graph([Self.value(declaration, identifier: identifier)])]
+            }
+            let body = member("c:@M@Box@objc(cs)BOXBox(py)value")
+            let own = "c:@CM@Box@objc(cs)BOXBox(py)value"
+            #expect(Surface.gaps(upstream: body, fork: member(own)).isEmpty)
+            #expect(Surface.gaps(upstream: member(own), fork: body).isEmpty)
+            #expect(Surface.gaps(upstream: body, fork: member(own, "@objc var value: Int { get set }")).map(\.message) == ["the declaration differs"])
+            #expect(Surface.gaps(upstream: body, fork: member("c:@CM@Box@objc(cs)BOXBox(py)other")).count == 1)
+            #expect(Surface.gaps(upstream: body, fork: member("c:@CM@Other@Box@objc(cs)BOXBox(py)value")).count == 1)
+        }
+
         @Test func `a static let equals a static property to get only, and not one to get and set`() {
             let stored = [Self.graph([Self.value("static let value: Int")])]
             #expect(Surface.gaps(upstream: stored, fork: [Self.graph([Self.value("static var value: Int { get }")])]).isEmpty)
