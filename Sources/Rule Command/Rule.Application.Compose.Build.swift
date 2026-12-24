@@ -76,6 +76,7 @@
                 )
                 if whole.status == .exited(code: 0) {
                     build.composition = composition
+                    if !defaults && !xcodebuild { try await every(composition, into: &build, in: directory, logs: logs) }
                     return build
                 }
                 let failures = composition.failures(in: whole.text, root: "\(directory.path)")
@@ -121,6 +122,31 @@
                 build.say(member.name, .notrun, "the build did not succeed in \(rounds) rounds")
             }
             return build
+        }
+
+        private func every(
+            _ composition: Rule::Rule.Composition,
+            into build: inout Build,
+            in directory: File.Directory,
+            logs: Swift.String
+        ) async throws(Rule::Rule.Error) {
+            for member in composition.members where member.forked && member.traited && !member.optional.isEmpty {
+                let package = File.Directory(try Self.path("\(directory.path)/\(Rule::Rule.Composition.packages)/\(member.name)"))
+                for product in member.manifest.products {
+                    guard case .library = product.kind else { continue }
+                    let run = try await swift(
+                        ["build", "--enable-all-traits", "--product", "\(product.name)", "--scratch-path", "\(directory.path)/every-trait/\(member.name)"]
+                            + configurationArguments,
+                        in: package,
+                        log: "\(logs)/every-trait-\(member.name).log"
+                    )
+                    build.runs += 1
+                    guard run.status != .exited(code: 0) else { continue }
+                    let error = Self.first(error: run.text) ?? "\(run.status)"
+                    build.say(member.name, .red, "its product \(product.name) does not build with every trait on: \(error)")
+                    break
+                }
+            }
         }
 
         private func alone(

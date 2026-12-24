@@ -33,7 +33,7 @@
                 abstract: "Run one task of the workflow macos on a package and write what it found.",
                 discussion: """
                     The tasks: probe (the runner's toolchain), pkg (swift test on --only: owner/repo[@ref], optionally \
-                    followed by arguments for swift test; every trait builds unless they name traits; with --repeat N among them the \
+                    followed by arguments for swift test; every trait builds unless they name traits or the repository is a fork in rule-forks; with --repeat N among them the \
                     built tests run N times in all, and each test that failed is named with its count; without it, \
                     a run whose exact inputs an earlier one beside --into measured takes that result), rule-source \
                     (rule codes ci -- source, strict, on --only) and fork-surface (rule codes fork surface on the forks \
@@ -80,7 +80,8 @@
                 runs = count
                 given.removeSubrange(flag...(flag + 1))
             }
-            let traits = given.contains { $0.contains("trait") } ? [] : ["--enable-all-traits"]
+            let forked = words.first?.hasPrefix("\(Rule::Rule.forks)/") ?? false
+            let traits = forked || given.contains { $0.contains("trait") } ? [] : ["--enable-all-traits"]
             return (words.first ?? "", traits + given, runs)
         }
 

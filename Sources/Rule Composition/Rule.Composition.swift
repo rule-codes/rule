@@ -87,8 +87,7 @@
             }
             text += "    dependencies: [\n"
             for member in members {
-                let declared = member.manifest.traits.map { "\($0.name)" }.filter { $0 != "default" }.sorted()
-                let traits = self.traits == .declared && member.traited ? declared : []
+                let traits = self.traits == .declared && member.traited && !member.forked ? member.optional : []
                 let stated = ([".defaults"] + traits.map(Self.literal)).joined(separator: ", ")
                 text += "        .package(path: \(Self.literal("\(Self.packages)/\(member.name)"))"
                 text += traits.isEmpty ? "),\n" : ", traits: [\(stated)]),\n"

@@ -364,6 +364,7 @@
                 case .success(var member):
                     member.tested = Rule::Rule.Composition.Member.tested(member.name, without: untested, with: tested)
                     member.traited = !untraited.contains("\(member.name)")
+                    member.forked = Rule::Rule.Repository.forked(at: "\(member.checkout.path)")
                     member.launched = !unlaunched.contains("\(member.name)")
                     members.append(member)
 
@@ -415,6 +416,7 @@
                     }
                     member.tested = Rule::Rule.Composition.Member.tested(member.name, without: untested, with: tested)
                     member.traited = !untraited.contains("\(member.name)")
+                    member.forked = Rule::Rule.Repository.forked(at: "\(member.checkout.path)")
                     member.launched = !unlaunched.contains("\(member.name)")
                     members.append(member)
                     print("added: \(entry.name): the list does not name it; taken from its address by \(entry.users)")

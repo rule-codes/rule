@@ -46,6 +46,7 @@
             @Test
             func `pkg builds every trait unless its arguments name traits`() {
                 #expect(Rule.Application.Sweep.Macos.test("a/b@v1").arguments == ["--enable-all-traits"])
+                #expect(Rule.Application.Sweep.Macos.test("rule-forks/b@v1").arguments == [])
                 let named = Rule.Application.Sweep.Macos.test("a/b --traits X --filter Y")
                 #expect(named.value == "a/b")
                 #expect(named.arguments == ["--traits", "X", "--filter", "Y"])

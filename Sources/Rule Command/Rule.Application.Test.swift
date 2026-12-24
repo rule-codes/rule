@@ -97,11 +97,14 @@
         package static func steps(
             manifest: Swift.String,
             tests: Swift.Bool,
-            limits: Swift.Bool = false
+            limits: Swift.Bool = false,
+            forked: Swift.Bool = false
         ) -> [(directory: Swift.String, arguments: [Swift.String])] {
             let release = ["-c", "release", "--enable-all-traits"]
             var steps: [(directory: Swift.String, arguments: [Swift.String])] = [(".", ["--version"])]
-            let test = limits ? [Limits.build] : [Limits.build, ["test"] + release + ["--skip-build"]]
+            let whole = limits ? [Limits.build] : [Limits.build, ["test"] + release + ["--skip-build"]]
+            let original = [["build"] + release, ["test", "-c", "release", "-Xswiftc", "-enable-testing"]]
+            let test = forked && !limits ? original : whole
             steps += (manifest.contains("testTarget") ? test : [["build"] + release]).map { (".", $0) }
             if tests { steps += test.map { ("Tests", $0) } }
             return steps
@@ -118,7 +121,8 @@
             let manifest = try Rule::Rule.Composition.text(at: try Rule.Application.Compose.path("Package.swift"))
             let tests = File.System.Stat.exists(at: try Rule.Application.Compose.path("Tests/Package.swift"))
             let started = Swift.ContinuousClock.now
-            for step in Self.steps(manifest: manifest, tests: tests, limits: limits) {
+            let forked = Rule::Rule.Repository.forked(at: ".")
+            for step in Self.steps(manifest: manifest, tests: tests, limits: limits, forked: forked) {
                 if step.arguments == Limits.build {
                     let found = try await Rule.Application.Errors.Found(in: step.directory, bound: .init(started: started))
                     found.show()
