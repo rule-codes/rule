@@ -72,6 +72,25 @@
         }
 
         @Test
+        func `a nested type keeps what the extension around it states`() {
+            let source = """
+                public struct Grid<let Rows: Int> {}
+
+                extension Grid where Rows == 4 {
+                    public struct Rigid {
+                        public init() {}
+                    }
+                }
+
+                extension Grid.Rigid {
+                    public static var still: Int { 0 }
+                }
+                """
+            let plan = Rule.Counted.plan(Rule.Counted.declarations(in: source), types: Rule.Counted.types(in: source))
+            #expect(plan.calls.map(\.expression).contains("Grid<4>.Rigid.still"))
+        }
+
+        @Test
         func `public members are read, and hidden ones left out`() {
             let spelled = Rule.Counted.declarations(in: Self.source).map(\.spelled)
             #expect(spelled.contains("Kit.Box.init(size:mode:)"))

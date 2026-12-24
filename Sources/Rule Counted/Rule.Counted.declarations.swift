@@ -212,7 +212,7 @@
             if let owner {
                 shapes[Rule.Counted.unqualified(owner)] = .init(
                     parameters: parameters,
-                    requirements: requirements,
+                    requirements: self.requirements,
                     isClass: isClass || isActor,
                     isHeldNowhere: scope.isNoncopyable || scope.isNonescapable
                 )
