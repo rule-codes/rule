@@ -31,6 +31,11 @@
             return (settings + [version]).joined(separator: " ")
         }
 
+        static func settings(platform: Swift.String, configuration: Swift.String, defaults: Swift.Bool, untraited: [Swift.String]) -> [Swift.String] {
+            [platform, configuration] + (defaults ? ["default-traits"] : [])
+                + (untraited.isEmpty ? [] : ["without-traits:\(untraited.sorted().joined(separator: ","))"])
+        }
+
         func measurement(
             of name: Swift.String,
             check: Swift.String,

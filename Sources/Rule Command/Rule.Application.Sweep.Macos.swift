@@ -34,7 +34,8 @@
                 discussion: """
                     The tasks: probe (the runner's toolchain), pkg (swift test on --only: owner/repo[@ref], optionally \
                     followed by arguments for swift test; every trait builds unless they name traits; with --repeat N among them the \
-                    built tests run N times in all, and each test that failed is named with its count), rule-source \
+                    built tests run N times in all, and each test that failed is named with its count; without it, \
+                    a run whose exact inputs an earlier one beside --into measured takes that result), rule-source \
                     (rule codes ci -- source, strict, on --only) and fork-surface (rule codes fork surface on the forks \
                     in --only, each given rule codes lint --fix first; nothing is pushed). Without --only, it reads \
                     inputs.only from the event file GITHUB_EVENT_PATH. A repository that git cannot read without a token \
@@ -265,6 +266,39 @@
             return hidden
         }
 
+        private func inputs(of folder: Swift.String, arguments: [Swift.String]) async throws(Rule::Rule.Error) -> Swift.String? {
+            var lines = ["arguments: \(arguments.joined(separator: " "))"]
+            for program in [["git", "rev-parse", "HEAD"], ["swift", "--version"], ["sw_vers"]] {
+                let read = await Self.spawn(["/usr/bin/env"] + program, in: folder)
+                guard read.code == 0 else { return nil }
+                lines.append(read.out)
+            }
+            let resolved = try Rule.Application.Compose.path("\(folder)/Package.resolved")
+            if File.System.Stat.exists(at: resolved) { lines.append(try Rule::Rule.Composition.text(at: resolved)) }
+            return lines.joined(separator: "\n")
+        }
+
+        package static func earlier(
+            _ inputs: Swift.String,
+            beside into: Swift.String
+        ) throws(Rule::Rule.Error) -> (run: Swift.String, status: Swift.Int32, summary: Swift.String)? {
+            guard let slash = into.lastIndex(of: "/") else { return nil }
+            let results = Swift.String(into[..<slash])
+            guard File(try Rule.Application.Compose.path(results)).stat.isDirectory else { return nil }
+            let runs = try Rule.Application.Sweep.Graph.entries(of: results).sorted {
+                (Swift.Int($0.prefix(while: \.isNumber)) ?? 0, $0) > (Swift.Int($1.prefix(while: \.isNumber)) ?? 0, $1)
+            }
+            for run in runs {
+                let kept = try Rule.Application.Compose.path("\(results)/\(run)/inputs.txt")
+                let summary = try Rule.Application.Compose.path("\(results)/\(run)/summary.txt")
+                guard File.System.Stat.exists(at: kept), File.System.Stat.exists(at: summary), try Rule::Rule.Composition.text(at: kept) == inputs else { continue }
+                let text = try Rule::Rule.Composition.text(at: summary)
+                guard let exit = text.firstRange(of: ", exit "), let status = Swift.Int32(text[exit.upperBound...].prefix(while: \.isNumber)) else { continue }
+                return ("results/\(run)", status, text)
+            }
+            return nil
+        }
+
         private func perform(_ log: inout Log, found: Swift.String) async throws(Rule::Rule.Error) -> Swift.Int32 {
             let rule = "\(try Rule.Source.Application.Executable.path())"
             if task == "rule-source" || task == "fork-surface" {
@@ -286,9 +320,16 @@
                 guard try await clone(test.value, into: folder, &log) else { return 2 }
                 let update = try await log.run(["swift", "package", "update"], in: folder)
                 guard update == 0 else { return update }
+                let inputs = try await inputs(of: folder, arguments: test.arguments)
+                if !only.contains("--repeat"), let inputs, let earlier = try Self.earlier(inputs, beside: into) {
+                    log.say("reused: \(earlier.run) measured exactly these inputs (commit, arguments, resolved packages, toolchain); --repeat 1 measures again")
+                    log.say(earlier.summary)
+                    return earlier.status
+                }
                 let program = ["env", "-u", "MACOS_READ_RULE_CODES", "-u", "MACOS_READ_RULE_WORKS", "swift", "test"]
                 let first = try await log.run(program + test.arguments, in: folder)
                 let started = Rule::Rule.Composition.Log.plain(log.text)
+                if let inputs, Self.ran(started) { try Rule.Application.Compose.write(inputs, at: "\(found)/inputs.txt") }
                 guard test.runs > 1, Self.ran(started) else { return first }
                 var runs = [(code: first, output: started)]
                 for index in 2...test.runs {
