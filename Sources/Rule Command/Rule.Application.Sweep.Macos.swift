@@ -5,24 +5,18 @@
     import File_System
     import JSON
     import Process
+    import Product_Macro
     package import Rule
     import Rule_Composition
 
     extension Rule.Application.Sweep {
+        @Memberwise
         package struct Macos: Sendable, Command::Command.`Protocol` {
-            package var task: Swift.String
-            package var only: Swift.String
-            package var work: Swift.String
-            package var into: Swift.String
-            package var built: Swift.String
-
-            package init(task: Swift.String = "", only: Swift.String = "", work: Swift.String = "", into: Swift.String = "", built: Swift.String = "") {
-                self.task = task
-                self.only = only
-                self.work = work
-                self.into = into
-                self.built = built
-            }
+            package var task: Swift.String = ""
+            package var only: Swift.String = ""
+            package var work: Swift.String = ""
+            package var into: Swift.String = ""
+            package var built: Swift.String = ""
         }
     }
 

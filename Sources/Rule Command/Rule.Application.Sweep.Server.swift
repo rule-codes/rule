@@ -3,43 +3,23 @@
     import Console
     import File_System
     import Process
+    import Product_Macro
     package import Rule
     import Rule_Composition
 
     extension Rule.Application.Sweep {
         // UNFROZEN: the command will gain options.
+        @Memberwise
         package struct Server: Sendable, Command::Command.`Protocol` {
-            package var repository: Swift.String
-            package var product: Swift.String
-            package var sdk: Swift.String
-            package var bundle: Swift.String
-            package var checksum: Swift.String
-            package var triple: Swift.String
-            package var at: Swift.String
-            package var keep: Swift.String
-            package var work: Swift.String
-
-            package init(
-                repository: Swift.String = "",
-                product: Swift.String = "",
-                sdk: Swift.String = "",
-                bundle: Swift.String = "",
-                checksum: Swift.String = "",
-                triple: Swift.String = "",
-                at: Swift.String = "",
-                keep: Swift.String = "keep",
-                work: Swift.String = "work"
-            ) {
-                self.repository = repository
-                self.product = product
-                self.sdk = sdk
-                self.bundle = bundle
-                self.checksum = checksum
-                self.triple = triple
-                self.at = at
-                self.keep = keep
-                self.work = work
-            }
+            package var repository: Swift.String = ""
+            package var product: Swift.String = ""
+            package var sdk: Swift.String = ""
+            package var bundle: Swift.String = ""
+            package var checksum: Swift.String = ""
+            package var triple: Swift.String = ""
+            package var at: Swift.String = ""
+            package var keep: Swift.String = "keep"
+            package var work: Swift.String = "work"
         }
     }
 

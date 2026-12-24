@@ -5,52 +5,26 @@
     import File_System
     import JSON
     import Process
+    import Product_Macro
     package import Rule
     import Rule_Composition
     import Rule_Sweep
 
     extension Rule.Application.Sweep {
+        @Memberwise
         package struct Skip: Sendable, Command::Command.`Protocol` {
-            package var work: Swift.String
-            package var platform: Swift.String
-            package var kind: Swift.String
-            package var repository: Swift.String
-            package var only: [Swift.String]
-            package var lint: Swift.Bool
-            package var force: Swift.Bool
-            package var relint: Swift.Bool
-            package var census: Swift.Bool
-            package var night: Swift.Int
-            package var window: Swift.Int
-            package var every: Swift.Int
-
-            package init(
-                work: Swift.String = "work",
-                platform: Swift.String = "",
-                kind: Swift.String = "",
-                repository: Swift.String = "",
-                only: [Swift.String] = [],
-                lint: Swift.Bool = false,
-                force: Swift.Bool = false,
-                relint: Swift.Bool = false,
-                census: Swift.Bool = false,
-                night: Swift.Int = -1,
-                window: Swift.Int = -1,
-                every: Swift.Int = 0
-            ) {
-                self.work = work
-                self.platform = platform
-                self.kind = kind
-                self.repository = repository
-                self.only = only
-                self.lint = lint
-                self.force = force
-                self.relint = relint
-                self.census = census
-                self.night = night
-                self.window = window
-                self.every = every
-            }
+            package var work: Swift.String = "work"
+            package var platform: Swift.String = ""
+            package var kind: Swift.String = ""
+            package var repository: Swift.String = ""
+            package var only: [Swift.String] = []
+            package var lint: Swift.Bool = false
+            package var force: Swift.Bool = false
+            package var relint: Swift.Bool = false
+            package var census: Swift.Bool = false
+            package var night: Swift.Int = -1
+            package var window: Swift.Int = -1
+            package var every: Swift.Int = 0
         }
     }
 

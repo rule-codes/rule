@@ -1,34 +1,18 @@
 #if Command
     package import JSON
+    import Product_Macro
     package import Rule
 
     extension Rule.Fork.Surface {
+        @Memberwise
         package struct Gap: Swift.Sendable, Swift.Hashable {
             package var kind: Kind
             package var module: Swift.String
             package var symbol: Swift.String
-            package var upstream: Swift.String
-            package var fork: Swift.String
+            package var upstream: Swift.String = ""
+            package var fork: Swift.String = ""
             package var message: Swift.String
-            package var group: Swift.String
-
-            package init(
-                kind: Kind,
-                module: Swift.String,
-                symbol: Swift.String,
-                upstream: Swift.String = "",
-                fork: Swift.String = "",
-                message: Swift.String,
-                group: Swift.String = ""
-            ) {
-                self.kind = kind
-                self.module = module
-                self.symbol = symbol
-                self.upstream = upstream
-                self.fork = fork
-                self.message = message
-                self.group = group
-            }
+            package var group: Swift.String = ""
         }
     }
 

@@ -1,7 +1,9 @@
 #if Command
+    import Product_Macro
     package import Rule
 
     extension Rule {
+        @Memberwise
         package struct Trap: Sendable, Hashable {
             package let kind: Kind
             package let file: Swift.String
@@ -10,24 +12,6 @@
             package let code: Swift.String
             package let reason: Swift.String
             package let key: Swift.String
-
-            package init(
-                kind: Kind,
-                file: Swift.String,
-                line: Swift.Int,
-                column: Swift.Int,
-                code: Swift.String,
-                reason: Swift.String,
-                key: Swift.String
-            ) {
-                self.kind = kind
-                self.file = file
-                self.line = line
-                self.column = column
-                self.code = code
-                self.reason = reason
-                self.key = key
-            }
         }
     }
 #endif

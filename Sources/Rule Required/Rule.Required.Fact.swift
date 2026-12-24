@@ -1,33 +1,21 @@
 #if Command
+    import Product_Macro
     package import Rule
 
     extension Rule.Required {
+        @Memberwise
         package struct Fact: Hashable, Sendable {
             package let name: Swift.String
             package let line: Swift.Int
             package let body: Body
+            @Default(false)
             package let isSettable: Swift.Bool
+            @Default(false)
             package let isFailable: Swift.Bool
+            @Default(nil)
             package let construction: Rule.Required.Construction?
+            @Default(nil)
             package let delegation: Rule.Required.Delegation?
-
-            package init(
-                name: Swift.String,
-                line: Swift.Int,
-                body: Body,
-                isSettable: Swift.Bool = false,
-                isFailable: Swift.Bool = false,
-                construction: Rule.Required.Construction? = nil,
-                delegation: Rule.Required.Delegation? = nil
-            ) {
-                self.name = name
-                self.line = line
-                self.body = body
-                self.isSettable = isSettable
-                self.isFailable = isFailable
-                self.construction = construction
-                self.delegation = delegation
-            }
         }
     }
 #endif

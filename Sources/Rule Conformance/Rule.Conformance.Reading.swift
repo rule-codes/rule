@@ -1,29 +1,17 @@
 #if Command
+    import Product_Macro
     package import Rule
     import SwiftParser
     import SwiftSyntax
 
     extension Rule.Conformance {
+        @Memberwise
         package struct Reading: Sendable {
-            package var subjects: [Subject]
-            package var shapes: [Swift.String: [Swift.String]?]
-            package var extensions: [Extension]
-            package var requirements: [Swift.String: [Swift.String]]
-            package var classes: [Swift.String: Swift.String]
-
-            package init(
-                subjects: [Subject] = [],
-                shapes: [Swift.String: [Swift.String]?] = [:],
-                extensions: [Extension] = [],
-                requirements: [Swift.String: [Swift.String]] = [:],
-                classes: [Swift.String: Swift.String] = [:]
-            ) {
-                self.subjects = subjects
-                self.shapes = shapes
-                self.extensions = extensions
-                self.requirements = requirements
-                self.classes = classes
-            }
+            package var subjects: [Subject] = []
+            package var shapes: [Swift.String: [Swift.String]?] = [:]
+            package var extensions: [Extension] = []
+            package var requirements: [Swift.String: [Swift.String]] = [:]
+            package var classes: [Swift.String: Swift.String] = [:]
         }
     }
 

@@ -4,30 +4,18 @@
     import File_System
     import JSON
     import Process
+    import Product_Macro
     package import Rule
     import Rule_Composition
 
     extension Rule.Application.Fork {
+        @Memberwise
         package struct Grew: Sendable, Command::Command.`Protocol` {
-            package var placement: Swift.String
-            package var marks: Swift.String
-            package var fork: Swift.String
-            package var into: Swift.String
-            package var output: Swift.String
-
-            package init(
-                placement: Swift.String = "work/placement.json",
-                marks: Swift.String = "",
-                fork: Swift.String = "",
-                into: Swift.String = "work/grew.txt",
-                output: Swift.String = ""
-            ) {
-                self.placement = placement
-                self.marks = marks
-                self.fork = fork
-                self.into = into
-                self.output = output
-            }
+            package var placement: Swift.String = "work/placement.json"
+            package var marks: Swift.String = ""
+            package var fork: Swift.String = ""
+            package var into: Swift.String = "work/grew.txt"
+            package var output: Swift.String = ""
         }
     }
 

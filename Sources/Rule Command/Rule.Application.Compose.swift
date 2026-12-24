@@ -12,74 +12,34 @@
     import Package_Manager
     import Package_Manager_Model
     import Process
+    import Product_Macro
     package import Rule
     import Rule_Composition
     import Rule_Sweep
     import Thread
 
     extension Rule.Application {
+        @Memberwise
         package struct Compose: Sendable, Command::Command.`Protocol` {
-            package var repositories: [Swift.String]
-            package var into: Swift.String
-            package var defaults: Swift.Bool
-            package var lenient: Swift.Bool
-            package var untested: [Swift.String]
-            package var tested: [Swift.String]
-            package var untraited: [Swift.String]
-            package var unlaunched: [Swift.String]
-            package var test: Swift.Bool
-            package var build: Swift.Bool
-            package var xcodebuild: Swift.Bool
-            package var platform: Swift.String
-            package var configuration: Swift.String
+            package var repositories: [Swift.String] = []
+            package var into: Swift.String = "composition"
+            package var defaults: Swift.Bool = false
+            package var lenient: Swift.Bool = false
+            package var untested: [Swift.String] = []
+            package var tested: [Swift.String] = []
+            package var untraited: [Swift.String] = []
+            package var unlaunched: [Swift.String] = []
+            package var test: Swift.Bool = false
+            package var build: Swift.Bool = false
+            package var xcodebuild: Swift.Bool = false
+            package var platform: Swift.String = ""
+            package var configuration: Swift.String = "debug"
             package var timeout: Swift.Int?
             package var rounds: Swift.Int?
             package var parts: Swift.Int?
-            package var loops: Swift.Bool
-            package var inventory: Swift.String
-            package var weighed: Swift.Bool
-
-            package init(
-                repositories: [Swift.String] = [],
-                into: Swift.String = "composition",
-                defaults: Swift.Bool = false,
-                lenient: Swift.Bool = false,
-                untested: [Swift.String] = [],
-                tested: [Swift.String] = [],
-                untraited: [Swift.String] = [],
-                unlaunched: [Swift.String] = [],
-                test: Swift.Bool = false,
-                build: Swift.Bool = false,
-                xcodebuild: Swift.Bool = false,
-                platform: Swift.String = "",
-                configuration: Swift.String = "debug",
-                timeout: Swift.Int? = nil,
-                rounds: Swift.Int? = nil,
-                parts: Swift.Int? = nil,
-                loops: Swift.Bool = false,
-                inventory: Swift.String = "",
-                weighed: Swift.Bool = false
-            ) {
-                self.weighed = weighed
-                self.inventory = inventory
-                self.loops = loops
-                self.parts = parts
-                self.rounds = rounds
-                self.test = test
-                self.build = build
-                self.xcodebuild = xcodebuild
-                self.platform = platform
-                self.configuration = configuration
-                self.timeout = timeout
-                self.unlaunched = unlaunched
-                self.untraited = untraited
-                self.untested = untested
-                self.tested = tested
-                self.repositories = repositories
-                self.into = into
-                self.defaults = defaults
-                self.lenient = lenient
-            }
+            package var loops: Swift.Bool = false
+            package var inventory: Swift.String = ""
+            package var weighed: Swift.Bool = false
         }
     }
 

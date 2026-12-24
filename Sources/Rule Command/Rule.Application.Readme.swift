@@ -7,41 +7,23 @@
     import Git
     import JSON
     import Process
+    import Product_Macro
     package import Rule
     import Rule_CI_Validation
     import Rule_Counted
     import Rule_Readme
 
     extension Rule.Application {
+        @Memberwise
         package struct Readme: Sendable, Command::Command.`Protocol` {
-            package var repository: Swift.String
-            package var inventory: Swift.String
-            package var interface: Swift.String
-            package var offer: Swift.String
-            package var local: Swift.Bool
-            package var check: Swift.Bool
-            package var write: Swift.Bool
-            package var json: Swift.Bool
-
-            package init(
-                repository: Swift.String = "",
-                inventory: Swift.String = "",
-                interface: Swift.String = "",
-                offer: Swift.String = "",
-                local: Swift.Bool = false,
-                check: Swift.Bool = false,
-                write: Swift.Bool = false,
-                json: Swift.Bool = false
-            ) {
-                self.repository = repository
-                self.inventory = inventory
-                self.interface = interface
-                self.offer = offer
-                self.local = local
-                self.check = check
-                self.write = write
-                self.json = json
-            }
+            package var repository: Swift.String = ""
+            package var inventory: Swift.String = ""
+            package var interface: Swift.String = ""
+            package var offer: Swift.String = ""
+            package var local: Swift.Bool = false
+            package var check: Swift.Bool = false
+            package var write: Swift.Bool = false
+            package var json: Swift.Bool = false
         }
     }
 

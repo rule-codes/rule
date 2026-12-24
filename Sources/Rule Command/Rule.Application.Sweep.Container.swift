@@ -1,35 +1,19 @@
 #if Command
     import Console
     import Process
+    import Product_Macro
     package import Rule
 
     extension Rule.Application.Sweep {
+        @Memberwise
         package struct Container: Sendable {
             package var image: Swift.String
-            package var seccomp: Swift.String
-            package var packages: [Swift.String]
-            package var naming: Swift.Bool
-            package var environment: [Swift.String]
-            package var network: Swift.Bool
-            package var mounts: [Swift.String]
-
-            package init(
-                image: Swift.String,
-                seccomp: Swift.String = "",
-                packages: [Swift.String] = ["libsqlite3-dev"],
-                naming: Swift.Bool = true,
-                environment: [Swift.String] = [],
-                network: Swift.Bool = true,
-                mounts: [Swift.String] = []
-            ) {
-                self.image = image
-                self.seccomp = seccomp
-                self.packages = packages
-                self.naming = naming
-                self.environment = environment
-                self.network = network
-                self.mounts = mounts
-            }
+            package var seccomp: Swift.String = ""
+            package var packages: [Swift.String] = ["libsqlite3-dev"]
+            package var naming: Swift.Bool = true
+            package var environment: [Swift.String] = []
+            package var network: Swift.Bool = true
+            package var mounts: [Swift.String] = []
         }
     }
 

@@ -8,6 +8,7 @@
     import Git_Client
     import JSON
     import Process
+    import Product_Macro
     package import Rule
     import Rule_Compare
     import Rule_Fork
@@ -20,38 +21,17 @@
     import Thread
 
     extension Rule.Application {
+        @Memberwise
         package struct Lint: Sendable, Command::Command.`Protocol` {
-            package var fix: Swift.Bool
-            package var changed: Swift.Bool
-            package var rule: Swift.String
-            package var report: Swift.String
-            package var rules: Swift.Bool
-            package var kind: Swift.String
-            package var inventory: Swift.String
-            package var roles: Swift.String
-            package var `class`: Swift.String
-
-            package init(
-                fix: Swift.Bool = false,
-                changed: Swift.Bool = false,
-                rule: Swift.String = "",
-                report: Swift.String = "",
-                rules: Swift.Bool = false,
-                kind: Swift.String = "",
-                inventory: Swift.String = "",
-                roles: Swift.String = "",
-                class: Swift.String = ""
-            ) {
-                self.fix = fix
-                self.changed = changed
-                self.rule = rule
-                self.report = report
-                self.rules = rules
-                self.kind = kind
-                self.inventory = inventory
-                self.roles = roles
-                self.class = `class`
-            }
+            package var fix: Swift.Bool = false
+            package var changed: Swift.Bool = false
+            package var rule: Swift.String = ""
+            package var report: Swift.String = ""
+            package var rules: Swift.Bool = false
+            package var kind: Swift.String = ""
+            package var inventory: Swift.String = ""
+            package var roles: Swift.String = ""
+            package var `class`: Swift.String = ""
         }
     }
 
