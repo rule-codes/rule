@@ -19,11 +19,7 @@
             }
         }
 
-        package static func gaps(
-            failures: [Rule.Sweep.XUnit.Failure],
-            upstream: [Rule.Sweep.XUnit.Failure]
-        ) -> (fork: [Gap], upstream: [Gap]) {
-            let theirs = Swift.Set(upstream.map { "\($0.suite).\($0.name)" })
+        package static func gaps(failures: [Rule.Sweep.XUnit.Failure], failing theirs: Swift.Set<Swift.String>) -> (fork: [Gap], upstream: [Gap]) {
             let all = Self.gaps(failures: failures)
             return (all.filter { !theirs.contains($0.symbol) }, all.filter { theirs.contains($0.symbol) })
         }
