@@ -110,9 +110,15 @@
                 func overriding(_ file: Swift.String) -> Swift.Bool {
                     Fixture.readBytesIfPresent(file).map { Swift.String(decoding: $0, as: Swift.UTF8.self) }?.contains(Self.override) == true
                 }
+                func text(of file: Swift.String) -> Swift.String {
+                    Fixture.readBytesIfPresent(file).map { Swift.String(decoding: $0, as: Swift.UTF8.self) } ?? ""
+                }
                 if executable == preparation.lint.executable, !arguments.contains("--fix") {
-                    let found = arguments.filter { $0.hasSuffix(".swift") && overriding($0) }.flatMap { file in
-                        ["trailing_whitespace", "unneeded_override"].map { "{\"rule_id\": \"\($0)\", \"file\": \"\(file)\", \"line\": 1}" }
+                    let found = arguments.filter { $0.hasSuffix(".swift") }.flatMap { file in
+                        var rules = overriding(file) ? ["trailing_whitespace", "unneeded_override"] : []
+                        if text(of: file).contains("\u{200B}") { rules.append("invisible_character") }
+                        if text(of: file).contains(" \n") { rules.append("trailing_whitespace") }
+                        return rules.map { "{\"rule_id\": \"\($0)\", \"file\": \"\(file)\", \"line\": 1}" }
                     }
                     return .init(status: 0, output: "[\(found.joined(separator: ", "))]", diagnostics: "")
                 }
@@ -127,8 +133,13 @@
                 for file in arguments where file.hasSuffix(".swift") {
                     guard let bytes = Fixture.readBytesIfPresent(file) else { continue }
                     let text = Swift.String(decoding: bytes, as: Swift.UTF8.self)
-                    guard text.contains("LOOSE") || text.contains(Self.override) else { continue }
+                    guard
+                        text.contains("LOOSE") || text.contains(Self.override) || text.contains("\u{200B}")
+                            || text.contains(" \n")
+                    else { continue }
                     var fixed = text
+                    if arguments.contains("invisible_character") { fixed = Fixture.replacingAll("\u{200B}", with: "", in: fixed) }
+                    if arguments.contains("trailing_whitespace") { fixed = Fixture.replacingAll(" \n", with: "\n", in: fixed) }
                     if arguments.contains("trailing_whitespace") { fixed = Fixture.replacingAll("LOOSE", with: "TIGHT", in: fixed) }
                     if arguments.contains("unneeded_override") { fixed = Fixture.replacingAll(Self.override, with: "", in: fixed) }
                     #expect(Fixture.createFile(file, contents: Swift.Array(fixed.utf8)))
@@ -309,7 +320,7 @@
             "Sources/A.swift": "let a = \"BAD\"\n",
             "Sources/Wrong.swift": "let right = 1\n",
             "Sources/First.swift": "let first = 1\nTWO\n",
-            "Sources/L.swift": "let l = \"LOOSE\"\n",
+            "Sources/L.swift": "let l = LOOSE\n",
             "Sources/Clean.swift": "let clean = 1\n",
         ])
 
@@ -326,10 +337,44 @@
         #expect(package.text("Sources/Right.swift") == "let right = 1\n")
         #expect(package.text("Sources/First.swift") == "let first = 1\n")
         #expect(package.text("Sources/Second.swift") == "let second = 2\n")
-        #expect(package.text("Sources/L.swift") == "let l = \"TIGHT\"\n")
+        #expect(package.text("Sources/L.swift") == "let l = TIGHT\n")
         #expect(package.text("Sources/Clean.swift") == "let clean = 1\n")
         #expect(package.text("README.md") == "# Example\n")
         #expect(!Fixture.exists(Fixture.join(package.root, ".source/repair")))
+        package.remove()
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func `mend escapes an invisible character in a literal and removes one outside a literal`() async throws {
+        let package = try Mended(files: [
+            "Sources/Plain.swift": "let plain = \"a\u{200B}b\"\n",
+            "Sources/Raw.swift": "let raw = #\"a\u{200B}b\"#\n",
+            "Sources/Multi.swift": "let multi = \"\"\"\n    a\u{200B}b\n    \"\"\"\n",
+            "Sources/Outside.swift": "// a\u{200B}b\nlet outside = 1\n",
+        ])
+
+        let repaired = try await package.mend()
+
+        #expect(repaired.declined.isEmpty)
+        #expect(package.text("Sources/Plain.swift") == "let plain = \"a\\u{200B}b\"\n")
+        #expect(package.text("Sources/Raw.swift") == "let raw = #\"a\\#u{200B}b\"#\n")
+        #expect(package.text("Sources/Multi.swift") == "let multi = \"\"\"\n    a\\u{200B}b\n    \"\"\"\n")
+        #expect(package.text("Sources/Outside.swift") == "// ab\nlet outside = 1\n")
+        package.remove()
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func `mend leaves a literal it cannot keep and names the file`() async throws {
+        let regex = "let regex = /a\u{200B}b/\n"
+        let trailing = "let multi = \"\"\"\n    a \n    \"\"\"\n"
+        let package = try Mended(files: ["Sources/Regex.swift": regex, "Sources/Trailing.swift": trailing])
+
+        let repaired = try await package.mend()
+
+        #expect(package.text("Sources/Regex.swift") == regex)
+        #expect(package.text("Sources/Trailing.swift") == trailing)
+        #expect(repaired.declined.map(\.file).sorted() == ["Sources/Regex.swift", "Sources/Trailing.swift"])
+        #expect(repaired.declined.allSatisfy { $0.reason.contains("string literal") })
         package.remove()
     }
 
@@ -357,11 +402,11 @@
     func `mend keeps an override of a fork's upstream, applies the other corrections, and removes the fork's own override`() async throws {
         let kept = "public class Text: Node {\n\(Mended.override)}\n"
         let own = "public class Own: Node {\n\(Mended.override)}\n"
-        let package = try Mended(files: ["Sources/Core/Text.swift": kept + "let l = \"LOOSE\"\n", "Sources/Core/Own.swift": own])
+        let package = try Mended(files: ["Sources/Core/Text.swift": kept + "let l = LOOSE\n", "Sources/Core/Own.swift": own])
 
         let repaired = try await package.mend(standing: fork(of: [(path: "Sources/Core/Text.swift", text: kept)]))
 
-        #expect(package.text("Sources/Core/Text.swift") == kept + "let l = \"TIGHT\"\n")
+        #expect(package.text("Sources/Core/Text.swift") == kept + "let l = TIGHT\n")
         #expect(package.text("Sources/Core/Own.swift") == "public class Own: Node {\n}\n")
         #expect(repaired.declined.map(\.file) == ["Sources/Core/Text.swift"])
         #expect(repaired.declined.first?.reason.contains("'unneeded_override'") == true)
@@ -386,8 +431,8 @@
             "Sources/A.swift": "let a = \"BAD\"\n",
             "Sources/B.swift": "let b = \"BAD\"\n",
             "Sources/First.swift": "let first = 1\nTWO\n",
-            "Sources/L.swift": "let l = \"LOOSE\"\n",
-            "Sources/M.swift": "let m = \"LOOSE\"\n",
+            "Sources/L.swift": "let l = LOOSE\n",
+            "Sources/M.swift": "let m = LOOSE\n",
             "Sources/Wrong.swift": "let right = 1\n",
         ])
 
@@ -398,8 +443,8 @@
         #expect(repaired.moved.isEmpty)
         #expect(package.text("Sources/A.swift") == "let a = \"GOOD\"\n")
         #expect(package.text("Sources/B.swift") == "let b = \"BAD\"\n")
-        #expect(package.text("Sources/L.swift") == "let l = \"TIGHT\"\n")
-        #expect(package.text("Sources/M.swift") == "let m = \"LOOSE\"\n")
+        #expect(package.text("Sources/L.swift") == "let l = TIGHT\n")
+        #expect(package.text("Sources/M.swift") == "let m = LOOSE\n")
         #expect(package.text("Sources/Wrong.swift") == "let right = 1\n")
         package.remove()
     }
@@ -648,7 +693,7 @@
 
     @Test(.timeLimit(.minutes(1)))
     func `mend asks SwiftLint to correct the policy's rules but those whose correction can break the build`() async throws {
-        let package = try Mended(files: ["Sources/L.swift": "let l = \"LOOSE\"\n"])
+        let package = try Mended(files: ["Sources/L.swift": "let l = LOOSE\n"])
 
         _ = try await package.mend()
 
@@ -750,7 +795,7 @@
         let package = try Mended(files: [
             "Tests/T Tests/A Tests.swift": "let suite = \"CATEGORY\"\n",
             "Sources/A.swift": "let a = \"BAD\"\n",
-            "Sources/L.swift": "let l = \"LOOSE\"\n",
+            "Sources/L.swift": "let l = LOOSE\n",
         ])
 
         let repaired = try await package.mend(rules: ["suite per file"])
