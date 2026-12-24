@@ -27,14 +27,7 @@
                 ] {
                     try Rule.Application.Compose.write(text, at: "\(upstream)/\(file)")
                 }
-                for arguments in [
-                    ["init", "-q", "-b", "main"],
-                    ["add", "."],
-                    ["-c", "user.name=t", "-c", "user.email=t@example.com", "-c", "commit.gpgsign=false", "commit", "-q", "-m", "one"],
-                    ["-c", "tag.gpgsign=false", "tag", "1.0.0"],
-                ] {
-                    try Self.git(arguments, at: upstream)
-                }
+                for arguments in Self.commits { try Self.git(arguments, at: upstream) }
 
                 #expect(try Rule.Application.Fork.Oracle.lay(upstream, at: "1.0.0", to: clone) == ["A Tests"])
                 try Rule.Application.Compose.write("fork\n", at: "\(tests)/reference.txt")
@@ -73,6 +66,40 @@
                 #expect(Rule.CI.Command.text(atPath: "\(tests)/A Tests/A.swift") == "upstream\n")
                 #expect(Rule.CI.Command.text(atPath: "\(tests)/Fork Tests/B.swift") == "own\n")
             }
+
+            @Test
+            func `an upstream whose test files lie in Tests itself is laid too, with the fork's own directory beside them`() throws {
+                let anchor = try File.Path.Temporary.deterministic(prefix: "rule-fork-oracle-tests", key: "", suffix: "")
+                let root = File.Directory(try File.Path.Temporary.sibling(of: anchor, prefix: "rule-fork-oracle-flat-"))
+                defer { try? root.delete.recursive() }
+                let upstream = "\(root.path)/upstream"
+                let checkout = "\(root.path)/fork"
+                let clone = "\(root.path)/clone"
+                let tests = "\(root.path)/package/Tests"
+                try Rule.Application.Compose.make("\(upstream)/Tests")
+                try Rule.Application.Compose.make("\(checkout)/Tests/Own")
+                try Rule.Application.Compose.write(
+                    Self.manifest.replacing("name: \"A Tests\"", with: "name: \"A Tests\", path: \"Tests\""),
+                    at: "\(upstream)/Package.swift"
+                )
+                try Rule.Application.Compose.write("import Testing\n", at: "\(upstream)/Tests/A.swift")
+                try Rule.Application.Compose.write("own\n", at: "\(checkout)/Tests/Own/B.swift")
+                for arguments in Self.commits { try Self.git(arguments, at: upstream) }
+
+                #expect(try Rule.Application.Fork.Oracle.lay(upstream, at: "1.0.0", to: clone) == ["A Tests"])
+                let kept = try Rule.Application.Fork.Oracle.lay(tests: "\(clone)/Tests", beside: ["Tests/Own"], of: checkout, into: tests)
+                #expect(kept == ["Tests/Own"])
+                #expect(Rule.CI.Command.text(atPath: "\(tests)/A.swift") == "import Testing\n")
+                #expect(Rule.CI.Command.text(atPath: "\(tests)/RuleForkOracle.swift") != nil)
+                #expect(Rule.CI.Command.text(atPath: "\(tests)/Own/B.swift") == "own\n")
+            }
+
+            static let commits: [[Swift.String]] = [
+                ["init", "-q", "-b", "main"],
+                ["add", "."],
+                ["-c", "user.name=t", "-c", "user.email=t@example.com", "-c", "commit.gpgsign=false", "commit", "-q", "-m", "one"],
+                ["-c", "tag.gpgsign=false", "tag", "1.0.0"],
+            ]
 
             static let manifest = """
                 // swift-tools-version: 6.0

@@ -229,7 +229,7 @@
             try Rule.Application.Fork.clone(upstream, at: version, to: clone)
             let targets = try Self.tests(of: clone)
             for target in targets {
-                guard target.directory.hasPrefix("Tests/") else {
+                guard target.directory == "Tests" || target.directory.hasPrefix("Tests/") else {
                     throw .configuration("the upstream's test target \(target.name) is in \(target.directory), not in Tests")
                 }
                 try Rule.Application.Compose.write(
