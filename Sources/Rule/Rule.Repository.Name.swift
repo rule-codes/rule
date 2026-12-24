@@ -17,3 +17,37 @@ extension Rule.Repository.Name {
         return devices.contains(stem) ? "`\(component)` is the reserved device name \(stem)" : nil
     }
 }
+
+extension Rule.Repository.Name {
+    public static let languages: Swift.Set<Swift.String> = [
+        "swift", "c", "cpp", "objc", "js", "javascript", "typescript", "python", "rust", "go", "kotlin", "java",
+    ]
+
+    public static let publications: Swift.Set<Swift.String> = ["meta-threads"]
+
+    private static let singulars: Swift.Set<Swift.String> = ["windows", "dns", "dtls", "tls"]
+
+    private static func words(_ name: Swift.String) -> [Swift.String] {
+        name.lowercased().split(separator: "-").map(Swift.String.init)
+    }
+
+    public static func isFormed(_ name: Swift.String) -> Swift.Bool {
+        !name.isEmpty
+            && name.split(separator: "-", omittingEmptySubsequences: false).allSatisfy { word in
+                !word.isEmpty && word.utf8.allSatisfy { (UInt8(ascii: "a")...UInt8(ascii: "z")).contains($0) || (UInt8(ascii: "0")...UInt8(ascii: "9")).contains($0) }
+            }
+    }
+
+    public static func language(_ name: Swift.String) -> Swift.String? {
+        words(name).first { languages.contains($0) }
+    }
+
+    public static func plural(_ name: Swift.String) -> Swift.String? {
+        let words = words(name)
+        guard let last = words.last, last.count > 2, last.hasSuffix("s"), !singulars.contains(last),
+            !(last == "extensions" && words.count > 1),
+            !["ss", "us", "is", "ics", "ys", "ous"].contains(where: { last.hasSuffix($0) })
+        else { return nil }
+        return last
+    }
+}

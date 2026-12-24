@@ -1084,30 +1084,17 @@
                     let words = name.lowercased().split(separator: "-").map(Swift::String.init)
                     var sites: [Lint.Rule.Site] = []
                     let own =
-                        product || repositoryNamePublications.contains(name)
+                        product || Rule.Repository.Name.publications.contains(name)
                         || standards && (words.count == 1 || standardNameHasPrimary(graph, named: name))
-                    if let last = words.last, !own, repositoryNameIsPlural(last), !(last == "extensions" && words.count > 1) {
+                    if !own, let last = Rule.Repository.Name.plural(name) {
                         sites.append(Lint.Rule.Site(at: position, case: "plural", ["name": name, "word": last]))
                     }
-                    if let language = words.first(where: { repositoryNameLanguages.contains($0) }) {
+                    if let language = Rule.Repository.Name.language(name) {
                         sites.append(Lint.Rule.Site(at: position, case: "language", ["name": name, "language": language]))
                     }
                     return sites
                 }
             }
         )
-    }
-
-    private let repositoryNameLanguages: Swift::Set<Swift::String> = [
-        "swift", "c", "cpp", "objc", "js", "javascript", "typescript", "python", "rust", "go", "kotlin", "java",
-    ]
-
-    private let repositoryNamePublications: Swift::Set<Swift::String> = ["meta-threads"]
-
-    private let repositoryNameSingularWords: Swift::Set<Swift::String> = ["windows", "dns", "dtls", "tls"]
-
-    private func repositoryNameIsPlural(_ word: Swift::String) -> Swift::Bool {
-        guard word.count > 2, word.hasSuffix("s"), !repositoryNameSingularWords.contains(word) else { return false }
-        return !["ss", "us", "is", "ics", "ys", "ous"].contains { word.hasSuffix($0) }
     }
 #endif
