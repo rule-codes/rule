@@ -7,11 +7,13 @@
         final class Visitor: SyntaxVisitor {
             let file: Swift.String
             let converter: SourceLocationConverter
+            let uses: Rule.Break.Uses
             var breaks: [Rule.Break] = []
             var seen: [Swift.String: Swift.Int] = [:]
 
-            init(file: Swift.String, converter: SourceLocationConverter) {
+            init(file: Swift.String, converter: SourceLocationConverter, uses: Rule.Break.Uses) {
                 self.file = file
+                self.uses = uses
                 self.converter = converter
                 super.init(viewMode: .sourceAccurate)
             }
@@ -269,6 +271,7 @@
             let start = converter.location(for: node.positionAfterSkippingLeadingTrivia)
             let declaration = Rule.Break.Declaration(holding: node)
             if let names = declaration?.names, names.contains(where: Self.texts.contains) { return }
+            if Rule.Break.Declaration.isSize(around: node, in: uses) { return }
             let held = [file, declaration?.path.joined(separator: ".") ?? "", declaration?.tokens ?? "", kind.spelled, change]
                 .joined(separator: "\n")
             let ordinal = seen[held, default: 0]
