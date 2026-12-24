@@ -331,15 +331,7 @@
         }
 
         func mismatch() throws(Rule::Rule.Error) -> Swift.String? {
-            let checkouts = "\(scratch)/checkouts"
-            guard File(try Rule.Application.Compose.path(checkouts)).stat.isDirectory else { return nil }
-            for name in try Rule.Application.Sweep.Graph.entries(of: checkouts).sorted() {
-                guard let want = heads[name]?.sha else { continue }
-                var got = ""
-                do { got = try Git.Client().head(at: try Rule.Application.Compose.path("\(checkouts)/\(name)")).description } catch {}
-                if got != want { return "\(name) is at \(got.prefix(7)), not \(want.prefix(7))" }
-            }
-            return nil
+            try Rule.Application.Sweep.Pinned.mismatch(in: "\(scratch)/checkouts", at: heads)
         }
 
         static func firstError(in text: Swift.String) -> Swift.String? {

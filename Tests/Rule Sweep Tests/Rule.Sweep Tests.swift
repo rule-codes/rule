@@ -461,7 +461,7 @@
                 """#
             let counted = Rule.Sweep.Checks.hidden(name: "kit", owner: "stack", sha: sha, status: 0, output: output, error: "")
             #expect(counted.check.state == .green)
-            #expect(counted.check.detail == "4 of 9 functions read state they are not given")
+            #expect(counted.check.detail == "4 of 9 functions read state they are not given, 2 could not be followed")
             #expect(counted.counts?.global == 2)
             #expect(counted.entries.map(\.function) == ["Kit.now()"])
             let partial = Rule.Sweep.Checks.hidden(name: "kit", owner: "stack", sha: sha, status: 0, output: #"{"package":"kit","functions":9,"hidden":4}"#, error: "")

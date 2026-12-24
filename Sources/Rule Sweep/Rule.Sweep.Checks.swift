@@ -119,7 +119,7 @@
                     return .init(check: .init(name: name, owner: owner, sha: sha, state: .notrun, detail: "a function of rule codes hidden --json is not read: \(error)"), key: key)
                 }
             }
-            let detail = "\(counts.hidden) of \(counts.functions) functions read state they are not given"
+            let detail = "\(counts.hidden) of \(counts.functions) functions read state they are not given, \(counts.unknown) could not be followed"
             return .init(check: .init(name: name, owner: owner, sha: sha, state: .green, detail: detail), key: key, counts: counts, entries: entries)
         }
 
