@@ -13,6 +13,7 @@
             var filled = false
             var shown: Swift.Set<Swift.String>?
             var given: [Swift.Set<Swift.String>?] = []
+            var tested: Swift.Set<Swift.String> = []
             var receiver: Swift.String?
         }
     }

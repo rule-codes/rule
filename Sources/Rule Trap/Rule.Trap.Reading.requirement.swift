@@ -25,9 +25,19 @@
                     let own = Self.isSelf(receiver) && !making && !changing.contains("self") && limit("self", facts).untouched
                     call.receiver = own ? "self" : open(receiver, facts)?.first
                 }
+                call.tested = tested(facts)
                 call.shown = []
             }
             calls.append(call)
+        }
+
+        private func tested(_ facts: Rule.Trap.Facts) -> Swift.Set<Swift.String> {
+            .init(
+                facts.limits.filter { !$0.value.untouched }.map { key, _ in
+                    let first = Swift.String(key.prefix { $0 != "." })
+                    return facts.open[first].map { "\($0)\(key.dropFirst(first.count))" } ?? key
+                }
+            )
         }
 
         func handed(_ node: Rule.Trap.Node, _ facts: Rule.Trap.Facts) -> Swift.Set<Swift.String>? {
@@ -55,7 +65,7 @@
             }
             guard name.hasPrefix("s"), let first = name.dropFirst().first, first.isNumber else { return false }
             let digits = name.dropFirst().prefix { $0.isNumber }
-            guard let length = Swift.Int(digits) else { return false }
+            guard let length = Swift.Int(digits), length <= name.count else { return false }
             let rest = name.dropFirst(1 + digits.count + length)
             return rest.hasPrefix("P") && !rest.hasPrefix("PsE")
         }

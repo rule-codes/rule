@@ -7,6 +7,7 @@
             let file: Swift.String
             let module: Swift.String
             let own: Swift.Bool
+            let visible: Swift.Bool
             let start: Swift.Int
             let end: Swift.Int
             var found: [Found] = []

@@ -39,7 +39,10 @@
                     reaches the trap: an argument, a value an initializer takes untested, a closure the caller \
                     gives or a requirement another type fills in, with no test of it before the place. A place that \
                     is shown neither to trap nor to be safe is listed apart as undecided. A place is left out when \
-                    the guards, loop ranges and value ranges around it show it cannot trap. What is not read: the branches of #if that this platform \
+                    the guards, loop ranges and value ranges around it show it cannot trap, and so is a stored counter \
+                    that starts at a literal and only moves by literal steps. A parameter of a function that is not \
+                    public is an input only where a caller in the package hands on an untested input of its own; \
+                    else the place is undecided. What is not read: the branches of #if that this platform \
                     does not compile, test targets, macro expansions and synthesized code. Exhausted memory and \
                     stack are not counted.
 
