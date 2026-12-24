@@ -8,7 +8,7 @@
 
     extension Lint.Rule {
         public static let `declarative manifest` = Lint.Rule(.`declarative manifest`) { source in
-            guard manifestIsPackageManifest(source) else {
+            guard isPackageManifest(source) else {
                 return nil
             }
             let visitor = ManifestDeclarativeVisitor()

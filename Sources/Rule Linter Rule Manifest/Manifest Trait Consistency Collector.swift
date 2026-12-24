@@ -64,7 +64,7 @@
         private mutating func dependency(_ expression: ExprSyntax) -> Dependency? {
             let position = expression.positionAfterSkippingLeadingTrivia
             if let literal = expression.as(StringLiteralExprSyntax.self) {
-                return manifestStringLiteralText(literal).map {
+                return literal.content.map {
                     Dependency(name: $0, position: position, traits: nil)
                 }
             }
@@ -98,12 +98,12 @@
 
         private static func string(_ call: FunctionCallExprSyntax, _ label: Swift::String) -> Swift::String? {
             call.arguments.first { $0.label?.text == label }?.expression.as(StringLiteralExprSyntax.self)
-                .flatMap(manifestStringLiteralText)
+                .flatMap(\.content)
         }
 
         private static func strings(_ expression: ExprSyntax?) -> [Swift::String]? {
             expression?.as(ArrayExprSyntax.self)?.elements.compactMap {
-                $0.expression.as(StringLiteralExprSyntax.self).flatMap(manifestStringLiteralText)
+                $0.expression.as(StringLiteralExprSyntax.self).flatMap(\.content)
             }
         }
     }

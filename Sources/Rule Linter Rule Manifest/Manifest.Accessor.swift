@@ -54,7 +54,7 @@
         unhandledSourceShape: inout Swift::String?
     ) -> Swift::String? {
         if let literal = expression.as(StringLiteralExprSyntax.self) {
-            return manifestStringLiteralText(literal)
+            return literal.content
         }
 
         if let reference = expression.as(DeclReferenceExprSyntax.self),

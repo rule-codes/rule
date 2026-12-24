@@ -12,7 +12,7 @@
             .`bare string dependency`,
             default: .error,
             observe: { source, severity in
-                guard manifestIsPackageManifest(source) else {
+                guard isPackageManifest(source) else {
                     return Lint.Rule.Observation(
                         findings: [],
                         coverage: .measured,

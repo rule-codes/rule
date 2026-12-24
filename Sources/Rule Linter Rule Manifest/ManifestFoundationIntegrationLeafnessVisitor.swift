@@ -10,7 +10,7 @@
         public static let `foundation integration leaf target` = Lint.Rule(
             .`foundation integration leaf target`,
             observe: { source, severity in
-                guard manifestIsPackageManifest(source) else {
+                guard isPackageManifest(source) else {
                     return Lint.Rule.Observation(
                         findings: [],
                         coverage: .measured,
@@ -71,7 +71,7 @@
         unhandledSourceShape: inout Swift::String?
     ) -> (handled: Swift::Bool, localTarget: Swift::String?) {
         if let literal = expression.as(StringLiteralExprSyntax.self) {
-            guard let text = manifestStringLiteralText(literal) else {
+            guard let text = literal.content else {
                 unhandledSourceShape =
                     unhandledSourceShape ?? "interpolated target dependency '\(expression.trimmedDescription)'"
                 return (false, nil)

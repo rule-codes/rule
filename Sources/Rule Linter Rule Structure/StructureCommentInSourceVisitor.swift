@@ -151,7 +151,7 @@
                     admitted.insert(index)
                     continue
                 }
-                guard let previous = Lint.Rule.Comment.previousLine(pieces, before: index),
+                guard let previous = Lint.Rule.Comment.line(pieces, before: index),
                     case .lineComment(let prior) = pieces[previous]
                 else { continue }
                 if text.hasPrefix("// REASON:"), prior.hasPrefix("// swift-linter:disable:") {

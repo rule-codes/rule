@@ -35,12 +35,12 @@
             where: { node in
                 node.calledExpression.as(DeclReferenceExprSyntax.self)?.baseName.text == "Package"
                     && node.arguments.first(where: { $0.label?.text == "name" })?.expression.as(StringLiteralExprSyntax.self)
-                        .flatMap(manifestStringLiteralText) != nil
+                        .flatMap(\.content) != nil
             }
         )
         .flatMap { node in
             node.arguments.first(where: { $0.label?.text == "name" })?.expression.as(StringLiteralExprSyntax.self)
-                .flatMap(manifestStringLiteralText)
+                .flatMap(\.content)
         }
     }
 #endif

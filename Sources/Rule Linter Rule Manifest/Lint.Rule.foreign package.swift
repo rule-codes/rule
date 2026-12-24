@@ -19,7 +19,7 @@
         private static func `foreign package`(applies: Swift::Bool, exceptions: [Manifest.Foreign.Exception]) -> Lint.Rule {
             Lint.Rule(.`foreign package`(judged: applies), default: .error) { source in
                 guard applies,
-                    manifestIsPackageManifest(source)
+                    isPackageManifest(source)
                 else { return nil }
                 let excepted = Swift::Set(exceptions.map(\.dependency))
                 return Lint.Syntax.collect(
@@ -47,7 +47,7 @@
             member.declName.baseName.text == "package",
             let argument = node.arguments.first(where: { $0.label?.text == "url" }),
             let literal = argument.expression.as(StringLiteralExprSyntax.self),
-            let url = manifestStringLiteralText(literal)
+            let url = literal.content
         else { return false }
         return !manifestForeignPackageAdmits(url, excepted: excepted)
     }

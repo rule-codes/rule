@@ -33,7 +33,7 @@
                 return
             }
             guard let literal = argument.expression.as(StringLiteralExprSyntax.self),
-                let name = manifestStringLiteralText(literal)
+                let name = literal.content
             else {
                 unnamed = unnamed || isTest
                 return

@@ -8,7 +8,7 @@
 
     extension Lint.Rule {
         public static let `path dependency` = Lint.Rule(.`path dependency`) { source in
-            guard manifestIsPackageManifest(source) else {
+            guard isPackageManifest(source) else {
                 return nil
             }
             let parentPackageName = manifestParentPackageName(source.file.name.id)
@@ -60,7 +60,7 @@
                 let argument = node.arguments.first(where: { $0.label?.text == "name" }),
                 let literal = argument.expression.as(StringLiteralExprSyntax.self)
             else { return false }
-            return manifestStringLiteralText(literal) == parentPackageName
+            return literal.content == parentPackageName
         }
 
         private func namesFilmSibling(_ node: FunctionCallExprSyntax, path: ExprSyntax) -> Swift::Bool {
@@ -69,13 +69,13 @@
                 let name = argument.expression.as(StringLiteralExprSyntax.self),
                 let path = path.as(StringLiteralExprSyntax.self)
             else { return false }
-            return manifestStringLiteralText(name) == filmSiblingName
-                && manifestStringLiteralText(path) == "../" + filmSiblingName
+            return name.content == filmSiblingName
+                && path.content == "../" + filmSiblingName
         }
 
         private func isParent(_ expression: ExprSyntax) -> Swift::Bool {
             guard let literal = expression.as(StringLiteralExprSyntax.self) else { return false }
-            return manifestStringLiteralText(literal) == ".."
+            return literal.content == ".."
         }
     }
 #endif
