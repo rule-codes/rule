@@ -206,6 +206,14 @@
             #expect(gaps.map(\.kind) == [.different, .different])
         }
 
+        @Test func `an optional existential in parentheses is the optional of the bare protocol`() {
+            #expect(Surface.existential("funcf(d:(any<s:1PP>)?)->(any<s:1PP>)!") == "funcf(d:<s:1PP>?)-><s:1PP>!")
+            #expect(Surface.existential("funcf(d:(any P)?)") == Surface.existential("funcf(d:P?)"))
+            #expect(Surface.existential("funcf(d:(any P & Q)?)") == "funcf(d:(P & Q)?)")
+            #expect(Surface.existential("funcf(d:(any P).Type)") != Surface.existential("funcf(d:any P.Type)"))
+            #expect(Surface.existential("funcf(d:((<s:Si>)->())?)") == "funcf(d:((<s:Si>)->())?)")
+        }
+
         @Test func `a type the fork marks frozen is not different: a package has no library evolution`() {
             let frozen = Symbol(identifier: "s:3BoxAAV", kind: "struct", components: ["Box"], declaration: "@frozen struct Box", signature: "@frozenstructBox")
             #expect(Surface.gaps(upstream: [Self.graph([Self.box])], fork: [Self.graph([frozen])]).isEmpty)

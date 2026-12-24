@@ -185,7 +185,11 @@
                 if !(starts && ends) { result += "any" }
                 rest = (starts && ends && next == " ") ? after.dropFirst() : after
             }
-            return result + rest
+            return Self.unwrapped(result + rest)
+        }
+
+        static func unwrapped(_ text: Swift.String) -> Swift.String {
+            text.replacing(/\((?<type><[^<>()]*>|[A-Za-z0-9_.]+)\)(?<mark>[?!])/) { "\($0.type)\($0.mark)" }
         }
 
         static func lasting(_ availability: Swift.String) -> Swift.String {
