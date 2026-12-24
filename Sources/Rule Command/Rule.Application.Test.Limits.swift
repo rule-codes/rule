@@ -1,5 +1,6 @@
 #if Command
     import Console
+    import DWARF
     import File_System
     import JSON
     import Object_Code
@@ -163,8 +164,8 @@
         }
 
         func place(_ line: `Object Code`.Line) -> Rule::Rule.Limits.Place? {
-            guard line.line > 0, line.file.hasPrefix(root + "/") else { return nil }
-            return .init(source: Swift.String(line.file.dropFirst(root.count + 1)), line: Swift.Int(clamping: line.line))
+            guard line.line > 0, line.file.text.hasPrefix(root + "/") else { return nil }
+            return .init(source: Swift.String(line.file.text.dropFirst(root.count + 1)), line: Swift.Int(clamping: line.line))
         }
 
         func show(_ findings: [Rule::Rule.Limits.Finding]) {
