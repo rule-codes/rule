@@ -45,7 +45,7 @@
                     <work>/results-reused.jsonl with the run and the date it came from, and the repository is not run. \
                     Only a pass that proves something and a failure are stored. A repository that an earlier run still \
                     measures at the same commit (its plan and heads in a folder of --open) is not run either. The rest goes to \
-                    <work>/run.txt. With --full nothing is reused. The exit status is 0, or 2 when the work directory \
+                    <work>/run.txt. With --full nothing is reused and every repository is run. The exit status is 0, or 2 when the work directory \
                     could not be read.
                     """
             )
@@ -109,12 +109,12 @@
                 let asked = Swift.Set(Rule.Application.Sweep.Part.names(only))
                 let tested = narrow && asked.isEmpty ? try Rule.Application.Sweep.owed("\(work)/tested.txt") : asked
                 let names = nodes.map(\.name).filter { tested.contains($0) || (tested.isEmpty && !narrow) }
-                let going = try underway(heads: heads)
                 var reused: [Sweep::Sweep.Result] = []
                 if !full, !machine.isEmpty {
-                    reused = try await results(of: names.filter { going[$0] == nil }, heads: heads, nodes: nodes)
+                    reused = try await results(of: names, heads: heads, nodes: nodes)
                 }
                 let done = Swift.Set(reused.map(\.name))
+                let going = full ? [:] : try underway(heads: heads).filter { !done.contains($0.key) }
                 let left = names.filter { !done.contains($0) && going[$0] == nil }
                 try Rule.Application.Compose.write(reused.map { $0.json.serialize() + "\n" }.joined(), at: "\(work)/results-reused.jsonl")
                 try Rule.Application.Compose.write(left.joined(separator: "\n") + "\n", at: "\(work)/run.txt")
@@ -178,15 +178,17 @@
             }
             let graph = Swift.Dictionary(nodes.map { ($0.name, $0) }, uniquingKeysWith: { first, _ in first })
             let compiler = Rule.Application.Sweep.Measuring.compiler(in: self.compiler)
-            return try names.compactMap { name throws(Rule::Rule.Error) in
+            var reused: [Sweep::Sweep.Result] = []
+            for name in names {
                 guard let head = heads[name],
                     var result = stored.result(of: name, owner: head.owner, in: graph, newest: newest, compiler: compiler, machine: machine, check: check)
-                else { return nil }
+                else { continue }
                 result.sha = try head.commit(of: name)
                 result.part = "\(platform)-reused"
                 if let origin = result.origin { result.detail = "\(result.detail) (reused from \(origin.run) of \(origin.at): nothing it was measured on has changed)" }
-                return result
+                reused.append(result)
             }
+            return reused
         }
 
         func check() async throws(Rule::Rule.Error) -> Swift.String {

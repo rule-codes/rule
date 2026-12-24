@@ -8,6 +8,7 @@
     package import Rule
     import Rule_Composition
     import Rule_Sweep
+    import Sweep
 
     extension Rule.Application {
         package enum Sweep: Sendable, Command::Command.`Protocol` {
@@ -33,6 +34,7 @@
             case fixture(Fixture)
             case judge(Judge)
             case alarm(Alarm)
+            case settle(Settle)
             case moved(Moved)
             case start(Start)
             case loosened(Loosened)
@@ -93,6 +95,10 @@
             (try read(file).array ?? []).map(Rule::Rule.Composition.Plan.Node.init(json:))
         }
 
+        static let tries = 4
+
+        static let unfetched = Swift.Array(repeating: Sweep::Sweep.Attempt(kind: .network, detail: "its checkout could not be fetched"), count: tries)
+
         static func fetch(
             _ name: Swift.String,
             at head: Head,
@@ -107,7 +113,7 @@
             guard let object = Git.Object.ID(rawValue: sha) else { throw .repository("\(sha) is not the commit of \(name)") }
             let path = try Rule.Application.Compose.path(root)
             var last = ""
-            for attempt in 1...4 {
+            for attempt in 1...tries {
                 do throws(Rule::Rule.Error) {
                     try await Rule.Application.Compose.blocking { () throws(Rule::Rule.Error) in
                         remove(root)
@@ -133,7 +139,7 @@
                 } catch {
                     last = "\(error)"
                 }
-                if attempt < 4 {
+                if attempt < tries {
                     do { try await clock.sleep(for: .seconds(attempt * 5)) } catch {}
                 }
             }
@@ -200,7 +206,7 @@
             .init(
                 name: "sweep",
                 abstract:
-                    "The steps of the fleet sweep: heads, fetch, graph, plan, groups, part, lint, checks, reports, choose, package, reason, harness, push, expectations, lint-id, claim, keep, probe, fixture, judge, alarm, moved, start, loosened, harness-record, last, going, devices, macos, credential, skip, expiry, checkout, build, within, failures, database, server, reader, reuse and remember."
+                    "The steps of the fleet sweep: heads, fetch, graph, plan, groups, part, lint, checks, reports, choose, package, reason, harness, push, expectations, lint-id, claim, keep, probe, fixture, judge, alarm, settle, moved, start, loosened, harness-record, last, going, devices, macos, credential, skip, expiry, checkout, build, within, failures, database, server, reader, reuse and remember."
             )
         }
 
@@ -338,6 +344,12 @@
                         help: .init(abstract: "Open, update or close the issue of a check that does not measure."),
                         initial: { .init() },
                         map: Self.alarm
+                    )
+                    Command::Command.Subcommand.Case(
+                        "settle",
+                        help: .init(abstract: "Hold a sweep's results against the runs before: a test that failed and passed on the same content is unstable."),
+                        initial: { .init() },
+                        map: Self.settle
                     )
                     Command::Command.Subcommand.Case(
                         "moved",
@@ -552,6 +564,10 @@
             case .alarm(var command):
                 try await command.run()
                 self = .alarm(command)
+
+            case .settle(var command):
+                try await command.run()
+                self = .settle(command)
 
             case .moved(var command):
                 try await command.run()

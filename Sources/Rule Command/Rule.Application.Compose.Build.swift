@@ -15,6 +15,7 @@
             var runs = 0
             var weights: [Rule::Rule.Composition.Weight] = []
             var finished = false
+            var crashes: [Swift.String: Swift.String] = [:]
         }
 
         func building(
@@ -88,6 +89,10 @@
                     for member in composition.members { build.say(member.name, .notrun, reason) }
                     return build
                 }
+                if build.crashed(first: failures) {
+                    print("the compiler crashed; the build runs once more")
+                    continue
+                }
                 build.absorb(failures, among: composition.members)
                 if xcodebuild {
                     let projects = Dictionary(
@@ -149,6 +154,10 @@
                         if weighed { build.weigh(try await weights(in: directory)) }
                         guard run.status != .exited(code: 0) else { continue }
                         let failures = composition.failures(in: run.text, root: "\(directory.path)")
+                        if build.crashed(first: failures) {
+                            index -= 1
+                            continue
+                        }
                         let error = Self.first(error: run.text) ?? "\(run.status)"
                         if !failures.isEmpty {
                             build.absorb(failures, among: members)
@@ -276,6 +285,12 @@
         ) {
             guard !verdicts.contains(where: { $0.member == member }) else { return }
             verdicts.append(.init(member: member, state: state, detail: detail))
+        }
+
+        mutating func crashed(first failures: [Rule::Rule.Composition.Failure]) -> Swift.Bool {
+            let new = failures.filter { $0.isCrash && crashes["\($0.member)"] == nil }
+            for failure in new { crashes["\(failure.member)"] = failure.message }
+            return !new.isEmpty
         }
 
         mutating func weigh(_ newer: [Rule::Rule.Composition.Weight]) {

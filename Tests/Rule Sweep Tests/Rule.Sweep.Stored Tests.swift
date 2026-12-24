@@ -51,6 +51,7 @@
                 #expect(Self.found(stored)?.state == state)
                 #expect(Self.found(stored)?.origin == Self.origin)
                 #expect(try Rule.Sweep.Stored(json: stored.json) == stored)
+                #expect(try Rule.Sweep.Stored(json: JSON.parse(stored.text)) == stored)
             }
         }
 

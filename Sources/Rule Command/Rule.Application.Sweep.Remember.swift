@@ -69,7 +69,7 @@
                 }
                 let differences = stored.keep(measured, origin: .init(run: run, at: started))
                 try Rule.Application.Compose.make("\(sweeps)/results")
-                try Rule.Application.Compose.write(stored.json.serialize() + "\n", at: file)
+                try Rule.Application.Compose.write(stored.text, at: file)
                 if full {
                     try Rule.Application.Compose.make("\(sweeps)/full")
                     try Rule.Application.Compose.write(started + "\n", at: "\(sweeps)/full/\(platform)")

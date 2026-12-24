@@ -31,6 +31,11 @@
             return .object([("results", .array(sorted.map(\.json)))])
         }
 
+        package var text: Swift.String {
+            let lines = results.keys.sorted().flatMap { results[$0] ?? [] }.map { $0.json.serialize() }
+            return "{\"results\":[\n\(lines.joined(separator: "\n,\n"))\n]}\n"
+        }
+
         package func result(
             of name: Swift.String,
             owner: Swift.String,
@@ -72,7 +77,7 @@
         }
 
         static func decides(_ result: Sweep::Sweep.Result) -> Swift.Bool {
-            (result.state == .green || result.state == .red) && result.proves
+            (result.state == .green || result.state == .red) && result.proves && result.unstable?.isEmpty != false
         }
 
         package static func outside(_ text: Swift.String) -> [Swift.String: Swift.String] {

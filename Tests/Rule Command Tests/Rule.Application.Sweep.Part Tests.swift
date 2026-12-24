@@ -1,6 +1,9 @@
 #if Command
     import JSON
+    import Package_Manager_Model
+    import Process
     import Rule
+    import Rule_Composition
     import Sweep
     import Testing
 
@@ -30,6 +33,67 @@
                         #"{"owner":"stack","name":"lens","sha":"000000000000000000000000000000000000000a","measures":[{"suite":"Lens","metric":"compile","value":1555}]}"#
                     ]
                 )
+            }
+
+            typealias Run = Rule.Application.Sweep.Part.Run
+
+            static let chunk = [(name: "alpha", modules: ["Alpha_Tests"]), (name: "beta", modules: ["Beta_Tests"])]
+            static let listed = ["Alpha_Tests.Suite/a()", "Alpha_Tests.Suite/b()", "Beta_Tests.Suite/c()"]
+
+            @Test
+            func `a run alone that passed, failed, reached its limit or was killed has a kind of its own`() {
+                let passed = Run.attempt((.exited(code: 0), "Test run with 2 tests passed after 0.1 seconds.\n"), reports: [], seconds: 1, limit: 100)
+                #expect(passed.kind == .passed)
+                let report = #"<testcase classname="Alpha_Tests.Suite" name="a()" time="0.1"><failure message="no"/></testcase>"#
+                let failed = Run.attempt((.exited(code: 1), ""), reports: [report], seconds: 1, limit: 100)
+                #expect(failed.kind == .failed)
+                #expect(failed.tests == ["Alpha_Tests.Suite/a()"])
+                #expect(Run.attempt((.signaled(signal: 9), ""), reports: [], seconds: 100, limit: 100).kind == .limit)
+                #expect(Run.attempt((.signaled(signal: 9), ""), reports: [], seconds: 10, limit: 100).kind == .memory)
+                #expect(Run.attempt((.exited(code: 1), "error: Exited with unexpected signal code 9"), reports: [], seconds: 10, limit: 100).kind == .memory)
+            }
+
+            @Test
+            func `a test that failed first and passed alone is unstable, and so is one that did the reverse`() {
+                let first = Sweep::Sweep.Attempt(kind: .failed, detail: "", tests: ["A/a()", "A/b()"])
+                #expect(Run.unstable(first: first, passed: [:], second: .init(kind: .passed, detail: ""), passed: [:]) == ["A/a()", "A/b()"])
+                let second = Sweep::Sweep.Attempt(kind: .failed, detail: "", tests: ["A/b()", "A/c()"])
+                #expect(Run.unstable(first: first, passed: ["A/c()": true], second: second, passed: ["A/a()": true, "A/b()": false]) == ["A/a()", "A/c()"])
+                #expect(Run.unstable(first: .init(kind: .shared, detail: ""), passed: [:], second: .init(kind: .passed, detail: ""), passed: [:]).isEmpty)
+            }
+
+            @Test
+            func `a failure in a shared run without a report is told of the repository that owns the test`() {
+                let told = Run.told(by: "✘ Test a() failed after 0.1 seconds with 1 issue.\n", among: Self.chunk, listed: Self.listed, fleet: "/w/fleet")
+                #expect(told.keys.sorted() == ["alpha"])
+                #expect(told["alpha"]?.kind == .failed)
+                #expect(told["alpha"]?.tests == ["Alpha_Tests.Suite/a()"])
+            }
+
+            @Test
+            func `a trap while tests of two repositories ran blames neither`() {
+                let log = "◇ Test a() started.\n◇ Test c() started.\nerror: Exited with unexpected signal code 4\n"
+                #expect(Run.told(by: log, among: Self.chunk, listed: Self.listed, fleet: "/w/fleet").isEmpty)
+                #expect(Run.told(by: log.replacing("◇ Test c() started.\n", with: ""), among: Self.chunk, listed: Self.listed, fleet: "/w/fleet").keys.sorted() == ["alpha"])
+            }
+
+            @Test
+            func `a build no package failed is an outage, and one a package failed is none`() throws {
+                let red = try JSON.parse(#"{"name":"alpha","state":"red","detail":"its sources do not compile"}"#)
+                let network = try JSON.parse(#"{"name":"alpha","state":"notrun","detail":"the package did not resolve: error: Failed to clone repository"}"#)
+                #expect(Run.outage((.exited(code: 1), ""), verdicts: [network])?.kind == .network)
+                #expect(Run.outage((.exited(code: 1), ""), verdicts: [network, red]) == nil)
+                #expect(Run.outage((.exited(code: 2), "cannot write: No space left on device"), verdicts: [])?.kind == .machine)
+            }
+
+            @Test
+            func `a compiler crash is built once more, and only the first of a repository`() {
+                var build = Rule.Application.Compose.Build()
+                let crash = Rule::Rule.Composition.Failure(member: .init(_unchecked: "alpha"), inTests: false, message: "the compiler crashed on alpha/a.swift: x")
+                let error = Rule::Rule.Composition.Failure(member: .init(_unchecked: "beta"), inTests: false, message: "beta/b.swift:1:1: error: x")
+                let again = [[error], [crash, error], [crash]].map { build.crashed(first: $0) }
+                #expect(again == [false, true, false])
+                #expect(build.crashes.keys.sorted() == ["alpha"])
             }
         }
     }

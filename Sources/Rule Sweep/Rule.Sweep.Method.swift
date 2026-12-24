@@ -19,7 +19,7 @@
             let keying = ["Rule Sweep/Rule.Sweep.Method", "Rule Sweep/Rule.Sweep.Subject", "Rule Sweep/Rule.Sweep.Lint.Identity", "Rule Command/Rule.Application.Sweep.Measuring", "Rule Command/Rule.Application.Sweep.Form", "Rule Command/Rule.Application.Sweep.Pinned", "Rule Command/Rule.Application.Tag.Release"].map {
                 "Sources/\($0).swift"
             }
-            let judging = ["Proof", "Reason"].map { "Sources/Rule Sweep/Rule.Sweep.\($0)" }
+            let judging = ["Outage", "Proof", "Reason"].map { "Sources/Rule Sweep/Rule.Sweep.\($0)" }
             let counting = ["Sources/Rule Sweep/Rule.Sweep.Checks", command + "Sweep.Checks", command + "Sweep.step", command + "Sweep.swift"]
             let deciding: [Swift.String] =
                 switch self {

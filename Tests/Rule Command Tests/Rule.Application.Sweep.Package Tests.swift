@@ -33,6 +33,30 @@
                 run.judge("slow", step: "build", run: (status: .signaled(signal: 9), text: "Compiling slow\n"), since: .now)
                 #expect(run.results.map(\.state) == [.red])
                 #expect(run.results.map(\.detail) == ["build reached its time limit while the package ran alone, after: Compiling slow"])
+                #expect(run.attempts.map(\.kind) == [.limit])
+
+                run.attempts = []
+                _ = run.limit(1000)
+                run.judge("slow", step: "build", run: (status: .signaled(signal: 9), text: "Compiling slow\n"), since: .now)
+                #expect(run.results.last?.state == .red)
+                #expect(run.attempts.map(\.kind) == [.memory])
+
+                run.attempts = [.init(kind: .crashed, detail: "")]
+                run.judge("slow", step: "build", run: (status: .exited(code: 139), text: ""), since: .now)
+                #expect(run.results.last?.state == .red)
+                #expect(run.results.last?.attempts?.map(\.kind) == [.crashed, .crashed])
+
+                run.attempts = []
+                run.judge("slow", step: "test", run: (status: .exited(code: 1), text: "✘ Test a() failed after 0.1 seconds with 1 issue.\n"), since: .now)
+                #expect(run.results.last?.attempts == [.init(kind: .failed, detail: "✘ Test a() failed after 0.1 seconds with 1 issue.", tests: ["a()"])])
+
+                run.attempts = []
+                for count in 1...3 {
+                    run.say("slow", .notrun, "the resolve needed the network and failed", kind: .network)
+                    let again = run.again("slow")
+                    #expect(again == (count < 3))
+                }
+                #expect(run.results.last?.attempts?.map(\.kind) == [.network, .network, .network])
             }
 
             @Test
