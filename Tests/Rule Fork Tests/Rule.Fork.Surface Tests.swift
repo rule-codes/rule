@@ -263,6 +263,34 @@
             }
         }
 
+        @Test func `an extension is known by its type and requirements, not by its first member or its number of blocks`() {
+            func side(_ blocks: [(first: Swift.String, members: [Swift.String])], _ requirements: [Swift.String] = []) -> [Symbol.Graph] {
+                let members = blocks.flatMap(\.members)
+                return [
+                    Self.graph(
+                        blocks.map { block in
+                            Symbol(
+                                identifier: "s:e:\(block.first)",
+                                kind: "extension",
+                                components: ["Sequence"],
+                                declaration: "extension Sequence",
+                                requirements: requirements
+                            )
+                        } + members.map { Symbol(identifier: $0, kind: "method", components: ["Sequence", $0], declaration: "func \($0)()") },
+                        blocks.flatMap { block in
+                            [Symbol.Relationship(kind: "extensionTo", source: "s:e:\(block.first)", target: "s:ST")]
+                                + block.members.map { Symbol.Relationship(kind: "memberOf", source: $0, target: "s:e:\(block.first)") }
+                        }
+                    )
+                ]
+            }
+            let upstream = side([(first: "hidden", members: ["least", "greatest"])])
+            #expect(Surface.gaps(upstream: upstream, fork: side([(first: "least", members: ["least", "greatest"])])).isEmpty)
+            #expect(Surface.gaps(upstream: upstream, fork: side([(first: "least", members: ["least"]), (first: "greatest", members: ["greatest"])])).isEmpty)
+            #expect(!Surface.gaps(upstream: upstream, fork: side([(first: "hidden", members: ["least", "greatest"])], ["Element: Comparable"])).isEmpty)
+            #expect(Surface.gaps(upstream: upstream, fork: side([(first: "hidden", members: ["least"])])).map(\.kind) == [.missing])
+        }
+
         @Test func `an extension's requirement that its type declares itself is no difference`() {
             let generic = Symbol(
                 identifier: "s:3BoxAAV",
