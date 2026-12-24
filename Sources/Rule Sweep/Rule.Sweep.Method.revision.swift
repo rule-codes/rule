@@ -6,10 +6,10 @@
             switch self {
             case .tests: 1
             case .package: 1
-            case .allocations: 1
+            case .allocations: 2
             case .validate: 1
-            case .hops: 1
-            case .hidden: 1
+            case .hops: 2
+            case .hidden: 2
             }
         }
     }
