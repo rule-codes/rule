@@ -45,7 +45,7 @@
                 }
                 let near =
                     named.first(where: {
-                        Self.meaning(of: $0.symbol, on: sides.fork) == Self.meaning(of: symbol, on: sides.upstream)
+                        Self.meaning(of: $0.symbol, in: ours, on: sides.fork) == Self.meaning(of: symbol, in: theirs, on: sides.upstream)
                     }) ?? named.first
                 guard let near else {
                     let group = Self.group(of: symbol, on: sides.upstream)
@@ -136,7 +136,9 @@
             let access = (upstream: indices.upstream.access(of: upstream), fork: indices.fork.access(of: fork))
             if access.upstream != access.fork { differences.append("the access is \(access.fork), upstream \(access.upstream)") }
             if upstream.spi != fork.spi { differences.append(fork.spi ? "it is SPI, upstream not" : "it is not SPI, upstream is") }
-            if Self.meaning(of: upstream, on: sides.upstream) != Self.meaning(of: fork, on: sides.fork) {
+            if Self.meaning(of: upstream, in: indices.upstream, on: sides.upstream)
+                != Self.meaning(of: fork, in: indices.fork, on: sides.fork)
+            {
                 differences.append("the declaration differs")
             }
             let requirements = (upstream: indices.upstream.requirements(of: upstream), fork: indices.fork.requirements(of: fork))
@@ -153,7 +155,7 @@
 
         static let marks = ["@concurrent", "nonisolated(nonsending)"]
 
-        static func meaning(of symbol: Compiler.Symbol, on side: Side) -> Swift.String {
+        static func meaning(of symbol: Compiler.Symbol, in index: Index, on side: Side) -> Swift.String {
             var text = Self.voided(Self.existential(Self.undiagnosed(symbol.signature).replacing("@frozen", with: "")))
             let words = Self.undiagnosed(symbol.declaration).split { !($0.isLetter || $0.isNumber || $0 == "_" || $0 == "@") }
             if words.contains("var"), !text.contains("{") { text += "{getset}" }
@@ -164,7 +166,9 @@
             guard Self.isAsynchronous(symbol.declaration), words.contains("func") || words.contains("init") else { return text }
             var mark = Self.marks.first(where: { text.contains($0) }) ?? ""
             for explicit in Self.marks { text = text.replacing(explicit, with: "") }
-            let isolated = words.contains("isolated") || words.contains(where: { $0.hasPrefix("@") && $0.hasSuffix("Actor") })
+            let isolated =
+                words.contains("isolated") || words.contains(where: { $0.hasPrefix("@") && $0.hasSuffix("Actor") })
+                || index.isIsolatedToItsActor(symbol)
             guard side.declares(symbol) else { return text }
             if mark.isEmpty, !isolated { mark = side.nonsending ? Self.marks[1] : Self.marks[0] }
             return mark + text

@@ -56,8 +56,8 @@
                     equals a property to get and set. An extension's requirement that its type declares \
                     itself is no requirement, so a member moved from the type into an extension is the same. An `async` function without `@concurrent` or \
                     `nonisolated(nonsending)` is compared as what its package's default makes it: the default is \
-                    read from `Package.swift` as a whole (`NonisolatedNonsendingByDefault`), a member of an actor or \
-                    of a type with a global actor is not told apart, and where a re-exported function runs is not compared, \
+                    read from `Package.swift` as a whole (`NonisolatedNonsendingByDefault`), an instance member of an \
+                    actor runs on it under either default, a member of a type with a global actor is not told apart, and where a re-exported function runs is not compared, \
                     since its own package's comparison judges it. A declaration marked `@_spi` is compared too: \
                     the dump leaves it out, so `swift symbolgraph-extract -include-spi-symbols` writes the SPI of each module \
                     the build makes importable, and the SPI symbols a package declares are added. An upstream SPI \

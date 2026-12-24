@@ -155,6 +155,21 @@
             #expect(Surface.gaps(upstream: main, fork: main, sides: Self.mixed).isEmpty)
         }
 
+        @Test func `an async member of an actor runs on it under either default, unless it is nonisolated or static`() {
+            func member(_ type: Swift.String, _ declaration: Swift.String) -> [Symbol.Graph] {
+                let box = Symbol(identifier: "s:3BoxAAC", kind: "class", components: ["Box"], declaration: "\(type) Box", signature: "\(type)Box")
+                let sleep = Self.function(declaration)
+                return [Self.graph([box, sleep], [Symbol.Relationship(kind: "memberOf", source: sleep.identifier, target: box.identifier)])]
+            }
+            func gaps(_ type: Swift.String, _ declaration: Swift.String) -> [Swift.String] {
+                Surface.gaps(upstream: member(type, declaration), fork: member(type, declaration), sides: Self.mixed).map(\.message)
+            }
+            #expect(gaps("actor", "func sleep() async").isEmpty)
+            #expect(gaps("class", "func sleep() async") == ["the declaration differs"])
+            #expect(gaps("actor", "nonisolated func sleep() async") == ["the declaration differs"])
+            #expect(gaps("actor", "static func sleep() async") == ["the declaration differs"])
+        }
+
         @Test func `a function that takes or returns an async function is not async itself`() {
             for declaration in [
                 "func use(_ body: @Sendable (Int) async throws -> Int) throws",

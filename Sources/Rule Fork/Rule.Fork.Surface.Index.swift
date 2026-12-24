@@ -95,6 +95,12 @@
             return symbols[parent].map { $0.symbol.kind != "extension" } ?? false ? symbol.access : "public"
         }
 
+        func isIsolatedToItsActor(_ symbol: Compiler.Symbol) -> Swift.Bool {
+            guard let parent = parents[symbol.identifier], let type = symbols[parent]?.symbol else { return false }
+            guard type.declaration.split(separator: " ").contains("actor") else { return false }
+            return !symbol.declaration.split(whereSeparator: { !$0.isLetter }).contains { $0 == "nonisolated" || $0 == "static" }
+        }
+
         func name(_ identifier: Swift.String) -> Swift.String {
             symbols[identifier]?.symbol.name ?? fallbacks[identifier] ?? identifier
         }
