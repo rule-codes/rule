@@ -98,6 +98,7 @@
                 }
             )
             var map: [(name: Swift.String, modules: [Swift.String])] = []
+            var forwarded: [Swift.String: [Swift.String: Swift.String]] = [:]
             for name in plan.tested where !done.contains(name) && !removed.contains(name) {
                 if offplatform.contains(name) {
                     let platforms = graph[name]?.platforms.joined(separator: ",") ?? ""
@@ -110,7 +111,9 @@
                 }
                 var own: [Swift.String] = []
                 do { own = try Rule.Application.Sweep.Graph.entries(of: "\(fleet)/\(name)/Tests") } catch {}
-                let found = own.sorted().map(Rule::Rule.Module.name(of:)).filter(modules.contains)
+                let suite = Rule::Rule.Module.name(of: "\(name.lowercased()) (package)")
+                let found = (own.sorted().map(Rule::Rule.Module.name(of:)) + [suite]).filter(modules.contains)
+                if found.contains(suite) { forwarded[name] = try Self.forwarded(by: suite, of: "\(fleet)/\(name)") }
                 guard !found.isEmpty else {
                     let declares = try Self.declares(test: "\(fleet)/\(name)")
                     say(name, .green, "it builds; no test of it was found", proof: declares ? nil : .undeclared)
@@ -196,7 +199,8 @@
             let messages = Swift.Dictionary(grouping: Rule::Rule.Sweep.XUnit.failures(in: reports)) { Self.module(of: $0.suite) }
             for entry in map where !done.contains(entry.name) {
                 let own = listed.filter { line in entry.modules.contains { line.hasPrefix("\($0).") } }
-                unpassed[entry.name] = Self.unpassed(in: texts, reports: reports, of: own)
+                let names = forwarded[entry.name] ?? [:]
+                unpassed[entry.name] = Self.unpassed(in: texts, reports: reports, of: own, forwarded: names)
                 var total = 0
                 var failed = 0
                 var missing = false
@@ -235,7 +239,7 @@
                     attempts[entry.name, default: []].append(first)
                     if !late {
                         let before = Swift.Dictionary(entry.modules.flatMap { outcomes[$0] ?? [] }.map { ($0.key, $0.value) }, uniquingKeysWith: { first, _ in first })
-                        try await alone(entry.name, modules: entry.modules, listed: own, after: first, passed: before, in: composed, logs: logs)
+                        try await alone(entry.name, modules: entry.modules, listed: own, forwarded: names, after: first, passed: before, in: composed, logs: logs)
                     } else if first.kind == .limit {
                         say(entry.name, .red, first.detail)
                     } else {
@@ -249,6 +253,7 @@
             _ name: Swift.String,
             modules: [Swift.String],
             listed: [Swift.String],
+            forwarded: [Swift.String: Swift.String],
             after first: Sweep::Sweep.Attempt,
             passed before: [Swift.String: Swift.Bool],
             in composed: File.Directory,
@@ -270,7 +275,7 @@
             for file in [xunit.replacing(".xml", with: "-swift-testing.xml"), xunit] {
                 do { reports.append(try Rule::Rule.Composition.text(at: try Rule.Application.Compose.path(file))) } catch {}
             }
-            unpassed[name] = Rule::Rule.Sweep.Unpassed.tests(log: run.text, reports: reports, listed: listed)
+            unpassed[name] = Self.unpassed(in: run.text, reports: reports, of: listed, forwarded: forwarded)
             let second = Self.attempt(run, reports: reports, seconds: seconds, limit: command.alone)
             attempts[name, default: []].append(second)
             let unstable = Self.unstable(first: first, passed: before, second: second, passed: Rule::Rule.Sweep.XUnit.outcomes(in: reports))
@@ -298,8 +303,24 @@
             }
         }
 
-        static func unpassed(in log: Swift.String, reports: [Swift.String], of listed: [Swift.String]) -> [Sweep::Sweep.Unpassed] {
-            Rule::Rule.Sweep.Unpassed.tests(log: log, reports: reports, listed: listed).filter { listed.contains($0.test) }
+        static func unpassed(
+            in log: Swift.String,
+            reports: [Swift.String],
+            of listed: [Swift.String],
+            forwarded: [Swift.String: Swift.String] = [:]
+        ) -> [Sweep::Sweep.Unpassed] {
+            let known = Swift.Set(listed)
+            return Rule::Rule.Sweep.Unpassed.tests(log: log, reports: reports, listed: listed).filter { known.contains($0.test) }.map { test in
+                guard let slash = test.test.firstIndex(of: "/"), let own = forwarded[Swift.String(test.test[..<slash])] else { return test }
+                return .init(test: own + test.test[slash...], outcome: test.outcome, reason: test.reason)
+            }
+        }
+
+        static func forwarded(by suite: Swift.String, of checkout: Swift.String) throws(Rule::Rule.Error) -> [Swift.String: Swift.String] {
+            let member = try Rule::Rule.Composition.Member(checkout: File.Directory(try Rule.Application.Compose.path(checkout)))
+            let cases = try Rule::Rule.Composition([member]).cases(of: member)
+            let names = Rule::Rule.Composition.forwarded(cases).map { ("\(suite).\($0.name)", "\($0.module).\($0.found.name)") }
+            return .init(names, uniquingKeysWith: { first, _ in first })
         }
 
         static func module(of test: Swift.String) -> Swift.String {
