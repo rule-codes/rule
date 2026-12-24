@@ -40,6 +40,19 @@
             }
         }
 
+        static func sum(_ left: Swift.Int128, _ right: Swift.Int128) -> Swift.Int128 {
+            let result = left.addingReportingOverflow(right)
+            return result.overflow ? right < 0 ? .min : .max : result.partialValue
+        }
+
+        static func opposite(_ value: Swift.Int128) -> Swift.Int128 {
+            value == .min ? .max : -value
+        }
+
+        var width: Swift.UInt128 {
+            low <= high ? Swift.UInt128(truncatingIfNeeded: high) &- Swift.UInt128(truncatingIfNeeded: low) : 0
+        }
+
         func within(_ other: Self) -> Swift.Bool {
             low >= other.low && high <= other.high
         }
@@ -70,7 +83,7 @@
 
             case "%":
                 guard other.low > 0 || other.high < -1 else { return nil }
-                let limit = Swift.max(other.high, -other.low) - 1
+                let limit = Swift.max(other.high, Self.opposite(other.low)) - 1
                 return .init(low >= 0 ? 0 : -limit, low >= 0 ? Swift.min(high, limit) : limit)
 
             default: return nil

@@ -1,36 +1,22 @@
 #if Command
+    import Product_Macro
     package import Rule
 
     extension Rule.Required {
+        @Memberwise
         package struct Span: Hashable, Sendable {
             package let name: Swift.String
             package let line: Swift.Int
             package let lines: Swift.ClosedRange<Swift.Int>
             package let role: Role
+            @Default(false)
             package let expects: Swift.Bool
+            @Default(false)
             package let refuses: Swift.Bool
+            @Default(false)
             package let compares: Swift.Bool
+            @Default(nil)
             package let body: Body?
-
-            package init(
-                name: Swift.String,
-                line: Swift.Int,
-                lines: Swift.ClosedRange<Swift.Int>,
-                role: Role,
-                expects: Swift.Bool = false,
-                refuses: Swift.Bool = false,
-                compares: Swift.Bool = false,
-                body: Body? = nil
-            ) {
-                self.name = name
-                self.line = line
-                self.lines = lines
-                self.role = role
-                self.expects = expects
-                self.refuses = refuses
-                self.compares = compares
-                self.body = body
-            }
         }
     }
 #endif

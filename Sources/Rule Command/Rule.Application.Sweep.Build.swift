@@ -2,41 +2,21 @@
     package import Command
     import Console
     import Process
+    import Product_Macro
     package import Rule
 
     extension Rule.Application.Sweep {
+        @Memberwise
         package struct Build: Sendable, Command::Command.`Protocol` {
-            package var repository: Swift.String
-            package var commit: Swift.String
-            package var path: Swift.String
-            package var product: Swift.String
-            package var configuration: Swift.String
-            package var into: Swift.String
-            package var image: Swift.String
-            package var xcode: Swift.String
-            package var source: Swift.String
-
-            package init(
-                repository: Swift.String = "rule-codes/rule",
-                commit: Swift.String = "",
-                path: Swift.String = "",
-                product: Swift.String = "rule",
-                configuration: Swift.String = "release",
-                into: Swift.String = "out/rule",
-                image: Swift.String = "",
-                xcode: Swift.String = "",
-                source: Swift.String = "work-build"
-            ) {
-                self.repository = repository
-                self.commit = commit
-                self.path = path
-                self.product = product
-                self.configuration = configuration
-                self.into = into
-                self.image = image
-                self.xcode = xcode
-                self.source = source
-            }
+            package var repository: Swift.String = "rule-codes/rule"
+            package var commit: Swift.String = ""
+            package var path: Swift.String = ""
+            package var product: Swift.String = "rule"
+            package var configuration: Swift.String = "release"
+            package var into: Swift.String = "out/rule"
+            package var image: Swift.String = ""
+            package var xcode: Swift.String = ""
+            package var source: Swift.String = "work-build"
         }
     }
 

@@ -5,38 +5,22 @@
     import File_System
     import JSON
     import Process
+    import Product_Macro
     package import Rule
     import Rule_Composition
     import Rule_Sweep
     import Time
 
     extension Rule.Application.Sweep {
+        @Memberwise
         package struct Alarm: Sendable, Command::Command.`Protocol` {
-            package var check: Swift.String
-            package var run: Swift.String
-            package var reason: Swift.String
-            package var repository: Swift.String
-            package var summary: Swift.String
-            package var measured: Swift.Bool
-            package var machine: Swift.Bool
-
-            package init(
-                check: Swift.String = "",
-                run: Swift.String = "",
-                reason: Swift.String = "",
-                repository: Swift.String = "",
-                summary: Swift.String = "",
-                measured: Swift.Bool = false,
-                machine: Swift.Bool = false
-            ) {
-                self.check = check
-                self.run = run
-                self.reason = reason
-                self.repository = repository
-                self.summary = summary
-                self.measured = measured
-                self.machine = machine
-            }
+            package var check: Swift.String = ""
+            package var run: Swift.String = ""
+            package var reason: Swift.String = ""
+            package var repository: Swift.String = ""
+            package var summary: Swift.String = ""
+            package var measured: Swift.Bool = false
+            package var machine: Swift.Bool = false
         }
     }
 

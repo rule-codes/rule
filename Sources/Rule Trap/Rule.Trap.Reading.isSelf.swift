@@ -134,7 +134,7 @@
             let arguments = Self.arguments(bare)
             if callee.name == "init", arguments.count == 1 { return converted(bare, arguments[0], type, facts) }
             if callee.name == "-", arguments.count == 1, let inner = reach(arguments[0], facts) {
-                return Rule.Trap.Reach(low: inner.high.map { -$0 }, high: inner.low.map { -$0 }, roots: inner.roots).clipped(type)
+                return inner.negated.clipped(type)
             }
             guard arguments.count == 2 else { return nil }
             if callee.name == "&", let mask = Self.literal(arguments[1])?.low, mask >= 0, let inner = reach(arguments[0], facts),
@@ -159,7 +159,7 @@
             case "", "exactly", "clamping": return inner.clipped(type)
 
             case "truncatingIfNeeded", "bitPattern":
-                let bits = source.high - source.low >= type.high - type.low
+                let bits = source.width >= type.width
                 return inner.covers(source) && bits ? .init(low: type.low, high: type.high, roots: inner.roots) : nil
 
             default: return nil

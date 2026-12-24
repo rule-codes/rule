@@ -511,10 +511,6 @@
             var text = "\(mark)\n// The tests of \(member) are in the products this target depends on.\n"
             let found = cases.filter { !$0.cases.isEmpty }
             guard !found.isEmpty else { return text }
-            var counted: [Swift.String: Swift.Int] = [:]
-            for (_, cases) in found {
-                for found in cases { counted[found.name, default: 0] += 1 }
-            }
             text += """
                 // Outside Apple's platforms XCTest finds no case outside a test target's own sources, so each of its XCTest
                 // cases is run from here.
@@ -545,30 +541,35 @@
                 }
 
                 """
-            for (module, cases) in found {
-                for found in cases {
-                    let name = counted[found.name, default: 0] > 1 ? "\(module)_\(found.name)" : found.name
-                    let type = "\(module)::\(found.name)"
-                    var namespace = "@MainActor\nprivate enum __\(name) {\n"
-                    var forwarding = "final class \(name): XCTest::XCTestCase {\n"
-                    for test in found.tests {
-                        let reference = "\(type).\(test.name)"
-                        let value = test.isAsync ? "XCTest::asyncTest(\(reference))" : reference
-                        namespace += conditioned(
-                            "    static nonisolated(unsafe) let \(test.name): (\(type)) -> () throws -> Swift.Void = \(value)\n",
-                            test.conditions,
-                            indent: "    "
-                        )
-                        forwarding += conditioned(
-                            "    func \(test.name)() throws { try __composed(\(type).self, \(literal(test.name)), __\(name).\(test.name)) }\n",
-                            test.conditions,
-                            indent: "    "
-                        )
-                    }
-                    text += "\n" + conditioned(namespace + "}\n\n" + forwarding + "}\n", found.conditions, indent: "")
+            for (name, module, found) in forwarded(found) {
+                let type = "\(module)::\(found.name)"
+                var namespace = "@MainActor\nprivate enum __\(name) {\n"
+                var forwarding = "final class \(name): XCTest::XCTestCase {\n"
+                for test in found.tests {
+                    let reference = "\(type).\(test.name)"
+                    let value = test.isAsync ? "XCTest::asyncTest(\(reference))" : reference
+                    namespace += conditioned(
+                        "    static nonisolated(unsafe) let \(test.name): (\(type)) -> () throws -> Swift.Void = \(value)\n",
+                        test.conditions,
+                        indent: "    "
+                    )
+                    forwarding += conditioned(
+                        "    func \(test.name)() throws { try __composed(\(type).self, \(literal(test.name)), __\(name).\(test.name)) }\n",
+                        test.conditions,
+                        indent: "    "
+                    )
                 }
+                text += "\n" + conditioned(namespace + "}\n\n" + forwarding + "}\n", found.conditions, indent: "")
             }
             return text + "#endif\n"
+        }
+
+        package static func forwarded(_ cases: [(module: Swift.String, cases: [Case])]) -> [(name: Swift.String, module: Swift.String, found: Case)] {
+            var counted: [Swift.String: Swift.Int] = [:]
+            for found in cases.flatMap(\.cases) { counted[found.name, default: 0] += 1 }
+            return cases.flatMap { module, cases in
+                cases.map { found in (counted[found.name, default: 0] > 1 ? "\(module)_\(found.name)" : found.name, module, found) }
+            }
         }
 
         static func conditioned(_ text: Swift.String, _ conditions: [Swift.String], indent: Swift.String) -> Swift.String {

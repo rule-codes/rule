@@ -8,6 +8,7 @@
     import Package_Manager
     import Package_Manager_Model
     import Process
+    import Product_Macro
     package import Rule
     import Rule_Composition
     import Rule_Fork
@@ -15,26 +16,13 @@
     import Rule_Sweep
 
     extension Rule.Application.Fork {
+        @Memberwise
         package struct Oracle: Sendable, Command::Command.`Protocol` {
-            package var directories: [Swift.String]
-            package var work: Swift.String
-            package var output: Swift.String
-            package var inventory: Swift.String
-            package var comparison: Swift.String
-
-            package init(
-                directories: [Swift.String] = [],
-                work: Swift.String = "",
-                output: Swift.String = "",
-                inventory: Swift.String = "",
-                comparison: Swift.String = ""
-            ) {
-                self.directories = directories
-                self.work = work
-                self.output = output
-                self.inventory = inventory
-                self.comparison = comparison
-            }
+            package var directories: [Swift.String] = []
+            package var work: Swift.String = ""
+            package var output: Swift.String = ""
+            package var inventory: Swift.String = ""
+            package var comparison: Swift.String = ""
         }
     }
 

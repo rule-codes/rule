@@ -3,32 +3,20 @@
     import File_System
     import JSON
     import Process
+    import Product_Macro
     package import Rule
     import Rule_Composition
     import Rule_Fork
 
     extension Rule.Application.Fork {
         // UNFROZEN: the command will gain options.
+        @Memberwise
         package struct Eval: Sendable, Command::Command.`Protocol` {
-            package var directory: [Swift.String]
-            package var revision: Swift.String
-            package var suite: Swift.String
-            package var work: Swift.String
-            package var inventory: Swift.String
-
-            package init(
-                directory: [Swift.String] = [],
-                revision: Swift.String = "",
-                suite: Swift.String = "",
-                work: Swift.String = "",
-                inventory: Swift.String = ""
-            ) {
-                self.directory = directory
-                self.revision = revision
-                self.suite = suite
-                self.work = work
-                self.inventory = inventory
-            }
+            package var directory: [Swift.String] = []
+            package var revision: Swift.String = ""
+            package var suite: Swift.String = ""
+            package var work: Swift.String = ""
+            package var inventory: Swift.String = ""
         }
     }
 

@@ -98,8 +98,8 @@
                         facts.set(Swift.String(a[..<plus]), below: b)
                     }
                 }
-                if let a, let x, let y, Self.literal(left) == nil { facts.ranges[a] = .init(x.low, Swift.min(x.high, y.high - 1)) }
-                if let b, let x, let y, Self.literal(right) == nil { facts.ranges[b] = .init(Swift.max(y.low, x.low + 1), y.high) }
+                if let a, let x, let y, Self.literal(left) == nil { facts.ranges[a] = .init(x.low, Swift.min(x.high, Rule.Trap.Interval.sum(y.high, -1))) }
+                if let b, let x, let y, Self.literal(right) == nil { facts.ranges[b] = .init(Swift.max(y.low, Rule.Trap.Interval.sum(x.low, 1)), y.high) }
 
             case "<=":
                 if let a, let b { facts.set(a, atMost: b) }
@@ -117,7 +117,10 @@
             default:
                 for (name, own, other) in [(a, x, y), (b, y, x)] {
                     guard let name, let own, let other, other.low == other.high else { continue }
-                    if own.low == other.low { facts.ranges[name] = .init(own.low + 1, Swift.max(own.high, own.low + 1)) }
+                    if own.low == other.low {
+                        let next = Rule.Trap.Interval.sum(own.low, 1)
+                        facts.ranges[name] = .init(next, Swift.max(own.high, next))
+                    }
                 }
             }
         }

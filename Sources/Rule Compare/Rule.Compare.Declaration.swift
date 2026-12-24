@@ -1,39 +1,25 @@
 #if Command
+    import Product_Macro
     package import Rule
 
     extension Rule.Compare {
+        @Memberwise
         package struct Declaration: Sendable, Hashable {
             package let owner: [Swift.String]
             package let name: Swift.String
             package let labels: [Swift.String]
+            @Default([])
             package let types: [Swift.String]
+            @Default("")
             package let result: Swift.String
+            @Default(Kind.function)
             package let kind: Kind
+            @Default(1)
             package let line: Swift.Int
+            @Default(0)
             package let length: Swift.Int
+            @Default(References())
             package let references: References
-
-            package init(
-                owner: [Swift.String],
-                name: Swift.String,
-                labels: [Swift.String],
-                types: [Swift.String] = [],
-                result: Swift.String = "",
-                kind: Kind = .function,
-                line: Swift.Int = 1,
-                length: Swift.Int = 0,
-                references: References = .init()
-            ) {
-                self.owner = owner
-                self.name = name
-                self.labels = labels
-                self.types = types
-                self.result = result
-                self.kind = kind
-                self.line = line
-                self.length = length
-                self.references = references
-            }
         }
     }
 

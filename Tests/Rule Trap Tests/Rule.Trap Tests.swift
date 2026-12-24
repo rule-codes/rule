@@ -228,7 +228,7 @@
                 """
             let low = try Self.module(source, named: "low")
             let user = try Self.module(
-                "import low\nfunc g(_ a: [Int], _ i: Int) { _ = element(a, i) }\nfunc h(_ a: [Int], _ i: Int) { _ = through(a, i); _ = own(a) }\nfunc j(_ i: Int) { stated(i) }",
+                "import low\npublic func g(_ a: [Int], _ i: Int) { _ = element(a, i) }\npublic func h(_ a: [Int], _ i: Int) { _ = through(a, i); _ = own(a) }\npublic func j(_ i: Int) { stated(i) }",
                 over: source
             )
             let listing = Rule.Trap.Listing.of([.init(name: "low", own: false, files: low.files), user])
@@ -330,16 +330,16 @@
         @Test func `a place is a finding when an argument reaches the trap, and undecided when a test or another value stands before it`() throws {
             let split = try Self.split(
                 """
-                func f(_ a: Int, _ d: [Int], _ o: Int?, _ x: Any, _ g: () throws -> Void) {
+                public func f(_ a: Int, _ d: [Int], _ o: Int?, _ x: Any, _ g: () throws -> Void) {
                     _ = o!
                     _ = x as! Int
                     try! g()
                     _ = d[a]
                     precondition(d.count > 3)
                 }
-                func h(_ a: Int, _ b: UInt64, _ c: Double) { _ = 0..<a; _ = UInt8(b); _ = Int(c) }
-                func e(_ a: Int) { if a == 3 { fatalError() } }
-                func u(_ a: Int, _ d: [Int]) -> Int {
+                public func h(_ a: Int, _ b: UInt64, _ c: Double) { _ = 0..<a; _ = UInt8(b); _ = Int(c) }
+                public func e(_ a: Int) { if a == 3 { fatalError() } }
+                public func u(_ a: Int, _ d: [Int]) -> Int {
                     let found = d.reduce(0, &+)
                     guard a.isMultiple(of: 2) else { return d[found] }
                     return d[a]
@@ -358,9 +358,9 @@
         @Test func `a value a type keeps is free when its initializer takes it untested, and undecided when a test guards it`() throws {
             let split = try Self.split(
                 """
-                public struct Free { let n: Int; public init(_ n: Int) { self.n = n }; func next() -> Int { n + 1 } }
-                public struct Kept { let n: Int; public init?(_ n: Int) { guard n < 9 else { return nil }; self.n = n }; func next() -> Int { n + 1 } }
-                struct Pile { private var items: [Int] = []; mutating func pop() -> Int { items.removeLast() } }
+                public struct Free { let n: Int; public init(_ n: Int) { self.n = n }; public func next() -> Int { n + 1 } }
+                public struct Kept { let n: Int; public init?(_ n: Int) { guard n < 9 else { return nil }; self.n = n }; public func next() -> Int { n + 1 } }
+                public struct Pile { private var items: [Int] = []; public mutating func pop() -> Int { items.removeLast() } }
                 """
             )
             #expect(split.findings == ["arithmetic n + 1", "precondition items.removeLast()"])
@@ -371,12 +371,12 @@
             let split = try Self.split(
                 """
                 func checked(_ a: Int) { precondition(a > 0) }
-                func free(_ a: Int) { checked(a) }
-                func own(_ a: [Int]) { let n = a.reduce(0, &+); checked(n) }
-                func exact(_ a: UInt) { guard let n = Int(exactly: a) else { return }; _ = n; _ = Int(a) }
-                struct Header { var n: Int; init(n: Int) { self.n = n }; func check() { precondition(n > 0) } }
-                func header(_ h: Header) { h.check() }
-                func sum(_ a: UInt, _ b: UInt) -> UInt { let r = a.addingReportingOverflow(b); precondition(!r.overflow); return r.partialValue }
+                public func free(_ a: Int) { checked(a) }
+                public func own(_ a: [Int]) { let n = a.reduce(0, &+); checked(n) }
+                public func exact(_ a: UInt) { guard let n = Int(exactly: a) else { return }; _ = n; _ = Int(a) }
+                public struct Header { var n: Int; init(n: Int) { self.n = n }; public func check() { precondition(n > 0) } }
+                public func header(_ h: Header) { h.check() }
+                public func sum(_ a: UInt, _ b: UInt) -> UInt { let r = a.addingReportingOverflow(b); precondition(!r.overflow); return r.partialValue }
                 """
             )
             #expect(split.findings == ["precondition precondition(a > 0)", "call checked(a)", "precondition precondition(!r.overflow)"])
@@ -400,7 +400,7 @@
         @Test func `a number of splits, a character that may not be ASCII, a byte count and a wide number are places`() throws {
             let split = try Self.split(
                 """
-                func f(_ s: String, _ n: Int, _ u: Unicode.Scalar, _ p: UnsafeRawPointer, _ w: UInt128, _ i: String.Index) {
+                public func f(_ s: String, _ n: Int, _ u: Unicode.Scalar, _ p: UnsafeRawPointer, _ w: UInt128, _ i: String.Index) {
                     _ = s.split(separator: " ", maxSplits: 1)
                     _ = s.split(separator: " ", maxSplits: n)
                     _ = UInt8(ascii: "a")
@@ -410,8 +410,8 @@
                     _ = s.distance(from: s.startIndex, to: s.endIndex)
                     _ = s.distance(from: s.startIndex, to: i)
                 }
-                func g(_ p: UnsafeRawPointer, _ n: Int) { unsafe h(RawSpan(_unsafeStart: p, byteCount: n)) }
-                func h(_ s: borrowing RawSpan) {}
+                public func g(_ p: UnsafeRawPointer, _ n: Int) { unsafe h(RawSpan(_unsafeStart: p, byteCount: n)) }
+                public func h(_ s: borrowing RawSpan) {}
                 """
             )
             #expect(
@@ -439,9 +439,9 @@
             let user = try Self.module(
                 """
                 import low
-                func g(_ a: [Int]) { var pile = Pile(a); _ = pile.pop() }
-                func h(_ a: [Int]) { let place = a.reduce(0, &+); _ = element(a, place) }
-                func k(_ a: Int) { _ = sum(a, 1) }
+                public func g(_ a: [Int]) { var pile = Pile(a); _ = pile.pop() }
+                public func h(_ a: [Int]) { let place = a.reduce(0, &+); _ = element(a, place) }
+                public func k(_ a: Int) { _ = sum(a, 1) }
                 """,
                 over: source
             )
@@ -450,17 +450,112 @@
             #expect(listing.undecided.map(\.code) == ["pile.pop()", "element(a, place)", "sum(a, 1)"])
         }
 
+        @Test func `values at the ends of the widest integers are read without an overflow of the tool's own`() throws {
+            let split = try Self.split(
+                """
+                public func f(_ a: Int128, _ n: Int128, _ u: UInt128) {
+                    var up = a
+                    var down = a
+                    while up < n { up += 1; down -= 1 }
+                    for i in a..<n { _ = i }
+                    if n > Int128.max { _ = n }
+                    if a < Int128.min { _ = a }
+                    if a != Int128.max { _ = a }
+                    _ = Int128(bitPattern: u)
+                    _ = Int128(truncatingIfNeeded: a)
+                    let most = Int128.max
+                    if most != Int128.max { _ = most }
+                }
+                public func g(_ a: Int128) -> Int128 { -a }
+                public func h(_ a: Int128) -> Int128 { abs(a) }
+                public func i(_ a: Int128) -> Int128 { -(-a) }
+                public func j(_ a: Int128) -> Int128 { a % Int128.min }
+                """
+            )
+            #expect(split.findings == ["range a..<n", "arithmetic -a", "arithmetic abs(a)", "arithmetic -a"])
+        }
+
+        @Test func `an argument of an internal function is an input only where a caller hands on one it did not test`() throws {
+            let split = try Self.split(
+                """
+                func bounded(_ a: Int) -> UInt { UInt(a) }
+                public func loop() { for i in 0..<8 { _ = bounded(i) } }
+                func tested(_ a: [Int]) -> Int { a[0] }
+                public func guarded(_ a: [Int]) -> Int { guard a.count == 1 else { return 0 }; return tested(a) }
+                package func handed(_ a: Int) -> UInt { UInt(a) }
+                func between(_ a: Int) -> UInt { handed(a) }
+                public func open(_ a: Int) -> UInt { between(a) }
+                func unused(_ a: Int) -> UInt { UInt(a) }
+                func ping(_ a: Int, _ x: Bool) -> UInt { if x { return pong(a, x) } else { return UInt(a) } }
+                func pong(_ a: Int, _ x: Bool) -> UInt { ping(a, x) }
+                """
+            )
+            #expect(split.findings == ["conversion UInt(a)"])
+            #expect(split.undecided == ["conversion UInt(a)", "index a[0]", "conversion UInt(a)", "conversion UInt(a)"])
+        }
+
+        @Test func `a value a type keeps is an input of an internal method only where a caller did not test it`() throws {
+            let split = try Self.split(
+                """
+                public struct S {
+                    public var n: Int
+                    public init(_ n: Int) { self.n = n }
+                    func next() -> Int { n + 1 }
+                    public func most() -> Int { guard n < 9 else { return 0 }; return next() }
+                    func last() -> Int { n - 1 }
+                    public func least() -> Int { last() }
+                    var half: Int { n * 2 }
+                    public var twice: Int { half }
+                }
+                """
+            )
+            #expect(split.findings == ["arithmetic n - 1", "arithmetic n * 2"])
+            #expect(split.undecided == ["arithmetic n + 1"])
+        }
+
+        @Test func `a comparison of generic values inside an optional, a tuple or an array is a finding, and one with nil is not`() throws {
+            let split = try Self.split(
+                """
+                public struct Box<Value: Comparable>: Equatable { public static func == (l: Self, r: Self) -> Bool { true } }
+                public func f<T: Comparable, C: Collection>(_ a: T?, _ b: T, _ n: Int, _ d: [T], _ x: Box<T>?, _ c: C, _ e: C.Element?, _ o: Int?, _ p: UnsafePointer<T>)
+                where C.Element: Equatable {
+                    _ = a == b
+                    _ = (b, n) < (b, n)
+                    _ = d == d
+                    _ = e != e
+                    _ = a == nil
+                    _ = x == x
+                    _ = o == n
+                    _ = p == p
+                    _ = c.startIndex != c.endIndex
+                    _ = (n, n) < (n, n)
+                }
+                """
+            )
+            #expect(split.findings == ["unseen a == b", "unseen (b, n) < (b, n)", "unseen d == d", "unseen e != e", "unseen c.startIndex", "unseen c.startIndex != c.endIndex", "unseen c.endIndex"])
+            #expect(split.undecided == [])
+        }
+
+        @Test(arguments: [
+            ("$sxSgD", true), ("$sx_SitD", true), ("$sSi_xtD", true), ("$sSayxGD", true), ("$ss10ArraySliceVyq_GD", true),
+            ("$s7ElementSTQzSgD", true), ("$sSDySSqd__GSgD", true), ("$sSiSgD", false), ("$s3box3BoxVyxGSgD", false),
+            ("$sSay3box3BoxVyxGGD", false), ("$s4text0A3BoxVyxG_SitD", false), ("$sSi_SitD", false), ("$sSS5IndexVSgD", false), ("Int", false),
+            ("$s99999999999999999999999xSgD", true), ("$sSpyxGD", false), ("$sSRyxGSgD", false), ("$ss7KeyPathCyxSiGD", false),
+        ]) func `the mangled name of a type says whether it holds a generic value`(_ type: Swift.String, _ holds: Swift.Bool) {
+            #expect(Rule.Trap.Mangled.holdsGeneric(type) == holds)
+        }
+
         @Test func `a recorded answer ends when the code under the place changes`() throws {
-            let source = "func f(_ a: Int) -> Int { a + 1 }"
+            let source = "public func f(_ a: Int) -> Int { a + 1 }"
             let listing = try Rule.Trap.Listing.of([Self.module(source)])
             let key = try #require(listing.places.first?.key)
             let answers = [Rule.Trap.Answer(key: key, safe: true, reason: "the caller bounds a")]
             #expect(try Self.places(source, answers: answers) == [])
-            #expect(try Self.places("func f(_ a: Int) -> Int { _ = a; return a + 1 }", answers: answers) == ["arithmetic a + 1"])
+            #expect(try Self.places("public func f(_ a: Int) -> Int { _ = a; return a + 1 }", answers: answers) == ["arithmetic a + 1"])
         }
 
         @Test func `a precondition an answer records reaches the callers, and the answer ends when the callee changes`() throws {
-            let source = "func low(_ a: [Int]) -> Int { a[0] }\nfunc f(_ a: [Int]) -> Int { low(a) }"
+            let source = "func low(_ a: [Int]) -> Int { a[0] }\npublic func f(_ a: [Int]) -> Int { low(a) }"
             let key = try #require(try Rule.Trap.Listing.of([Self.module(source)]).places.first?.key)
             let answers = [Rule.Trap.Answer(key: key, safe: false, reason: "a holds an element")]
             #expect(try Self.places(source, answers: answers) == ["index a[0]", "call low(a)"])

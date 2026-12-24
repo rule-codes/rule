@@ -4,46 +4,24 @@
     import File_System
     import JSON
     import Process
+    import Product_Macro
     package import Rule
     import Rule_Composition
     import Rule_Sweep
 
     extension Rule.Application.Sweep {
+        @Memberwise
         package struct Choose: Sendable, Command::Command.`Protocol` {
-            package var work: Swift.String
-            package var lintID: Swift.String
-            package var only: [Swift.String]
-            package var relint: Swift.Bool
-            package var unlinted: Swift.Bool
-            package var checks: Swift.Bool
-            package var hidden: Swift.Bool
-            package var narrow: Swift.Bool
-            package var toolchain: Swift.String
-            package var output: Swift.Bool
-
-            package init(
-                work: Swift.String = "work",
-                lintID: Swift.String = "",
-                only: [Swift.String] = [],
-                relint: Swift.Bool = false,
-                unlinted: Swift.Bool = false,
-                checks: Swift.Bool = false,
-                hidden: Swift.Bool = false,
-                narrow: Swift.Bool = false,
-                toolchain: Swift.String = "",
-                output: Swift.Bool = false
-            ) {
-                self.work = work
-                self.lintID = lintID
-                self.only = only
-                self.relint = relint
-                self.unlinted = unlinted
-                self.checks = checks
-                self.hidden = hidden
-                self.narrow = narrow
-                self.toolchain = toolchain
-                self.output = output
-            }
+            package var work: Swift.String = "work"
+            package var lintID: Swift.String = ""
+            package var only: [Swift.String] = []
+            package var relint: Swift.Bool = false
+            package var unlinted: Swift.Bool = false
+            package var checks: Swift.Bool = false
+            package var hidden: Swift.Bool = false
+            package var narrow: Swift.Bool = false
+            package var toolchain: Swift.String = ""
+            package var output: Swift.Bool = false
         }
     }
 

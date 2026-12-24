@@ -137,7 +137,7 @@
             }
             if name == "abs", let value = values.first ?? nil, let whole = Rule.Trap.Interval.of(type: arguments[0].type) {
                 if value.low <= whole.low, whole.low < 0 { add(.arithmetic, node, "the smallest value has no negation", shown: lowest(arguments[0], whole, facts)) }
-                return .init(0, Swift.max(value.high, -value.low))
+                return .init(0, Swift.max(value.high, Rule.Trap.Interval.opposite(value.low)))
             }
             if name == "init" { return initialize(node, arguments, labels, values, &facts) }
             if name == "insert", labels == ["", "at"], arguments.last.flatMap(Self.literal) == .exactly(0) { return type }
@@ -193,8 +193,12 @@
                 if !node.implicit { add(.unseen, node, "the standard library records no precondition") }
                 return type
             }
-            if Rule.Trap.Standard.comparisons.contains(name), let first = arguments.first, Self.generic(first.type) {
-                add(.unseen, node, "a protocol requirement", shown: Self.abstract(first.type) ? [] : nil)
+            if Rule.Trap.Standard.comparisons.contains(name), let first = arguments.first {
+                if Self.generic(first.type) {
+                    add(.unseen, node, "a protocol requirement", shown: Self.abstract(first.type) ? [] : nil)
+                } else if Rule.Trap.Mangled.holdsGeneric(first.type), !arguments.contains(where: { Self.bare($0).kind == "nil_literal_expr" }) {
+                    add(.unseen, node, "a protocol requirement of a generic value", shown: [])
+                }
             }
             if name == "count", let type { return .init(0, Swift.min(type.high, Rule.Trap.Interval.bound)) }
             if name == "??", let known = interval(node, facts) { return known }
@@ -279,7 +283,7 @@
             if arguments.count == 1 {
                 guard name == "-" else { return nil }
                 if let value = values.first ?? nil, let whole, value.low > whole.low || whole.low == 0 {
-                    return .init(-value.high, -value.low)
+                    return .init(Rule.Trap.Interval.opposite(value.high), Rule.Trap.Interval.opposite(value.low))
                 }
                 add(.arithmetic, node, "the smallest value has no negation", shown: whole.flatMap { lowest(first, $0, facts) })
                 return whole

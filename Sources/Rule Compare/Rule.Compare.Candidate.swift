@@ -1,34 +1,20 @@
 #if Command
     package import Git
+    import Product_Macro
     package import Rule
 
     extension Rule.Compare {
+        @Memberwise
         package struct Candidate: Sendable, Hashable {
             package let repository: Rule.Repository.Slug
             package let module: Swift.String
             package let kind: Swift.String
             package let name: Swift.String
             package let declaration: Swift.String
+            @Default(0)
             package let depth: Swift.Int
+            @Default(nil)
             package let head: Git.Object.ID?
-
-            package init(
-                repository: Rule.Repository.Slug,
-                module: Swift.String,
-                kind: Swift.String,
-                name: Swift.String,
-                declaration: Swift.String,
-                depth: Swift.Int = 0,
-                head: Git.Object.ID? = nil
-            ) {
-                self.repository = repository
-                self.module = module
-                self.kind = kind
-                self.name = name
-                self.declaration = declaration
-                self.depth = depth
-                self.head = head
-            }
         }
     }
 

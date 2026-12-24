@@ -1,31 +1,21 @@
 #if Command
     public import Lint_Place
+    import Product_Macro
     internal import SwiftSyntax
 
     extension Lint {
+        @Memberwise
         public struct Word: Sendable, Equatable {
             public let meaning: Swift::String
             public let word: Swift::String
+            @Default([])
             public let members: [Swift::String]
+            @Default([])
             public let labels: [Swift::String]
+            @Default([])
             public let cases: [Swift::String]
+            @Default([])
             public let types: [Swift::String]
-
-            public init(
-                meaning: Swift::String,
-                word: Swift::String,
-                members: [Swift::String] = [],
-                labels: [Swift::String] = [],
-                cases: [Swift::String] = [],
-                types: [Swift::String] = []
-            ) {
-                self.meaning = meaning
-                self.word = word
-                self.members = members
-                self.labels = labels
-                self.cases = cases
-                self.types = types
-            }
         }
     }
 

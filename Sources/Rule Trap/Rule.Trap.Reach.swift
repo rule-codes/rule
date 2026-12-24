@@ -33,6 +33,11 @@
             return low <= value && value <= high
         }
 
+        var negated: Self {
+            func one(_ value: Swift.Int128?) -> Swift.Int128? { value.flatMap { $0 == .min ? nil : -$0 } }
+            return .init(low: one(high), high: one(low), roots: roots)
+        }
+
         func applying(_ sign: Swift.String, _ other: Self) -> Self? {
             guard roots.isDisjoint(with: other.roots) else { return nil }
             func one(_ left: Swift.Int128?, _ right: Swift.Int128?) -> Swift.Int128? {

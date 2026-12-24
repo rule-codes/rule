@@ -1,34 +1,18 @@
 #if Command
     package import JSON
+    import Product_Macro
     package import Rule
 
     extension Rule.Fork.Oracle {
+        @Memberwise
         package struct Gap: Swift.Sendable, Swift.Hashable {
             package var kind: Kind
-            package var file: Swift.String
-            package var line: Swift.Int
-            package var column: Swift.Int
-            package var symbol: Swift.String
+            package var file: Swift.String = ""
+            package var line: Swift.Int = 0
+            package var column: Swift.Int = 0
+            package var symbol: Swift.String = ""
             package var message: Swift.String
-            package var round: Swift.Int
-
-            package init(
-                kind: Kind,
-                file: Swift.String = "",
-                line: Swift.Int = 0,
-                column: Swift.Int = 0,
-                symbol: Swift.String = "",
-                message: Swift.String,
-                round: Swift.Int = 0
-            ) {
-                self.kind = kind
-                self.file = file
-                self.line = line
-                self.column = column
-                self.symbol = symbol
-                self.message = message
-                self.round = round
-            }
+            package var round: Swift.Int = 0
         }
     }
 

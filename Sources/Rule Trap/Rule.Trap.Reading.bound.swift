@@ -37,7 +37,7 @@
             for (name, up) in rising where !other.contains(name) {
                 guard let known = facts.ranges[name] else { continue }
                 let bound = Rule.Trap.Interval.bound
-                counters[name] = up ? .init(known.low, known.high + bound) : .init(known.low - bound, known.high)
+                counters[name] = up ? .init(known.low, Rule.Trap.Interval.sum(known.high, bound)) : .init(Rule.Trap.Interval.sum(known.low, -bound), known.high)
             }
             facts.forget(changes)
             facts.fresh = facts.fresh.filter { !names($0, in: node) }
@@ -256,7 +256,7 @@
                     if bounds.count == 2 {
                         let low = values(bounds[0], &inside)
                         let high = values(bounds[1], &inside)
-                        if let low, let high { inside.ranges[name] = .init(low.low, sign == "..<" ? high.high - 1 : high.high) }
+                        if let low, let high { inside.ranges[name] = .init(low.low, sign == "..<" ? Rule.Trap.Interval.sum(high.high, -1) : high.high) }
                         if let upper = key(bounds[1], inside) {
                             if sign == "..<" {
                                 inside.set(name, below: upper)

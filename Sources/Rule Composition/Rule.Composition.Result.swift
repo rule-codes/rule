@@ -2,9 +2,11 @@
     package import JSON
     internal import Package_Manager
     package import Package_Manager_Model
+    import Product_Macro
     package import Rule
 
     extension Rule.Composition {
+        @Memberwise
         package struct Result: Swift.Sendable, Swift.Equatable {
             package var name: Package.Name
             package var sha: Swift.String
@@ -12,22 +14,6 @@
             package var state: State
             package var detail: Swift.String
             package var tests: Swift.Int?
-
-            package init(
-                name: Package.Name,
-                sha: Swift.String,
-                platform: Swift.String,
-                state: State,
-                detail: Swift.String,
-                tests: Swift.Int? = nil
-            ) {
-                self.name = name
-                self.sha = sha
-                self.platform = platform
-                self.state = state
-                self.detail = detail
-                self.tests = tests
-            }
         }
     }
 

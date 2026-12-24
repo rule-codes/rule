@@ -1,10 +1,12 @@
 #if Command
     package import Compiler
     package import Compiler_Symbol_Graph
+    import Product_Macro
     package import Rule
     package import Rule_Index
 
     extension Rule.Required {
+        @Memberwise
         package struct Input: Sendable {
             package let root: Swift.String
             package let targets: [Target]
@@ -12,25 +14,8 @@
             package let sources: [Swift.String: Swift.String]
             package let tests: [Swift.String: Swift.String]
             package let records: [Swift.String: [Rule.Index.Occurrence]]
+            @Default(false)
             package let isProduct: Swift.Bool
-
-            package init(
-                root: Swift.String,
-                targets: [Target],
-                graphs: [Compiler.Symbol.Graph],
-                sources: [Swift.String: Swift.String],
-                tests: [Swift.String: Swift.String],
-                records: [Swift.String: [Rule.Index.Occurrence]],
-                isProduct: Swift.Bool = false
-            ) {
-                self.root = root
-                self.targets = targets
-                self.graphs = graphs
-                self.sources = sources
-                self.tests = tests
-                self.records = records
-                self.isProduct = isProduct
-            }
         }
     }
 

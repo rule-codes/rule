@@ -1,39 +1,19 @@
 #if Command
+    import Product_Macro
     package import Rule
 
     extension Rule.Counted {
+        @Memberwise
         package struct Types: Sendable {
-            package var shapes: [Swift.String: Shape]
-            package var protocols: [Swift.String: [Swift.String]]
-            package var primaries: [Swift.String: [Swift.String]]
-            package var conformances: [Conformance]
-            package var aliases: [Swift.String: (type: Swift.String, scope: Swift.String?)]
-            package var generic: [Swift.String: [Swift.String]]
-            package var declarations: [Declaration]
-            package var modules: [Swift.String: Swift.String]
-            package var values: [Swift.String: Swift.String]
-
-            package init(
-                shapes: [Swift.String: Shape] = [:],
-                protocols: [Swift.String: [Swift.String]] = [:],
-                primaries: [Swift.String: [Swift.String]] = [:],
-                conformances: [Conformance] = [],
-                aliases: [Swift.String: (type: Swift.String, scope: Swift.String?)] = [:],
-                generic: [Swift.String: [Swift.String]] = [:],
-                declarations: [Declaration] = [],
-                modules: [Swift.String: Swift.String] = [:],
-                values: [Swift.String: Swift.String] = [:]
-            ) {
-                self.shapes = shapes
-                self.protocols = protocols
-                self.primaries = primaries
-                self.conformances = conformances
-                self.aliases = aliases
-                self.generic = generic
-                self.declarations = declarations
-                self.modules = modules
-                self.values = values
-            }
+            package var shapes: [Swift.String: Shape] = [:]
+            package var protocols: [Swift.String: [Swift.String]] = [:]
+            package var primaries: [Swift.String: [Swift.String]] = [:]
+            package var conformances: [Conformance] = []
+            package var aliases: [Swift.String: (type: Swift.String, scope: Swift.String?)] = [:]
+            package var generic: [Swift.String: [Swift.String]] = [:]
+            package var declarations: [Declaration] = []
+            package var modules: [Swift.String: Swift.String] = [:]
+            package var values: [Swift.String: Swift.String] = [:]
         }
     }
 

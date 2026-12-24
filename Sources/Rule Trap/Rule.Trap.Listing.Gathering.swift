@@ -10,18 +10,25 @@
     }
 
     extension Rule.Trap.Listing.Gathering {
-        mutating func gather(_ nodes: [Rule.Trap.Node], file: Swift.String, module: Rule.Trap.Module, aliases: [Swift.String] = [], given: [Swift.String] = []) {
+        mutating func gather(_ nodes: [Rule.Trap.Node], file: Swift.String, module: Rule.Trap.Module, aliases: [Swift.String] = [], given: [Swift.String] = [], settable: Swift.Bool = false) {
             for node in nodes {
                 switch node.kind {
                 case "struct_decl", "enum_decl", "extension_decl", "class_decl", "protocol":
                     gather(node.all("members"), file: file, module: module)
 
                 case "var_decl", "subscript_decl":
-                    gather(node.all("accessors"), file: file, module: module, aliases: node.texts["usr"].map { [$0] } ?? [], given: Self.parameters(node))
+                    gather(
+                        node.all("accessors"),
+                        file: file,
+                        module: module,
+                        aliases: node.texts["usr"].map { [$0] } ?? [],
+                        given: Self.parameters(node),
+                        settable: node.all("accessors").contains { $0.flags.contains("set") && Self.visible($0) }
+                    )
 
                 case "func_decl", "constructor_decl", "destructor_decl", "accessor_decl":
                     guard !node.implicit, let body = node["body"] else { continue }
-                    read(body, of: node, file: file, module: module, symbols: (node.texts["usr"].map { [$0] } ?? []) + aliases, given: given)
+                    read(body, of: node, file: file, module: module, symbols: (node.texts["usr"].map { [$0] } ?? []) + aliases, given: given, settable: settable)
 
                 case "pattern_binding_decl":
                     guard !node.implicit else { continue }
@@ -37,6 +44,18 @@
             }
         }
 
+        private static func visible(_ node: Rule.Trap.Node) -> Swift.Bool {
+            ["public", "open"].contains(node.texts["access"] ?? "")
+        }
+
+        private static func entered(_ node: Rule.Trap.Node, settable: Swift.Bool) -> Swift.Bool {
+            switch node.kind {
+            case "func_decl", "constructor_decl": visible(node)
+            case "accessor_decl": node.flags.isDisjoint(with: ["willSet", "didSet"]) ? visible(node) : settable
+            default: true
+            }
+        }
+
         private static func parameters(_ node: Rule.Trap.Node) -> [Swift.String] {
             (node["params"]?.all("params") ?? []).map(\.name)
         }
@@ -47,7 +66,8 @@
             file: Swift.String,
             module: Rule.Trap.Module,
             symbols: [Swift.String],
-            given: [Swift.String] = []
+            given: [Swift.String] = [],
+            settable: Swift.Bool = false
         ) {
             var reading = Rule.Trap.Reading(index: index, parameters: .init(Self.parameters(node) + given))
             reading.making = node.kind == "constructor_decl"
@@ -60,6 +80,7 @@
                 file: file,
                 module: module.name,
                 own: module.own,
+                visible: Self.entered(node, settable: settable),
                 start: node.start ?? 0,
                 end: node.end ?? 0
             )
@@ -125,13 +146,42 @@
                 let rest = root.dropFirst(first.count)
                 if first == "self" {
                     guard let receiver = call.receiver else { return nil }
-                    result.insert("\(receiver)\(rest)")
+                    let key = "\(receiver)\(rest)"
+                    guard !call.tested.contains(where: { $0 == key || $0.hasPrefix("\(key).") || key.hasPrefix("\($0).") }) else { return nil }
+                    result.insert(key)
                 } else {
                     guard let place = parameters.firstIndex(of: first), place < call.given.count, let given = call.given[place] else { return nil }
                     if given.count == 1, let one = given.first { result.insert("\(one)\(rest)") } else { result.formUnion(given) }
                 }
             }
             return result
+        }
+
+        private func callers() -> [Swift.Int: [(body: Swift.Int, call: Rule.Trap.Found)]] {
+            var callers: [Swift.Int: [(body: Swift.Int, call: Rule.Trap.Found)]] = [:]
+            for (number, body) in bodies.enumerated() {
+                for call in body.calls where call.shown != nil {
+                    for callee in call.callees.flatMap({ owners[$0] ?? [] }) { callers[callee, default: []].append((number, call)) }
+                }
+            }
+            return callers
+        }
+
+        private func entered(
+            _ roots: Swift.Set<Swift.String>,
+            _ number: Swift.Int,
+            _ callers: [Swift.Int: [(body: Swift.Int, call: Rule.Trap.Found)]]
+        ) -> Swift.Bool {
+            var seen: [Swift.Int: Swift.Set<Swift.Set<Swift.String>>] = [:]
+            var waiting = [(body: number, roots: roots)]
+            while let next = waiting.popLast() {
+                if next.roots.isEmpty || bodies[next.body].visible { return true }
+                guard seen[next.body, default: []].insert(next.roots).inserted else { continue }
+                for caller in callers[next.body] ?? [] {
+                    if let given = mapped(next.roots, caller.call, bodies[next.body].parameters) { waiting.append((caller.body, given)) }
+                }
+            }
+            return false
         }
 
         private func digest(_ number: Swift.Int, _ texts: [Swift.String: Rule.Trap.Text], _ seen: inout Swift.Set<Swift.Int>) -> Swift.UInt64 {
@@ -154,6 +204,7 @@
             let trapping = trapping(passed: true)
             let traps = self.trapping(passed: false)
             let shown = shown()
+            let callers = callers()
             let safe = Swift.Set(answers.filter(\.safe).map(\.key))
             let preconditions = Swift.Set(answers.filter { !$0.safe }.map(\.key))
             var stated = bodies.map { body in
@@ -178,9 +229,16 @@
                         let holds = callees.contains { !bodies[$0].own && !trapping[$0] && traps[$0] }
                         guard needs || holds else { continue }
                         var place = call
-                        place.shown = reached(call, shown).first
-                        if !needs, place.shown == nil { place.reason = "\(call.reason) holds a trap that no argument is seen to reach" }
+                        let ways = reached(call, shown)
+                        place.shown = ways.first { entered($0, number, callers) } ?? ways.first
+                        let hidden = !needs && place.shown == nil
+                        place.reason += hidden ? " holds a trap that no argument is seen to reach" : " has a precondition or can trap"
                         found.append(place)
+                    }
+                    for place in found.indices {
+                        guard let roots = found[place].shown, !entered(roots, number, callers) else { continue }
+                        found[place].shown = nil
+                        found[place].reason += ", and no caller in the package is seen to hand on an untested value"
                     }
                     for one in found.sorted(by: { ($0.start, $0.kind.rawValue) < ($1.start, $1.kind.rawValue) }) {
                         let code = text.quoted(one.start, one.end)
@@ -194,14 +252,13 @@
                         let key = Swift.String(Self.hash("\(one.kind.rawValue)\u{0}\(code)\u{0}\(offset)\u{0}\(declaration)\u{0}\(beneath)"), radix: 16)
                         guard seenPlaces.insert("\(body.file):\(one.start):\(one.end):\(one.kind.rawValue)").inserted else { continue }
                         let position = text.position(one.start)
-                        let reason = one.kind == .call && !one.reason.contains(" holds a trap ") ? "\(one.reason) has a precondition or can trap" : one.reason
                         let place = Rule.Trap(
                             kind: one.kind,
                             file: body.file,
                             line: position.line,
                             column: position.column,
                             code: code,
-                            reason: reason,
+                            reason: one.reason,
                             key: key
                         )
                         if safe.contains(key) {
