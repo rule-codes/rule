@@ -331,7 +331,7 @@
         }
 
         func mismatch() throws(Rule::Rule.Error) -> Swift.String? {
-            try Rule.Application.Sweep.Pinned.mismatch(in: "\(scratch)/checkouts", at: heads)
+            try Rule.Application.Sweep.Pinned.mismatch(in: "\(scratch)/checkouts", at: heads, mirrors: "\(work)/fleet")
         }
 
         static func firstError(in text: Swift.String) -> Swift.String? {
@@ -437,7 +437,14 @@
                 }
             }
             let failed = await Rule.Application.Sweep.fetch(plan.members, heads: heads, into: fleet)
-            let unfetched = Swift.Dictionary(failed.map { ($0.name, $0.error) }, uniquingKeysWith: { first, _ in first })
+            var unfetched = Swift.Dictionary(failed.map { ($0.name, $0.error) }, uniquingKeysWith: { first, _ in first })
+            for name in plan.members where unfetched[name] == nil {
+                do throws(Rule::Rule.Error) {
+                    try Rule.Application.Sweep.Form.apply(to: "\(fleet)/\(name)")
+                } catch {
+                    unfetched[name] = "\(error)"
+                }
+            }
             let fetched = plan.members.filter { unfetched[$0] == nil }
             self.mirrors = Self.mirrors(fetched.map { "\(heads[$0]?.owner ?? Rule.organization)/\($0)" }, in: fleet).serialize()
             do throws(Rule::Rule.Error) {

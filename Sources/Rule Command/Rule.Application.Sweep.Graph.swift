@@ -164,12 +164,7 @@
 
         static func content(of sha: Swift.String, in root: Swift.String) throws(Rule::Rule.Error) -> Swift.String {
             guard let commit = Git.Object.ID(rawValue: sha) else { return sha }
-            let path = try Rule.Application.Compose.path(root)
-            do throws(Git.Client.Error) {
-                return try Git.Client().tree(of: commit, at: path).description
-            } catch {
-                throw .repository("cannot read the content of \(root) at \(sha): \(error)")
-            }
+            return try Rule.Application.Sweep.Form.content(of: commit, in: root)
         }
 
         static func entries(of directory: Swift.String) throws(Rule::Rule.Error) -> [Swift.String] {

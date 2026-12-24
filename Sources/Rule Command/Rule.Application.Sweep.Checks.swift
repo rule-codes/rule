@@ -212,6 +212,7 @@
                 if offplatform == nil {
                     do throws(Rule::Rule.Error) {
                         try await pinned.pin(root, to: [name] + Rule::Rule.Counted.Scratch.measuring)
+                        try Rule.Application.Sweep.Form.apply(to: root)
                     } catch {
                         try Rule.Application.Compose.write("\(error)\n", at: "\(logs)/\(name).fetch.txt")
                         try notrun(name, head, "a dependency could not be fetched at the sweep's head")
@@ -224,7 +225,12 @@
                     try Rule.Application.Compose.write(count.out, at: "\(logs)/\(name).allocations.jsonl")
                     try Rule.Application.Compose.write(count.err, at: "\(logs)/\(name).allocations.txt")
                     pinned.unpin(root)
-                    unpinned = try Rule.Application.Sweep.Pinned.mismatch(in: "\(build)/allocations/.build/checkouts", at: heads)
+                    try Rule.Application.Sweep.Form.restore(root, to: commit)
+                    unpinned = try Rule.Application.Sweep.Pinned.mismatch(
+                        in: "\(build)/allocations/.build/checkouts",
+                        at: heads,
+                        mirrors: pinned.directory
+                    )
                 }
                 let package = try await Rule.Application.Sweep.step(
                     [rule, "codes", "ci", "--", "package", "validate", "--repository", "\(head.owner)/\(name)", "--root", root],
@@ -413,13 +419,14 @@
                 do throws(Rule::Rule.Error) {
                     try await Rule.Application.Sweep.fetch(name, at: head, into: fleet)
                     try await pinned.pin(root, to: [name])
+                    try Rule.Application.Sweep.Form.apply(to: root)
                     let built = try await Rule.Application.Sweep.step(["swift", "build", "-c", "release", "--build-path", build], in: root, until: end)
                     try Rule.Application.Compose.write(built.out + built.err, at: "\(logs)/\(name).\(kind)build.txt")
                     if built.late {
                         said = line(status: 2, error: Self.cut)
                     } else if built.code != 0 {
                         said = line(status: 2, error: "not built in release")
-                    } else if let moved = try Rule.Application.Sweep.Pinned.mismatch(in: "\(build)/checkouts", at: heads) {
+                    } else if let moved = try Rule.Application.Sweep.Pinned.mismatch(in: "\(build)/checkouts", at: heads, mirrors: pinned.directory) {
                         said = line(status: 2, error: Self.unpinned + moved)
                     } else {
                         let counted = try await Rule.Application.Sweep.step([rule, "codes", kind, "--json", "--build", build], in: root, until: end)

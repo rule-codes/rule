@@ -393,6 +393,15 @@
                 say(failure.name, .notrun, "its checkout could not be fetched at the sweep's head")
                 remove(failure.name, because: "its checkout could not be fetched")
             }
+            for name in plan.members where !failed.contains(where: { $0.name == name }) {
+                do throws(Rule::Rule.Error) {
+                    try Rule.Application.Sweep.Form.apply(to: "\(fleet)/\(name)")
+                } catch {
+                    print("release form failed: \(name): \(error)")
+                    say(name, .notrun, "its release form could not be derived")
+                    remove(name, because: "its release form could not be derived")
+                }
+            }
             do throws(Rule::Rule.Error) {
                 let built = try await build(fleet: fleet, logs: logs)
                 if built.complete {
