@@ -66,7 +66,10 @@
                 if near.module != entry.module {
                     differences.insert("the module is \(near.module), upstream \(entry.module)", at: 0)
                 }
-                if differences.isEmpty { differences = ["the compiler's identifier is \(near.symbol.identifier), upstream \(symbol.identifier)"] }
+                if differences.isEmpty {
+                    guard Self.placeless(near.symbol.identifier) != Self.placeless(symbol.identifier) else { continue }
+                    differences = ["the compiler's identifier is \(near.symbol.identifier), upstream \(symbol.identifier)"]
+                }
                 gaps.append(
                     Gap(
                         kind: symbol.spi ? .spi : .different,
@@ -198,6 +201,10 @@
                 if let index = words.firstIndex(of: "introduced"), index + 1 < words.count { words.removeSubrange(index...(index + 1)) }
                 return words.count > 1 ? words.joined(separator: " ") : nil
             }.joined(separator: "; ")
+        }
+
+        static func placeless(_ identifier: Swift.String) -> Swift.String {
+            identifier.replacing(/^c:@CM@(?<module>[^@]+)@objc\(/) { "c:@M@\($0.module)@objc(" }
         }
 
         static func shown(_ text: Swift.String) -> Swift.String {

@@ -95,6 +95,24 @@
                 #expect(again == [false, true, false])
                 #expect(build.crashes.keys.sorted() == ["alpha"])
             }
+
+            @Test
+            func `what compose says of a member is of the repository, whatever the case of its name`() throws {
+                let names = ["lens", "SwiftyJSON-SwiftyJSON"]
+                #expect(Rule.Application.Sweep.Part.Run.repository(of: "swiftyjson-swiftyjson", among: names) == "SwiftyJSON-SwiftyJSON")
+                #expect(Rule.Application.Sweep.Part.Run.repository(of: "lens", among: names) == "lens")
+                #expect(Rule.Application.Sweep.Part.Run.repository(of: "prism", among: names) == "prism")
+                let lines = try Rule.Application.Sweep.Part.Run.measures(
+                    [try JSON.parse(#"{"name": "lens-lens", "modules": [{"module": "Lens", "milliseconds": 7}]}"#)],
+                    of: ["Lens-Lens"],
+                    at: ["Lens-Lens": .init(sha: "000000000000000000000000000000000000000a", owner: "stack")]
+                )
+                #expect(
+                    lines.map { $0.json.serialize() } == [
+                        #"{"owner":"stack","name":"Lens-Lens","sha":"000000000000000000000000000000000000000a","measures":[{"suite":"Lens","metric":"compile","value":7}]}"#
+                    ]
+                )
+            }
         }
     }
 #endif
