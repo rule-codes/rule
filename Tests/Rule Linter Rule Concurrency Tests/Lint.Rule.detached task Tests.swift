@@ -27,6 +27,16 @@
                 #expect(Self.findings("func f() { view.detached { } }") == 0)
             }
 
+            @Test func `a yield awaited at once is not, other awaited work is`() {
+                let yields = "func f() async { await Task<Swift.Void, Never>.detached(priority: .background) "
+                #expect(Self.findings(yields + "{ await Task<Never, Never>.yield() }.value }") == 0)
+                #expect(Self.findings("func f() async { await Task.detached(operation: { await Task.yield() }).value }") == 0)
+                #expect(Self.findings("func f() async { await Task.detached { await work() }.value }") == 1)
+                #expect(Self.findings("func f() async { await Task.detached { await Task.yield(); work() }.value }") == 1)
+                #expect(Self.findings("func f() { Task.detached { await Task.yield() } }") == 1)
+                #expect(Self.findings("func f() async { await Task.detached { await other.yield() }.value }") == 1)
+            }
+
             @Test func `the rule's controls hold`() {
                 for outcome in Lint.Rule.`detached task`.outcomes() { #expect(outcome.holds, "\(outcome)") }
             }

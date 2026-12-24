@@ -31,6 +31,7 @@
         static let filing: Swift.Set<Swift.String> = ["extension file naming"]
         static let witnessing: Swift.Set<Swift.String> = ["existential parameter"]
         static let locking: Swift.Set<Swift.String> = ["legacy lock", "nonstandard lock"]
+        static let yielding: Swift.Set<Swift.String> = ["task sleep"]
 
         package func passes(
             rule: Swift.String,
@@ -46,6 +47,7 @@
             }
             guard Self.importing.contains(rule) else {
                 if walker.declarations.contains(where: { $0.passes(at: position, in: upstream) }) { return true }
+                if Self.yielding.contains(rule) { return yields(at: position, in: upstream) }
                 return Self.witnessing.contains(rule) && witnesses(at: position, in: upstream)
             }
             let imported = walker.imports.first { Rule.Source.Surface.Declaration.holds($0.node, position) }
@@ -55,6 +57,18 @@
     }
 
     extension Rule.Source.Surface.Page {
+        private func yields(at position: AbsolutePosition, in upstream: Rule.Repository.Standing.Upstream) -> Swift.Bool {
+            guard let token = tree.token(at: position) else { return false }
+            let ancestors = sequence(first: Syntax(token), next: \.parent)
+            guard let call = ancestors.lazy.compactMap({ $0.as(FunctionCallExprSyntax.self) }).first,
+                call.calledExpression.as(MemberAccessExprSyntax.self)?.declName.baseName.text == "yield",
+                let function = ancestors.lazy.compactMap({ $0.as(FunctionDeclSyntax.self) }).first,
+                function.name.text.lowercased().contains("yield")
+            else { return false }
+            let signature = Syntax(function.signature)
+            return walker.declarations.contains { $0.parts.contains(signature) && upstream.declarations.contains($0.key) }
+        }
+
         private func witnesses(at position: AbsolutePosition, in upstream: Rule.Repository.Standing.Upstream) -> Swift.Bool {
             guard let token = tree.token(at: position),
                 let member = sequence(first: Syntax(token), next: \.parent).lazy

@@ -7,6 +7,7 @@
     extension Idiom {
         struct Copy {
             let target: Swift::String
+            let field: Swift::String
             let origin: Origin
             let position: AbsolutePosition
         }
@@ -18,7 +19,7 @@
         static func rows(in tree: SourceFileSyntax) -> [Row] {
             let assigned = Lint.Syntax.collect(CodeBlockItemListSyntax.self, in: tree).flatMap { items in
                 let copies = items.map { Self(assignment: $0.item) }
-                let admits = initializes(items) && copies.allSatisfy { $0?.origin == .parameter }
+                let admits = writes(items, copies)
                 let changes = items.parent?.is(ClosureExprSyntax.self) == true
                 return rows(copies.map { $0?.origin == .parameter ? (admits ? $0 : nil) : (changes ? nil : $0) })
             }
@@ -54,15 +55,10 @@
             Lint.Syntax.collect(AttributeSyntax.self, in: tree).contains { ["Table", "Selection"].contains($0.attributeName.trimmedDescription) }
         }
 
-        private static func initializes(_ items: CodeBlockItemListSyntax) -> Swift::Bool {
-            guard let body = items.parent?.as(CodeBlockSyntax.self), let initializer = body.parent?.as(InitializerDeclSyntax.self) else { return false }
-            var node = initializer.parent
-            while let current = node {
-                if current.is(StructDeclSyntax.self) { return true }
-                if current.isProtocol((any DeclGroupSyntax).self) { return false }
-                node = current.parent
-            }
-            return false
+        private static func writes(_ items: CodeBlockItemListSyntax, _ copies: [Self?]) -> Swift::Bool {
+            let names = copies.compactMap { copy in copy.flatMap { $0.origin == .parameter && $0.target == "self" ? $0.field : nil } }
+            guard names.count == copies.count, let initializer = Initializer(items) else { return false }
+            return initializer.isWritten(assigning: names)
         }
     }
 
@@ -74,12 +70,22 @@
                 let target = parts[0].as(MemberAccessExprSyntax.self), let base = target.base,
                 let origin = Origin(of: target.declName.baseName, in: parts[2])
             else { return nil }
-            self.init(target: base.trimmedDescription, origin: origin, position: sequence.positionAfterSkippingLeadingTrivia)
+            self.init(
+                target: base.trimmedDescription,
+                field: Lint.Syntax.Identifier.unescaped(target.declName.baseName.text),
+                origin: origin,
+                position: sequence.positionAfterSkippingLeadingTrivia
+            )
         }
 
         init?(argument: LabeledExprSyntax) {
             guard let label = argument.label, let origin = Origin(of: label, in: argument.expression) else { return nil }
-            self.init(target: "", origin: origin, position: argument.positionAfterSkippingLeadingTrivia)
+            self.init(
+                target: "",
+                field: Lint.Syntax.Identifier.unescaped(label.text),
+                origin: origin,
+                position: argument.positionAfterSkippingLeadingTrivia
+            )
         }
     }
 #endif

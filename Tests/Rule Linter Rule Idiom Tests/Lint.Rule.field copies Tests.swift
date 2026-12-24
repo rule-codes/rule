@@ -14,6 +14,13 @@
     }
 
     extension `Lint.Rule Tests`.`field copies Tests` {
+        static func structure(_ names: [String]) -> String {
+            let properties = names.map { "let \($0): Int" }.joined(separator: "\n")
+            let parameters = names.map { "\($0): Int" }.joined(separator: ", ")
+            let stored = names.map { "self.\($0) = \($0)" }.joined(separator: "\n")
+            return "struct S {\n\(properties)\ninit(\(parameters)) {\n\(stored)\n}\n}"
+        }
+
         static func findings(in source: String, file: String = "/w/p/Sources/Core/Value.swift") -> [Diagnostic.Record] {
             Lint.Rule.`field copies`.observe(Lint.Source.parsed(from: source, file: Lint.Source.Name(file)), .note).findings
         }
@@ -21,18 +28,17 @@
         @Test(arguments: [(4, 0), (5, 1), (9, 1)])
         func `five fields in a row are a finding and four are none`(fields: Int, findings: Int) {
             let names = ["a", "b", "c", "d", "e", "f", "g", "h", "i"].prefix(fields)
-            let stored = names.map { "self.\($0) = \($0)" }.joined(separator: "\n")
             let passed = names.map { "\($0): row.\($0)" }.joined(separator: ", ")
-            #expect(Self.findings(in: "struct S { init() {\n\(stored)\n} }").count == findings)
+            #expect(Self.findings(in: Self.structure(Swift.Array(names))).count == findings)
             #expect(Self.findings(in: "@Table struct R {}; let value = Value(\(passed))").count == findings)
         }
 
         @Test
         func `the finding names the first copy, the number of fields and the macro that fits`() throws {
             let initializer = try #require(
-                Self.findings(in: "struct S { init() {\nself.a = a\nself.b = b\nself.c = c\nself.d = d\nself.e = e\n} }").first
+                Self.findings(in: Self.structure(["a", "b", "c", "d", "e"])).first
             )
-            #expect(initializer.location.line == 2)
+            #expect(initializer.location.line == 8)
             #expect(initializer.message.contains("5 parameters"))
             #expect(initializer.message.contains("@Memberwise"))
             let conversion = try #require(Self.findings(in: "@Table struct R {}; let v = V(z: 1,\na: r.a, b: r.b, c: r.c, d: r.d, e: r.e)").first)
@@ -48,8 +54,8 @@
         }
 
         @Test
-        func `a converted field is still a copy`() {
-            #expect(Self.findings(in: "@Table struct R {}; let v = V(a: r.a, b: .init(r.b), c: C(raw: r.c), d: r.d.rawValue, e: r.e)").count == 1)
+        func `a converted field ends the row`() {
+            #expect(Self.findings(in: "@Table struct R {}; let v = V(a: r.a, b: .init(r.b), c: C(raw: r.c), d: r.d.rawValue, e: r.e)").isEmpty)
         }
 
         @Test
@@ -65,8 +71,29 @@
 
         @Test
         func `an initializer that also computes a value is none`() {
-            let stored = "self.a = a; self.b = b; self.c = c; self.d = d; self.e = e"
-            #expect(Self.findings(in: "struct S { init() { \(stored); self.f = f ?? a } }").isEmpty)
+            let source = Self.structure(["a", "b", "c", "d", "e"]).replacing("self.e = e", with: "self.e = e; print(a)")
+            #expect(Self.findings(in: source).isEmpty)
+        }
+
+        @Test(arguments: [
+            "public struct S { public let a: Int; public private(set) var b: Int; let c: Int; let d: Int; let e: Int; init",
+            "struct S { let a: Int; let b: Int; let c: Int; let d: Int; let e: Int; var f: [Int] = []; init",
+            "struct S { let a: Int; let b: Int; let c: Int; let d: Int; let e: Int; init?",
+            "struct S { let b: Int; let a: Int; let c: Int; let d: Int; let e: Int; init",
+        ])
+        func `an initializer the macro would write otherwise is none`(head: String) {
+            let body = "(a: Int, b: Int, c: Int, d: Int, e: Int) { self.a = a; self.b = b; self.c = c; self.d = d; self.e = e } }"
+            #expect(Self.findings(in: head + body).isEmpty)
+        }
+
+        @Test(arguments: [
+            "public struct S { public let a, b: Int; public var c: Int = 0; @Default(1) public let d: Int; public let e: Int?; public init",
+            "extension N { public struct S { public let a, b: Int; public var c: Int = 0; @Default(1) public let d: Int; public let e: Int?; public init",
+        ])
+        func `an initializer the macro writes is a finding, its defaults and all`(head: String) {
+            let body = "(a: Int, b: Int, c: Int = 0, d: Int = 1, e: Int?) { self.a = a; self.b = b; self.c = c; self.d = d; self.e = e } }"
+            let close = head.hasPrefix("extension") ? " }" : ""
+            #expect(Self.findings(in: head + body + close).count == 1)
         }
 
         @Test

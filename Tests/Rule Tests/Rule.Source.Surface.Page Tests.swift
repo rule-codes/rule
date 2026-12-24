@@ -43,6 +43,16 @@
                     }
                     """
                 ),
+                (
+                    path: "Sources/Combine/Yield.swift",
+                    text: """
+                    extension Task where Success == Never, Failure == Never {
+                        public static func megaYield(count: Int) async {}
+                        public static func settle() async {}
+                        static func quietYield() async {}
+                    }
+                    """
+                ),
                 (path: "Sources/Shim/Shim.swift", text: "@_exported import Combine\n"),
                 (
                     path: "Sources/Combine/Isolated.swift",
@@ -302,26 +312,64 @@
             #expect(!Self.passes("lock without reason", at: "private let", in: text))
         }
 
+        static func yielding(_ member: Swift.String) -> Swift.String {
+            """
+            extension Task where Success == Never, Failure == Never {
+                \(member)
+            }
+            """
+        }
+
+        @Test func `a yield in the upstream's public function that is named for yielding passes`() {
+            let plain = Self.yielding("public static func megaYield(count: Int) async { await Task.yield() }")
+            let detached = Self.yielding(
+                """
+                public static func megaYield(count: Int) async {
+                        for _ in 0..<count { await Task.detached { await Task<Never, Never>.yield() }.value }
+                    }
+                """
+            )
+            #expect(Self.passes("task sleep", at: "Task.yield", in: plain))
+            #expect(Self.passes("task sleep", at: "Task<Never", in: detached))
+        }
+
+        @Test func `a sleep in that function, and a yield anywhere else, is found`() {
+            let sleep = Self.yielding("public static func megaYield(count: Int) async { try? await Task.sleep(nanoseconds: 1) }")
+            #expect(!Self.passes("task sleep", at: "Task.sleep", in: sleep))
+            for member in [
+                "public static func settle() async { await Task.yield() }",
+                "public static func ownYield() async { await Task.yield() }",
+                "public static func megaYield(times: Int) async { await Task.yield() }",
+                "static func quietYield() async { await Task.yield() }",
+                "public static func megaYield(count: Int) async { func inner() async { await Task.yield() } }",
+                "public static var yielded: Void { get async { await Task.yield() } }",
+            ] {
+                #expect(!Self.passes("task sleep", at: "Task.yield", in: Self.yielding(member)), "\(member)")
+            }
+        }
+
         @Test func `a repository that is no fork suppresses nothing`() {
             let standing = Rule.Repository.Standing(kind: "atom").with(upstream: Self.upstream)
             let revision = Swift.String(repeating: "a", count: 40)
             let subject = Rule.Source.Subject(identity: "rule-codes/fixture@\(revision)", root: "/fixture", artifacts: [])
-            let finding = Rule.Source.Finding(
-                rule: .init(engine: .init("swift-linter"), token: "int public parameter"),
-                diagnostic: .init(
-                    location: .init(fileID: "Fixture.swift", filePath: "/fixture/Fixture.swift", line: 1, column: 1),
-                    severity: .error,
-                    identifier: "int public parameter",
-                    message: "a bare Int"
-                ),
-                repair: .unavailable(.init(code: "unavailable", detail: "Fixture.swift"))
-            )
+            let findings = ["int public parameter", "task sleep"].map { token in
+                Rule.Source.Finding(
+                    rule: .init(engine: .init("swift-linter"), token: token),
+                    diagnostic: .init(
+                        location: .init(fileID: "Fixture.swift", filePath: "/fixture/Fixture.swift", line: 1, column: 1),
+                        severity: .error,
+                        identifier: "int public parameter",
+                        message: "a bare Int"
+                    ),
+                    repair: .unavailable(.init(code: "unavailable", detail: "Fixture.swift"))
+                )
+            }
             let measurement = Rule.Source.Measurement(
                 engine: .init("swift-linter"),
                 subject: subject,
                 rules: .init(active: [], applicable: []),
                 files: ["/fixture/Fixture.swift"],
-                verdict: .findings([finding])
+                verdict: .findings(findings)
             )
             let passed = Rule.Source.Application(standing: standing).passing([measurement], root: "/fixture/")
             #expect(passed.flatMap(\.suppressions).isEmpty)
