@@ -43,7 +43,10 @@
                 protocols: common.union(numeric).union([
                     "SignedNumeric", "FloatingPoint", "BinaryFloatingPoint", "ExpressibleByFloatLiteral",
                 ]),
-                associated: ["Magnitude": "Double", "Stride": "Double", "Exponent": "Int"]
+                associated: [
+                    "Magnitude": "Double", "Stride": "Double", "Exponent": "Int", "IntegerLiteralType": "Int64",
+                    "FloatLiteralType": "Double",
+                ]
             ),
             .init(
                 spelled: "Bool",
@@ -122,6 +125,7 @@
             "String": "\"a\"", "Substring": "\"a\"", "Character": "\"a\"", "StaticString": "\"a\"", "Unicode.Scalar": "\"a\"", "UnicodeScalar": "\"a\"", "IntegerLiteralType": "1",
             "FloatLiteralType": "1.5", "CancellationError": "Swift.CancellationError()", "Hasher": "Swift.Hasher()",
             "SystemRandomNumberGenerator": "Swift.SystemRandomNumberGenerator()",
+            "Substring.UTF8View": "Swift.Substring(\"a\").utf8", "String.UTF8View": "Swift.String(\"a\").utf8",
             "[UInt8]": "[1, 2, 3]", "[Int]": "[1, 2, 3]", "[String]": "[\"a\", \"b\"]",
         ]
     }
