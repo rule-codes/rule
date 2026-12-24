@@ -956,7 +956,6 @@ let linterRuleTargets: [Target] = [
     .target(
         name: "Rule Linter Rule Naming",
         dependencies: [
-            .product(name: "Lint Rule Memory", package: "lint", condition: .when(traits: ["Command"])),
             .target(name: "Rule Definitions"),
             .product(name: "Byte", package: "byte", condition: .when(traits: ["Command"])),
             .product(name: "Package", package: "package", condition: .when(traits: ["Command"])),
@@ -1044,7 +1043,6 @@ let linterRuleTargets: [Target] = [
     .target(
         name: "Rule Linter Rule Memory",
         dependencies: [
-            .product(name: "Lint Rule Memory", package: "lint", condition: .when(traits: ["Command"])),
             .target(name: "Rule Definitions"),
             .product(name: "Lint", package: "lint", condition: .when(traits: ["Command"])),
             .product(name: "Lint Place", package: "lint", condition: .when(traits: ["Command"])),
@@ -1120,7 +1118,6 @@ let linterRuleTargets: [Target] = [
     .target(
         name: "Rule Linter Rule Throws",
         dependencies: [
-            .product(name: "Lint Rule Memory", package: "lint", condition: .when(traits: ["Command"])),
             .target(name: "Rule Definitions"),
             .product(name: "Lint", package: "lint", condition: .when(traits: ["Command"])),
             .product(name: "Lint Place", package: "lint", condition: .when(traits: ["Command"])),

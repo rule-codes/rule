@@ -5,6 +5,7 @@
     import Package_Manager_Model
     import Rule
     import Rule_Composition
+    import Sweep
 
     extension Rule.Application.Tag {
         struct Release: Swift.Sendable, Swift.Equatable {
@@ -23,94 +24,13 @@
             self.init(version: version, organization: organization)
         }
 
-        var requirement: Swift.String {
-            version.hasPrefix("0.") ? ".upToNextMinor(from: \"\(version)\")" : "from: \"\(version)\""
-        }
+        var requirement: Swift.String { released.requirement }
 
         func manifest(_ text: Swift.String) -> Swift.String {
-            let bytes = Swift.Array(text.utf8)
-            let call = Swift.Array(".package(".utf8)
-            var output: [Swift.UInt8] = []
-            output.reserveCapacity(bytes.count)
-            var index = 0
-            while index < bytes.count {
-                guard Self.has(call, in: bytes, at: index) else {
-                    output.append(bytes[index])
-                    index += 1
-                    continue
-                }
-                let end = Self.end(ofCallAt: index + call.count, in: bytes)
-                output += dependency(Swift.Array(bytes[index..<end]))
-                index = end
-            }
-            return Swift.String(decoding: output, as: Swift.UTF8.self)
+            released.manifest(text)
         }
 
-        private func dependency(_ call: [Swift.UInt8]) -> [Swift.UInt8] {
-            let text = Swift.String(decoding: call, as: Swift.UTF8.self)
-            guard !Rule::Rule.Composition.repositories(of: organization, namedIn: text).isEmpty else { return call }
-            let label = Swift.Array("branch:".utf8)
-            var index = 0
-            while index < call.count {
-                if call[index] == Swift.UInt8(ascii: "\"") {
-                    index = Self.end(ofStringAt: index + 1, in: call)
-                    continue
-                }
-                guard Self.has(label, in: call, at: index) else {
-                    index += 1
-                    continue
-                }
-                var value = index + label.count
-                while value < call.count, call[value] == Swift.UInt8(ascii: " ") || call[value] == Swift.UInt8(ascii: "\n") || call[value] == Swift.UInt8(ascii: "\t") {
-                    value += 1
-                }
-                guard value < call.count, call[value] == Swift.UInt8(ascii: "\"") else { return call }
-                let end = Self.end(ofStringAt: value + 1, in: call)
-                return Swift.Array(call[..<index]) + Swift.Array(requirement.utf8) + Swift.Array(call[end...])
-            }
-            return call
-        }
-
-        private static func has(_ word: [Swift.UInt8], in bytes: [Swift.UInt8], at index: Swift.Int) -> Swift.Bool {
-            index + word.count <= bytes.count && Swift.Array(bytes[index..<(index + word.count)]) == word
-        }
-
-        private static func end(ofStringAt start: Swift.Int, in bytes: [Swift.UInt8]) -> Swift.Int {
-            var index = start
-            while index < bytes.count {
-                if bytes[index] == Swift.UInt8(ascii: "\\") {
-                    index += 2
-                    continue
-                }
-                if bytes[index] == Swift.UInt8(ascii: "\"") { return index + 1 }
-                index += 1
-            }
-            return bytes.count
-        }
-
-        private static func end(ofCallAt start: Swift.Int, in bytes: [Swift.UInt8]) -> Swift.Int {
-            var depth = 1
-            var index = start
-            while index < bytes.count {
-                switch bytes[index] {
-                case Swift.UInt8(ascii: "\""):
-                    index = end(ofStringAt: index + 1, in: bytes)
-                    continue
-
-                case Swift.UInt8(ascii: "("):
-                    depth += 1
-
-                case Swift.UInt8(ascii: ")"):
-                    depth -= 1
-                    if depth == 0 { return index + 1 }
-
-                default:
-                    break
-                }
-                index += 1
-            }
-            return bytes.count
-        }
+        private var released: Sweep::Sweep.Release { .init(version: version, organization: organization) }
     }
 
     extension Rule.Application.Tag.Release {

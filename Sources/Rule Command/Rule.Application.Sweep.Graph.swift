@@ -9,6 +9,7 @@
     import Process
     package import Rule
     import Rule_Composition
+    import Sweep
 
     extension Rule.Application.Sweep {
         package struct Graph: Sendable, Command::Command.`Protocol` {
@@ -113,13 +114,12 @@
             }
             let known = Swift.Set(names)
             return nodes.map { node in
+                let among = Sweep::Sweep.Node(content: node.content, dependencies: node.dependencies, nested: node.nested, outside: node.outside)
+                    .among(known, organizations: organizations)
                 var node = node
-                node.dependencies = node.dependencies.filter(known.contains)
-                node.nested = node.nested.filter(known.contains)
-                node.outside = node.outside.filter { repository in
-                    let parts = repository.split(separator: "/").map(Swift.String.init)
-                    return !(parts.count == 2 && organizations.contains(parts[0]) && known.contains(parts[1]))
-                }
+                node.dependencies = among.dependencies
+                node.nested = among.nested
+                node.outside = among.outside
                 return node
             }
         }
@@ -132,33 +132,32 @@
             row: Rule::Rule.Inventory.Row?
         ) throws(Rule::Rule.Error) -> Rule::Rule.Composition.Plan.Node {
             let root = "\(fleet)/\(name)"
-            var named: Swift.Set<Swift.String> = []
-            var outside: Swift.Set<Swift.String> = []
+            var manifests: [Swift.String] = []
             for entry in try entries(of: root) where entry.hasPrefix("Package") && entry.hasSuffix(".swift") {
-                let text = try Rule::Rule.Composition.text(at: try Rule.Application.Compose.path("\(root)/\(entry)"))
-                named.formUnion(Rule::Rule.Composition.repositories(of: organizations, namedIn: text))
-                outside.formUnion(Rule::Rule.Composition.repositories(namedIn: text))
+                manifests.append(try Rule::Rule.Composition.text(at: try Rule.Application.Compose.path("\(root)/\(entry)")))
             }
-            named.remove(name)
-            var nested: Swift.Set<Swift.String> = []
+            var tested: Swift.String?
             let tests = try Rule.Application.Compose.path("\(root)/Tests/Package.swift")
             if File.System.Stat.exists(at: tests) {
-                let text = try Rule::Rule.Composition.text(at: tests)
-                nested = Rule::Rule.Composition.repositories(of: organizations, namedIn: text)
-                nested.remove(name)
-                outside.formUnion(Rule::Rule.Composition.repositories(namedIn: text))
+                tested = try Rule::Rule.Composition.text(at: tests)
             }
+            let derived = Sweep::Sweep.Node(
+                name: name,
+                content: try content(of: sha, in: root),
+                manifests: .init(root: manifests, tests: tested),
+                organizations: organizations
+            )
             return .init(
                 name: name,
                 kind: row?.kind.flatMap(Rule::Rule.Kind.init(name:)),
                 files: try swiftFiles(in: root),
-                dependencies: named.sorted(),
+                dependencies: derived.dependencies,
                 sha: sha,
                 platforms: row?.platforms ?? [],
                 target: row?.embeddedTarget ?? "",
-                content: try content(of: sha, in: root),
-                nested: nested.sorted(),
-                outside: outside.sorted()
+                content: derived.content,
+                nested: derived.nested,
+                outside: derived.outside
             )
         }
 

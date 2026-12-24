@@ -10,19 +10,13 @@
             package let outside: [Swift.String]
 
             package init?(_ name: Swift.String, in graph: [Swift.String: Rule.Composition.Plan.Node]) {
-                guard let node = graph[name] else { return nil }
-                var beneath: [Swift.String: Swift.String] = [:]
-                var outside = Swift.Set(node.outside)
-                var next = node.dependencies + node.nested
-                while let each = next.popLast() {
-                    guard each != name, beneath[each] == nil, let reached = graph[each] else { continue }
-                    beneath[each] = reached.content
-                    outside.formUnion(reached.outside)
-                    next += reached.dependencies
+                let nodes = graph.mapValues { node in
+                    Sweep::Sweep.Node(content: node.content, dependencies: node.dependencies, nested: node.nested, outside: node.outside)
                 }
-                self.content = node.content
-                self.beneath = beneath
-                self.outside = outside.sorted()
+                guard let subject = Sweep::Sweep.Subject(name, in: nodes) else { return nil }
+                self.content = subject.content
+                self.beneath = subject.beneath
+                self.outside = subject.outside
             }
         }
     }
