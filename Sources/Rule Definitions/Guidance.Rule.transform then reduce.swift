@@ -15,7 +15,7 @@
                 applies: .library,
                 check: .detector(
                     sees: "a `count`, `first`, `contains` or other reduction read off a `map`, `filter`, `compactMap` or `flatMap` "
-                        + "that is not lazy; test and macro targets are passed over",
+                        + "that is not lazy, `compactMap { … }.first` aside; test and macro targets are passed over",
                     repair: .cheap
                 ),
                 examples: [
@@ -38,6 +38,11 @@
                         "lazy chain",
                         at: Lint.Place("/workspace/swift-package/Sources/Kernel/LazyChain.swift", in: library),
                         "func f(_ xs: [Int]) -> Int? { xs.lazy.filter { $0 > 1 }.map { $0 * 2 }.first }"
+                    ),
+                    .passes(
+                        "compactMap first",
+                        at: Lint.Place("/workspace/swift-package/Sources/Kernel/Found.swift", in: library),
+                        "func f(_ xs: [String]) -> Int? { xs.compactMap { Int($0) }.first }"
                     ),
                     .passes(
                         "kept",

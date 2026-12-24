@@ -21,10 +21,16 @@
             guard allocationReductions.contains(node.declName.baseName.text),
                 let (call, transform) = allocationCall(node.base, named: allocationTransforms),
                 allocationPassesTransform(call),
-                !allocationIsLazy(transform.base)
+                !allocationIsLazy(transform.base),
+                !allocationIsFirstFound(node, after: transform)
             else { return nil }
             return transform.declName.baseName.positionAfterSkippingLeadingTrivia
         }
+    }
+
+    private func allocationIsFirstFound(_ node: MemberAccessExprSyntax, after transform: MemberAccessExprSyntax) -> Swift::Bool {
+        transform.declName.baseName.text == "compactMap" && node.declName.baseName.text == "first"
+            && node.parent?.as(FunctionCallExprSyntax.self)?.calledExpression.id != node.id
     }
 
     private func allocationIsLazy(_ expression: ExprSyntax?) -> Swift::Bool {

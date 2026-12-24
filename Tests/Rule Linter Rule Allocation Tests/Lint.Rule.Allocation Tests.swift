@@ -93,7 +93,7 @@
             let utf8 = Lint.Rule.`array of utf8 view`.located(in: repository)
             #expect(`Lint.Rule Tests`.`allocation Tests`.observe(literal, schedule, path: "Sources/FIPS 180-4/SHA1.swift").findings.count == 1)
             #expect(`Lint.Rule Tests`.`allocation Tests`.observe(literal, decode, path: "Sources/Binary/Base32.swift").findings.count == 1)
-            #expect(`Lint.Rule Tests`.`allocation Tests`.observe(utf8, decode, path: "Sources/Binary/Base32.swift").findings.count == 1)
+            #expect(`Lint.Rule Tests`.`allocation Tests`.observe(utf8, decode, path: "Sources/Binary/Base32.swift").findings.isEmpty)
         }
     }
 

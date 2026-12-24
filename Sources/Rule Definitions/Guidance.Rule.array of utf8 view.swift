@@ -13,7 +13,8 @@
                 fix: nil,
                 applies: .library,
                 check: .detector(
-                    sees: "an array initializer whose only argument is a `utf8` view; test and macro targets are passed over",
+                    sees: "an array initializer whose only argument is a `utf8` view, where a member is called on the array or it is "
+                        + "an operand of `append(contentsOf:)`, `+=` or `==`; test and macro targets are passed over",
                     repair: .cheap
                 ),
                 examples: [
@@ -23,9 +24,34 @@
                         "func f(_ text: String) -> Int { Array(text.utf8).count }"
                     ),
                     .breach(
-                        "bracket",
+                        "appended",
+                        at: Lint.Place("/workspace/swift-package/Sources/Kernel/Append.swift", in: library),
+                        "func f(_ text: String, _ out: inout [UInt8]) { out.append(contentsOf: [UInt8](text.utf8)) }"
+                    ),
+                    .breach(
+                        "added",
+                        at: Lint.Place("/workspace/swift-package/Sources/Kernel/Add.swift", in: library),
+                        "func f(_ text: String, _ out: inout [UInt8]) { out += Array(text.utf8) }"
+                    ),
+                    .breach(
+                        "compared",
+                        at: Lint.Place("/workspace/swift-package/Sources/Kernel/Compare.swift", in: library),
+                        "func f(_ text: String, _ bytes: [UInt8]) -> Bool { Array(text.utf8) == bytes }"
+                    ),
+                    .passes(
+                        "result",
                         at: Lint.Place("/workspace/swift-package/Sources/Kernel/Bytes.swift", in: library),
                         "func f(_ text: String) -> [UInt8] { [UInt8](text.utf8) }"
+                    ),
+                    .passes(
+                        "given to a function",
+                        at: Lint.Place("/workspace/swift-package/Sources/Kernel/Send.swift", in: library),
+                        "func f(_ text: String) { send(Array(text.utf8)) }"
+                    ),
+                    .passes(
+                        "stored constant",
+                        at: Lint.Place("/workspace/swift-package/Sources/Kernel/Constant.swift", in: library),
+                        "enum Token { static let bytes: [UInt8] = Array(\"true\".utf8) }"
                     ),
                     .passes(
                         "iterated",
