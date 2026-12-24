@@ -106,7 +106,7 @@
             }
             let path = node.arguments.first(where: { $0.label?.text == "path" })
                 .flatMap { $0.expression.as(StringLiteralExprSyntax.self) }
-                .flatMap(manifestStringLiteralText)
+                .flatMap(\.content)
             graph.targets.append(
                 .init(
                     name: name,
@@ -147,10 +147,10 @@
             var names: Swift::Set<Swift::String> = []
             for element in array.elements {
                 if let literal = element.expression.as(StringLiteralExprSyntax.self) {
-                    if let text = manifestStringLiteralText(literal) { names.insert(text) }
+                    if let text = literal.content { names.insert(text) }
                 } else if let call = element.expression.as(FunctionCallExprSyntax.self), calleeName(call) == "trait",
                     let name = call.arguments.first(where: { $0.label?.text == "name" })?.expression
-                        .as(StringLiteralExprSyntax.self).flatMap(manifestStringLiteralText)
+                        .as(StringLiteralExprSyntax.self).flatMap(\.content)
                 {
                     names.insert(name)
                 }
@@ -165,7 +165,7 @@
         private func edges(_ expression: ExprSyntax, visited: Swift::Set<Swift::String>) -> [Manifest.Graph.Edge] {
             let position = expression.positionAfterSkippingLeadingTrivia
             if let literal = expression.as(StringLiteralExprSyntax.self) {
-                guard let text = manifestStringLiteralText(literal) else {
+                guard let text = literal.content else {
                     unhandledSourceShape =
                         unhandledSourceShape ?? "interpolated target dependency '\(expression.trimmedDescription)'"
                     return []

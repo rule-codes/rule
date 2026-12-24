@@ -26,11 +26,18 @@
             arguments: [
                 (files[0], [Rule.Sweep.Method]()), (files[1], []), (files[2], [.allocations, .hops, .hidden]), (files[3], [.hops]),
                 (files[4], [.hidden]), (files[5], [.validate]), (files[6], []), (files[7], []), (files[8], []), (files[9], []),
-                (files[10], [.hidden]), (files[11], Rule.Sweep.Method.allCases),
+                (files[10], [.hidden]), (files[11], []),
             ]
         )
         func `a file of rule moves the version of the checks it decides, and of no other`(_ file: Swift.String, _ methods: [Rule.Sweep.Method]) {
             #expect(Self.moved(by: file) == methods)
+        }
+
+        @Test func `a check's version holds its own revision and no other check's`() {
+            for method in [Rule.Sweep.Method.tests, .package] {
+                let title = "rule \(method.rawValue) \(method.revision)"
+                #expect(method.version(listing: "") == "\(method.rawValue):\(Rule.Sweep.Lint.Identity.digest(listing: "", title: title) { _ in true })")
+            }
         }
 
         @Test func `a subject is its content, all that is beneath it, and the packages from outside that any of it names`() {

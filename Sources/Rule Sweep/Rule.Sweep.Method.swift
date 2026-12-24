@@ -14,8 +14,7 @@
 
     extension Rule.Sweep.Method {
         package var prefixes: [Swift.String] {
-            let revised = ["Sources/Rule Sweep/Rule.Sweep.Method.revision.swift"]
-            guard self != .tests, self != .package else { return revised }
+            guard self != .tests, self != .package else { return [] }
             let command = "Sources/Rule Command/Rule.Application."
             let keying = [
                 "Rule Sweep/Rule.Sweep.Method", "Rule Sweep/Rule.Sweep.Subject", "Rule Sweep/Rule.Sweep.Lint.Identity", "Rule Command/Rule.Application.Sweep.Measuring",
@@ -41,7 +40,7 @@
                 case .hidden:
                     counting + [command + "Hidden", command + "Secrets", command + "Allocations", command + "Coverage"]
                 }
-            return revised + keying + deciding
+            return keying + deciding
         }
 
         package func version(listing: Swift.String) -> Swift.String {

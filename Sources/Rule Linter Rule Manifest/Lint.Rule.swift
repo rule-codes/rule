@@ -16,7 +16,7 @@
 
     extension Lint.Rule {
         public static let `no primary target` = Lint.Rule(.`no primary target`) { source, severity in
-            guard manifestIsPackageManifest(source) else {
+            guard isPackageManifest(source) else {
                 return Lint.Rule.Observation(findings: [], coverage: .measured, applicability: .inapplicable)
             }
             let graph = Manifest.Graph(tree: source.tree)
@@ -40,7 +40,7 @@
 
     extension Lint.Rule {
         public static let `product name` = Lint.Rule(.`product name`) { source, severity in
-            guard manifestIsPackageManifest(source) else {
+            guard isPackageManifest(source) else {
                 return Lint.Rule.Observation(findings: [], coverage: .measured, applicability: .inapplicable)
             }
             let graph = Manifest.Graph(tree: source.tree)
@@ -67,7 +67,7 @@
 
     extension Lint.Rule {
         public static let `stratum target` = Lint.Rule(.`stratum target`) { source, severity in
-            guard manifestIsPackageManifest(source) else {
+            guard isPackageManifest(source) else {
                 return Lint.Rule.Observation(findings: [], coverage: .measured, applicability: .inapplicable)
             }
             let graph = Manifest.Graph(tree: source.tree)
@@ -106,7 +106,7 @@
                 definition,
                 default: .error,
                 observe: { source, severity in
-                    guard manifestIsPackageManifest(source) else {
+                    guard isPackageManifest(source) else {
                         return Lint.Rule.Observation(
                             findings: [],
                             coverage: .measured,
@@ -178,7 +178,7 @@
         public static let `trait conditional product dependency` = Lint.Rule(
             .`trait conditional product dependency`,
             repair: { source in
-                guard manifestIsPackageManifest(source)
+                guard isPackageManifest(source)
                 else { return .unchanged }
                 let sources = ManifestPackageSources.of(source)
                 let graph = Manifest.Graph(tree: source.tree)
@@ -240,7 +240,7 @@
             identifier: Swift::String,
             findings: (Manifest.Graph) -> [(position: AbsolutePosition, message: Swift::String)]?
         ) -> Lint.Rule.Observation {
-            guard manifestIsPackageManifest(source)
+            guard isPackageManifest(source)
             else {
                 return Lint.Rule.Observation(findings: [], coverage: .measured, applicability: .inapplicable)
             }
@@ -513,7 +513,7 @@
             return Lint.Rule(
                 definition,
                 repair: { source in
-                    guard manifestIsPackageManifest(source) else { return .unchanged }
+                    guard isPackageManifest(source) else { return .unchanged }
                     let text = source.tree.description
                     let tail = text.range(of: manifestCanonicalSettingsTailHead).map { Swift::String(text[$0.lowerBound...]) }
                     let own = fork ? tail.flatMap { manifestSettingsLoops($0)?.own } : tail
@@ -532,7 +532,7 @@
                     }
                 },
                 observe: { source, severity in
-                    guard manifestIsPackageManifest(source) else {
+                    guard isPackageManifest(source) else {
                         return Lint.Rule.Observation(
                             findings: [],
                             coverage: .measured,

@@ -10,7 +10,7 @@
         public static let `trait consistency` = Lint.Rule(
             .`trait consistency`,
             observe: { source, severity in
-                guard manifestIsPackageManifest(source) else {
+                guard isPackageManifest(source) else {
                     return Lint.Rule.Observation(findings: [], coverage: .measured, applicability: .inapplicable)
                 }
                 let analysis = `Manifest Trait Consistency`(tree: source.tree, path: source.path.portable, index: source.index)

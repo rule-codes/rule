@@ -10,7 +10,7 @@
         public static let `platform floor` = Lint.Rule(
             .`platform floor`,
             repair: { source in
-                guard manifestIsPackageManifest(source) else { return .unchanged }
+                guard isPackageManifest(source) else { return .unchanged }
                 let visitor = ManifestPlatformFloorVisitor(tree: source.tree)
                 let declared = visitor.declared
                 guard visitor.unmeasured == nil,
@@ -24,7 +24,7 @@
                 return .edits([.rewrite(path: source.path, contents: Swift::String(decoding: bytes, as: Swift::UTF8.self))])
             },
             observe: { source, severity in
-                guard manifestIsPackageManifest(source) else {
+                guard isPackageManifest(source) else {
                     return Lint.Rule.Observation(
                         findings: [],
                         coverage: .measured,

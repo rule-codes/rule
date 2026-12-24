@@ -9,7 +9,7 @@
         public static let `test target naming` = Lint.Rule(
             .`test target naming`,
             repair: { source in
-                guard manifestIsPackageManifest(source) else {
+                guard isPackageManifest(source) else {
                     return .unchanged
                 }
                 let visitor = ManifestTestTargetNamingVisitor(tree: source.tree)
@@ -22,7 +22,7 @@
                 return .edits([.rewrite(path: source.path, contents: rewritten.description)])
             },
             observe: { source, severity in
-                guard manifestIsPackageManifest(source) else {
+                guard isPackageManifest(source) else {
                     return Lint.Rule.Observation(
                         findings: [],
                         coverage: .measured,
@@ -104,7 +104,7 @@
                 case var arguments = Swift::Array(call.arguments),
                 let index = arguments.firstIndex(where: { $0.label?.text == "name" }),
                 let literal = arguments[index].expression.as(StringLiteralExprSyntax.self),
-                let old = manifestStringLiteralText(literal),
+                let old = literal.content,
                 let renamed = manifestTestTargetNamingRenamed(old, subjects: subjects),
                 !tests.contains(renamed)
             else { return visited }

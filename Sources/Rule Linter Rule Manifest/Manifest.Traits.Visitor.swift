@@ -19,7 +19,7 @@
                 guard node.calledExpression.as(MemberAccessExprSyntax.self)?.declName.baseName.text == "package",
                     let address = node.arguments.first(where: { ["url", "path", "id"].contains($0.label?.text ?? "") }),
                     let literal = address.expression.as(StringLiteralExprSyntax.self),
-                    let text = manifestStringLiteralText(literal),
+                    let text = literal.content,
                     let last = node.arguments.last
                 else { return }
                 var identity = Swift::String(

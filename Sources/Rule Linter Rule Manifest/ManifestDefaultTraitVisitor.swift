@@ -24,7 +24,7 @@
         _ source: borrowing Lint.Source.Parsed,
         upstream: Swift::Set<Swift::String>?
     ) -> [Lint.Rule.Site]? {
-        guard manifestIsPackageManifest(source) else { return nil }
+        guard isPackageManifest(source) else { return nil }
         let visitor = ManifestDefaultTraitVisitor(tree: source.tree)
         let traits = upstream.map { $0.sorted().map { "\"\($0)\"" }.joined(separator: ", ") }
         return visitor.defaults.filter { upstream == nil || $0.traits != upstream }.map { declared in
@@ -52,7 +52,7 @@
         private static func literals(_ expression: ExprSyntax) -> Swift::Set<Swift::String>? {
             guard let array = expression.as(ArrayExprSyntax.self) else { return nil }
             let texts = array.elements.compactMap {
-                $0.expression.as(StringLiteralExprSyntax.self).flatMap(manifestStringLiteralText)
+                $0.expression.as(StringLiteralExprSyntax.self).flatMap(\.content)
             }
             guard texts.count == array.elements.count else { return nil }
             return Swift::Set(texts)
