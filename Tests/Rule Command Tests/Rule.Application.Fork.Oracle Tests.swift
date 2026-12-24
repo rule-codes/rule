@@ -95,7 +95,7 @@
             }
 
             @Test
-            func `an upstream's test folder beside Tests is laid, and one deeper in another folder is refused`() throws {
+            func `an upstream's test folder beside Tests is laid, and one deeper in another folder too`() throws {
                 let anchor = try File.Path.Temporary.deterministic(prefix: "rule-fork-oracle-tests", key: "", suffix: "")
                 let root = File.Directory(try File.Path.Temporary.sibling(of: anchor, prefix: "rule-fork-oracle-beside-"))
                 defer { try? root.delete.recursive() }
@@ -113,9 +113,40 @@
                 let laid = try Rule.Application.Fork.Oracle.lay("\(root.path)/beside", at: "1.0.0", to: clone)
                 #expect(laid.map(\.directory) == ["ATests"])
                 #expect(Rule.CI.Command.text(atPath: "\(clone)/ATests/RuleForkOracle.swift") != nil)
-                #expect(throws: Rule.Error.self) {
-                    try Rule.Application.Fork.Oracle.lay("\(root.path)/deeper", at: "1.0.0", to: clone)
+                let deeper = try Rule.Application.Fork.Oracle.lay("\(root.path)/deeper", at: "1.0.0", to: clone)
+                #expect(deeper.map(\.directory) == ["Code/ATests"])
+                #expect(Rule.CI.Command.text(atPath: "\(clone)/Code/ATests/RuleForkOracle.swift") != nil)
+            }
+
+            @Test
+            func `an upstream's test directory outside Tests takes the place of the fork's, and the fork's sources stay beside it`() throws {
+                let anchor = try File.Path.Temporary.deterministic(prefix: "rule-fork-oracle-tests", key: "", suffix: "")
+                let root = File.Directory(try File.Path.Temporary.sibling(of: anchor, prefix: "rule-fork-oracle-outside-"))
+                defer { try? root.delete.recursive() }
+                let upstream = "\(root.path)/upstream"
+                let checkout = "\(root.path)/fork"
+                let package = "\(root.path)/package"
+                for (file, text) in [
+                    ("\(upstream)/A/Sources/A.swift", "upstream\n"), ("\(upstream)/A/Tests/T.swift", "upstream\n"),
+                    ("\(upstream)/A/B/Tests/T.swift", "upstream\n"), ("\(checkout)/A/Sources/A.swift", "fork\n"),
+                    ("\(checkout)/A/Tests/T.swift", "fork\n"), ("\(checkout)/A/B/Sources/B.swift", "fork\n"),
+                    ("\(checkout)/A/B/Tests/T.swift", "fork\n"),
+                ] {
+                    try Rule.Application.Compose.make(Swift.String(file[..<(file.lastIndex(of: "/") ?? file.endIndex)]))
+                    try Rule.Application.Compose.write(text, at: file)
                 }
+
+                try Rule.Application.Fork.Oracle.lay(
+                    "A",
+                    of: checkout,
+                    replacing: ["A/Tests", "A/B/Tests"],
+                    from: upstream,
+                    into: package
+                )
+                #expect(Rule.CI.Command.text(atPath: "\(package)/A/Sources/A.swift") == "fork\n")
+                #expect(Rule.CI.Command.text(atPath: "\(package)/A/Tests/T.swift") == "upstream\n")
+                #expect(Rule.CI.Command.text(atPath: "\(package)/A/B/Sources/B.swift") == "fork\n")
+                #expect(Rule.CI.Command.text(atPath: "\(package)/A/B/Tests/T.swift") == "upstream\n")
             }
 
             static let commits: [[Swift.String]] = [

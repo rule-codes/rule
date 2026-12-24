@@ -46,7 +46,7 @@
                     inventory, found by origin's address, names its upstream and the version it matches. The command \
                     clones the upstream at that version's tag into the work directory and writes a package there: the \
                     fork's manifests and links to the fork's files, with the upstream's Tests in the place of the \
-                    fork's; a test target under Tests that the upstream has not stays beside them. An upstream's test target may also be a folder beside Tests, such as BoxTests. Nothing in the fork's checkout is written. It builds the tests; each test file with a \
+                    fork's; a test target under Tests that the upstream has not stays beside them. An upstream's test target may also be a folder beside Tests, such as BoxTests, or one in another folder, such as Box/Tests. Nothing in the fork's checkout is written. It builds the tests; each test file with a \
                     compiler's error is set aside and the rest is built again, round after round, until what is left \
                     compiles. Then it runs the tests in parallel, so that XCTest writes its report too, and counts \
                     the upstream's tests and the fork's own that ran. When tests fail, it runs the upstream's tests at its tag \
@@ -146,9 +146,15 @@
                 try Rule.Application.Compose.make(logs)
                 let theirs = try Self.lay(upstream, at: matches, to: clone)
                 let ours = try Self.tests(of: "\(checkout)")
-                let beside = Swift.Set(theirs.map(\.directory).filter { !$0.contains("/") && $0 != "Tests" })
-                for folder in beside { try Rule::Rule.Composition.link(at: "\(package)/\(folder)", to: "\(clone)/\(folder)") }
-                let left = Self.left.union(beside)
+                let beside = Swift.Set(theirs.map(\.directory).filter { !$0.hasPrefix("Tests/") && $0 != "Tests" })
+                let parents = Swift.Set(beside.compactMap { $0.split(separator: "/").dropLast().first.map(Swift.String.init) })
+                for folder in beside where !folder.contains("/") {
+                    try Rule::Rule.Composition.link(at: "\(package)/\(folder)", to: "\(clone)/\(folder)")
+                }
+                for folder in parents.sorted() {
+                    try Self.lay(folder, of: "\(checkout)", replacing: beside, from: clone, into: package)
+                }
+                let left = Self.left.union(beside).union(parents)
                 for entry in try Rule.Application.Sweep.Graph.entries(of: "\(checkout)") where !left.contains(entry) {
                     if entry.hasPrefix("Package"), entry.hasSuffix(".swift") {
                         let text = try Rule::Rule.Composition.text(at: try Rule.Application.Compose.path("\(checkout)/\(entry)"))
@@ -234,9 +240,6 @@
             try Rule.Application.Fork.clone(upstream, at: version, to: clone)
             let targets = try Self.tests(of: clone)
             for target in targets {
-                guard target.directory.hasPrefix("Tests/") || !target.directory.contains("/") else {
-                    throw .configuration("the upstream's test target \(target.name) is in \(target.directory), not in Tests or a folder beside it")
-                }
                 try Rule.Application.Compose.write(
                     "// rule codes fork oracle: this file keeps the target when every other file is set aside.\n",
                     at: "\(clone)/\(target.directory)/RuleForkOracle.swift"
@@ -244,6 +247,32 @@
             }
             for file in aside { Rule.Application.Sweep.remove("\(clone)/\(file)") }
             return targets
+        }
+
+        static func lay(
+            _ folder: Swift.String,
+            of checkout: Swift.String,
+            replacing tests: Swift.Set<Swift.String>,
+            from upstream: Swift.String,
+            into package: Swift.String
+        ) throws(Rule::Rule.Error) {
+            try Rule.Application.Compose.make("\(package)/\(folder)")
+            let replaced = Swift.Set(
+                tests.filter { $0.hasPrefix("\(folder)/") }.compactMap {
+                    $0.dropFirst(folder.count + 1).split(separator: "/").first.map(Swift.String.init)
+                }
+            )
+            for entry in Rule.Application.Fork.Surface.entries(of: "\(checkout)/\(folder)") where !replaced.contains(entry) {
+                try Rule::Rule.Composition.link(at: "\(package)/\(folder)/\(entry)", to: "\(checkout)/\(folder)/\(entry)")
+            }
+            for entry in replaced.sorted() {
+                let path = "\(folder)/\(entry)"
+                if tests.contains(path) {
+                    try Rule::Rule.Composition.link(at: "\(package)/\(path)", to: "\(upstream)/\(path)")
+                } else {
+                    try Self.lay(path, of: checkout, replacing: tests, from: upstream, into: package)
+                }
+            }
         }
 
         static func lay(
