@@ -35,7 +35,9 @@
                     Sendable, Equatable and Hashable, inferred conformances included; each generic parameter is given \
                     Int, one constrained to AnyObject a class that is Sendable and Hashable, and one constrained to a \
                     class of the target that class. A question that cannot be asked of a type with such a parameter is \
-                    not judged, and the package is then not green. A conformance that holds is declared when the type's declaration or an extension in the \
+                    not judged, and the package is then not green. A type with a stored weak or unowned property is not asked \
+                    Equatable or Hashable: a weak reference turns nil, so its hash would change, and an unowned one traps \
+                    once its object is gone. A conformance that holds is declared when the type's declaration or an extension in the \
                     target names it (Hashable declares Equatable), and inferred otherwise. For each that does not \
                     hold, a scratch copy of the package adds it, conditional on every generic parameter in scope, at \
                     the end of the file that declares the type, and is built: when it builds, the finding is \
@@ -123,7 +125,7 @@
                         unasked.append((target.library.target, subject))
                         continue
                     }
-                    for name in Rule::Rule.Conformance.Name.allCases {
+                    for name in Rule::Rule.Conformance.Name.allCases where subject.asks(name) {
                         let question = Rule::Rule.Conformance.Question(subject: subject, conformance: name, type: type)
                         questions.append(question)
                         owners[question] = target
