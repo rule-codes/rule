@@ -18,7 +18,7 @@
             let index = source.index
             return Lint.Syntax.collect(FunctionCallExprSyntax.self, in: source.tree).compactMap { node in
                 idiomTaskSleepCase(for: node, isSource: isSource, index: index).map { name in
-                    Lint.Rule.Site(node, case: name, severity: isTest && name != "yield" ? .note : nil)
+                    Lint.Rule.Site(node, case: name)
                 }
             }
         }
@@ -33,12 +33,11 @@
         isSource: Swift::Bool,
         index: Lint.Source.Index
     ) -> Swift::String? {
-        if !isSource, idiomWaitsOnTheWallClock(node) { return "timed wait" }
         guard let member = node.calledExpression.as(MemberAccessExprSyntax.self),
             let base = member.base?.as(DeclReferenceExprSyntax.self)?.baseName.text
         else { return nil }
         switch member.declName.baseName.text {
-        case "sleep" where base == "Task" || base == "Thread":
+        case "sleep" where isSource && (base == "Task" || base == "Thread"):
             return "sleep"
 
         case "yield"
@@ -48,20 +47,6 @@
 
         default:
             return nil
-        }
-    }
-
-    private func idiomWaitsOnTheWallClock(_ node: FunctionCallExprSyntax) -> Swift::Bool {
-        if let function = node.calledExpression.as(DeclReferenceExprSyntax.self) {
-            return ["sleep", "usleep", "nanosleep"].contains(function.baseName.text)
-        }
-        guard let member = node.calledExpression.as(MemberAccessExprSyntax.self) else { return false }
-        let clocks = ["ContinuousClock", "SuspendingClock", ".continuous", ".suspending"]
-        let base = member.base?.trimmedDescription ?? ""
-        switch member.declName.baseName.text {
-        case "sleep": return clocks.contains { base == $0 || base.hasSuffix($0 + "()") }
-        case "wait": return node.arguments.contains { $0.label?.text == "timeout" }
-        default: return false
         }
     }
 

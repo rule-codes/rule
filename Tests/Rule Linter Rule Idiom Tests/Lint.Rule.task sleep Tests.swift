@@ -23,13 +23,13 @@
                 #expect(Self.findings("func f() async throws { try await other.Task.sleep(for: .seconds(1)) }") == 0)
             }
 
-            @Test func `a wait on real time in a test is counted as a note, and allowed in an owner's live tests`() {
+            @Test func `a wait on real time in a test is not a finding, and in sources it is a warning`() {
                 func severities(_ source: Swift.String, _ file: Swift.String) -> [Diagnostic.Severity] {
                     Lint.Rule.`task sleep`.observe(Lint.Source.parsed(from: source, file: Lint.Source.Name(file)), .warning).findings.map(\.severity)
                 }
                 let sleep = "func f() async throws { try await Task.sleep(for: .seconds(1)) }"
-                #expect(severities(sleep, "Tests/Poller Tests/Poll.swift") == [.note])
-                #expect(severities("func f() { usleep(5); queue.wait(timeout: .now()) }", "Tests/Poller Tests/Poll.swift") == [.note, .note])
+                #expect(severities(sleep, "Tests/Poller Tests/Poll.swift") == [])
+                #expect(severities("func f() { usleep(5); queue.wait(timeout: .now()) }", "Tests/Poller Tests/Poll.swift") == [])
                 #expect(severities(sleep, "Tests/Poller Live Tests/Poll.swift") == [])
                 #expect(severities(sleep, "Sources/Poller/Poll.swift") == [.warning])
             }
