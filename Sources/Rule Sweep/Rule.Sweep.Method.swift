@@ -16,7 +16,10 @@
         package var prefixes: [Swift.String] {
             let command = "Sources/Rule Command/Rule.Application."
             let running = ["Sweep.swift", "Sweep.Checkout", "Sweep.Container", "Sweep.step", "Compose", "Rename"].map { command + $0 }
-            let keying = ["Rule Sweep/Rule.Sweep.Method", "Rule Sweep/Rule.Sweep.Subject", "Rule Sweep/Rule.Sweep.Lint.Identity", "Rule Command/Rule.Application.Sweep.Measuring", "Rule Command/Rule.Application.Sweep.Form", "Rule Command/Rule.Application.Sweep.Pinned", "Rule Command/Rule.Application.Tag.Release"].map {
+            let keying = [
+                "Rule Sweep/Rule.Sweep.Method", "Rule Sweep/Rule.Sweep.Subject", "Rule Sweep/Rule.Sweep.Lint.Identity", "Rule Command/Rule.Application.Sweep.Measuring",
+                "Rule Command/Rule.Application.Sweep.Form", "Rule Command/Rule.Application.Sweep.Pinned", "Rule Command/Rule.Application.Tag.Release",
+            ].map {
                 "Sources/\($0).swift"
             }
             let judging = ["Outage", "Proof", "Reason"].map { "Sources/Rule Sweep/Rule.Sweep.\($0)" }
