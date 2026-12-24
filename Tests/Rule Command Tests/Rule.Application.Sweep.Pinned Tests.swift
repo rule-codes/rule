@@ -1,0 +1,99 @@
+#if Command && !os(Windows)
+    import File_System
+    import Rule
+    import Rule_Composition
+    import Testing
+
+    @testable import Rule_Command
+
+    @Suite struct `Rule.Application.Sweep.Pinned Tests` {
+        @Test
+        func `the closure holds every listed package beneath the ones named, and no other`() {
+            let pinned = Rule.Application.Sweep.Pinned(
+                heads: ["a": .init(sha: ""), "b": .init(sha: ""), "c": .init(sha: ""), "d": .init(sha: "")],
+                graph: [
+                    "a": .init(name: "a", kind: nil, files: 0, dependencies: ["b", "unlisted"]),
+                    "b": .init(name: "b", kind: nil, files: 0, dependencies: ["c"]),
+                ],
+                directory: ""
+            )
+
+            #expect(pinned.closure(of: ["a"]) == ["a", "b", "c"])
+        }
+
+        @Test
+        func `a dependency that moves after it was pinned resolves at its listed commit`() async throws {
+            let anchor = try File.Path.Temporary.deterministic(prefix: "rule-sweep-pinned-tests", key: "", suffix: "")
+            let work = "\(try File.Path.Temporary.sibling(of: anchor, prefix: "rule-sweep-pinned-"))"
+            defer { Rule.Application.Sweep.remove(work) }
+            let dependency = "\(work)/origin/rule-codes/leaf"
+            let root = "\(work)/top"
+            try Rule.Application.Compose.make("\(dependency)/Sources/Leaf")
+            try Rule.Application.Compose.make("\(root)/Sources/Top")
+            try Rule.Application.Compose.write(Self.manifest("leaf", target: "Leaf"), at: "\(dependency)/Package.swift")
+            try Rule.Application.Compose.write("public let leaf = 1\n", at: "\(dependency)/Sources/Leaf/Leaf.swift")
+            try Rule.Application.Compose.write(
+                Self.manifest("top", target: "Top", dependency: ".package(url: \"https://github.com/rule-codes/leaf\", branch: \"main\")"),
+                at: "\(root)/Package.swift"
+            )
+            try Rule.Application.Compose.write("public let top = 1\n", at: "\(root)/Sources/Top/Top.swift")
+            _ = try await Self.run(["git", "init", "--quiet", "--initial-branch", "main"], in: dependency)
+            let listed = try await Self.commit(in: dependency)
+            let pinned = Rule.Application.Sweep.Pinned(
+                heads: ["leaf": .init(sha: listed)],
+                graph: [:],
+                directory: "\(work)/pinned"
+            )
+
+            try await pinned.pin(root, to: ["leaf"], site: "\(work)/origin")
+            try Rule.Application.Compose.write("public let leaf = 2\n", at: "\(dependency)/Sources/Leaf/Leaf.swift")
+            let moved = try await Self.commit(in: dependency)
+            _ = try await Self.run(["swift", "package", "resolve"], in: root)
+
+            let resolved = try Rule::Rule.Composition.text(at: File.Path("\(root)/Package.resolved"))
+            #expect(resolved.contains(listed))
+            #expect(!resolved.contains(moved))
+            #expect(try Rule.Application.Sweep.Pinned.mismatch(in: "\(root)/.build/checkouts", at: pinned.heads) == nil)
+            #expect(
+                try Rule.Application.Sweep.Pinned.mismatch(in: "\(root)/.build/checkouts", at: ["leaf": .init(sha: moved)])
+                    == "leaf is at \(listed.prefix(7)), not \(moved.prefix(7))"
+            )
+
+            pinned.unpin(root)
+            #expect(!File.System.Stat.exists(at: File.Path("\(root)/.swiftpm/configuration/mirrors.json")))
+        }
+    }
+
+    extension `Rule.Application.Sweep.Pinned Tests` {
+        static func manifest(_ name: Swift.String, target: Swift.String, dependency: Swift.String = "") -> Swift.String {
+            let taken = dependency.isEmpty ? "" : ".product(name: \"Leaf\", package: \"leaf\")"
+            return """
+                // swift-tools-version: 6.4
+                import PackageDescription
+
+                let package = Package(
+                    name: "\(name)",
+                    products: [.library(name: "\(target)", targets: ["\(target)"])],
+                    dependencies: [\(dependency)],
+                    targets: [.target(name: "\(target)", dependencies: [\(taken)])]
+                )
+
+                """
+        }
+
+        static func run(_ command: [Swift.String], in directory: Swift.String) async throws -> Swift.String {
+            let ran = try await Rule.Application.Sweep.step(command, in: directory, until: Swift.ContinuousClock.now.advanced(by: .seconds(120)))
+            try #require(ran.code == 0, "\(command.joined(separator: " ")): \(ran.err)")
+            return Swift.String(ran.out.filter { !$0.isWhitespace })
+        }
+
+        static func commit(in directory: Swift.String) async throws -> Swift.String {
+            _ = try await Self.run(["git", "add", "."], in: directory)
+            _ = try await Self.run(
+                ["git", "-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c", "commit.gpgsign=false", "commit", "--quiet", "-m", "c"],
+                in: directory
+            )
+            return try await Self.run(["git", "rev-parse", "HEAD"], in: directory)
+        }
+    }
+#endif

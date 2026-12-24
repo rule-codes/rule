@@ -9,6 +9,7 @@
     import Process
     package import Rule
     import Rule_Composition
+    import Rule_Counted
     import Rule_Sweep
     import Sweep
 
@@ -57,7 +58,9 @@
                 discussion: """
                     The work directory holds checks.json ({"shards": [[names]]}, which `rule codes sweep choose \
                     --checks` writes), or hops.json with --hops, heads.json and graph.json. Each repository of the shard is fetched into \
-                    <work>/checkfleet, and these run in it: rule codes allocations --count --json, with one build directory for the \
+                    <work>/checkfleet. For the allocation, hop and hidden-dependency counts its dependencies are taken at their commits of \
+                    heads.json, fetched into <work>/pinned and given to SwiftPM as mirrors; a count in which one resolves to \
+                    another commit is notrun. These run in it: rule codes allocations --count --json, with one build directory for the \
                     whole shard at <work>/checkbuild, rule codes ci -- package validate, and rule codes unused --json with the repository's dependents of graph.json fetched into \
                     <work>/userfleet. It writes one line for each repository to <work>/allocations-<shard>.jsonl, \
                     <work>/validate-<shard>.jsonl, in the shape census record reads, \
@@ -132,6 +135,7 @@
                 version: version.out + version.err,
                 machine: image
             )
+            let pinned = Rule.Application.Sweep.Pinned(heads: heads, graph: measuring.graph, directory: "\(work)/pinned")
             if hops || hidden {
                 var keys: [Swift.String: Swift.String] = [:]
                 for (name, key) in chosen["keys"].object ?? [] { keys[name] = Swift.String(key) }
@@ -141,6 +145,7 @@
                     heads: heads,
                     keys: keys,
                     measuring: measuring,
+                    pinned: pinned,
                     fleet: fleet,
                     logs: logs,
                     build: "\(work)/\(hops ? "hop" : kind)build",
@@ -203,12 +208,23 @@
                 let offplatform = Rule::Rule.Sweep.Checks.offplatform(name: name, owner: head.owner, sha: commit, platforms: platforms, os: Rule.Application.Compose.platformName)
                 var count = (code: 0, out: "", err: "")
                 var late = false
+                var unpinned: Swift.String?
                 if offplatform == nil {
+                    do throws(Rule::Rule.Error) {
+                        try await pinned.pin(root, to: [name] + Rule::Rule.Counted.Scratch.measuring)
+                    } catch {
+                        try Rule.Application.Compose.write("\(error)\n", at: "\(logs)/\(name).fetch.txt")
+                        try notrun(name, head, "a dependency could not be fetched at the sweep's head")
+                        Rule.Application.Sweep.remove(root)
+                        continue
+                    }
                     let ran = try await Rule.Application.Sweep.step([rule, "codes", "allocations", "--count", "--json", "--build", build], in: root, until: end)
                     count = (ran.code, ran.out, ran.err)
                     late = late || ran.late
                     try Rule.Application.Compose.write(count.out, at: "\(logs)/\(name).allocations.jsonl")
                     try Rule.Application.Compose.write(count.err, at: "\(logs)/\(name).allocations.txt")
+                    pinned.unpin(root)
+                    unpinned = try Rule.Application.Sweep.Pinned.mismatch(in: "\(build)/allocations/.build/checkouts", at: heads)
                 }
                 let package = try await Rule.Application.Sweep.step(
                     [rule, "codes", "ci", "--", "package", "validate", "--repository", "\(head.owner)/\(name)", "--root", root],
@@ -245,6 +261,9 @@
                 }
                 var counted =
                     offplatform ?? Rule::Rule.Sweep.Checks.allocations(name: name, owner: head.owner, sha: commit, status: count.code, output: count.out, error: count.err)
+                if let unpinned {
+                    counted = Rule::Rule.Sweep.Checks.notrun(name: name, owner: head.owner, sha: commit, detail: Self.unpinned + unpinned).allocations
+                }
                 var validated = Rule::Rule.Sweep.Checks.validate(name: name, owner: head.owner, sha: commit, status: package.code, output: package.out + package.err)
                 counted.measurement = measured(name, checks.allocations)
                 validated.measurement = measured(name, checks.validate)
@@ -348,6 +367,7 @@
             heads: [Swift.String: Rule.Application.Sweep.Head],
             keys: [Swift.String: Swift.String],
             measuring: Rule.Application.Sweep.Measuring,
+            pinned: Rule.Application.Sweep.Pinned,
             fleet: Swift.String,
             logs: Swift.String,
             build: Swift.String,
@@ -376,12 +396,15 @@
                 }
                 do throws(Rule::Rule.Error) {
                     try await Rule.Application.Sweep.fetch(name, at: head, into: fleet)
+                    try await pinned.pin(root, to: [name])
                     let built = try await Rule.Application.Sweep.step(["swift", "build", "-c", "release", "--build-path", build], in: root, until: end)
                     try Rule.Application.Compose.write(built.out + built.err, at: "\(logs)/\(name).\(kind)build.txt")
                     if built.late {
                         said = line(status: 2, error: Self.cut)
                     } else if built.code != 0 {
                         said = line(status: 2, error: "not built in release")
+                    } else if let moved = try Rule.Application.Sweep.Pinned.mismatch(in: "\(build)/checkouts", at: heads) {
+                        said = line(status: 2, error: Self.unpinned + moved)
                     } else {
                         let counted = try await Rule.Application.Sweep.step([rule, "codes", kind, "--json", "--build", build], in: root, until: end)
                         try Rule.Application.Compose.write(counted.out + counted.err, at: "\(logs)/\(name).\(kind).txt")
@@ -401,6 +424,7 @@
             }
         }
 
+        static let unpinned = "a dependency did not resolve at the sweep's head: "
         static let late = "the shard's time ran out before this repository"
         static let cut = "the shard's time ran out while this repository was checked"
 

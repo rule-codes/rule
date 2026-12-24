@@ -1,0 +1,60 @@
+#if Command
+    import File_System
+    import Git
+    import Git_Client
+    import JSON
+    import Rule
+    import Rule_Composition
+
+    extension Rule.Application.Sweep {
+        struct Pinned: Sendable {
+            let heads: [Swift.String: Head]
+            let graph: [Swift.String: Rule::Rule.Composition.Plan.Node]
+            let directory: Swift.String
+        }
+    }
+
+    extension Rule.Application.Sweep.Pinned {
+        static let file = ".swiftpm/configuration/mirrors.json"
+
+        func closure(of names: [Swift.String]) -> [Swift.String] {
+            var reached: Swift.Set<Swift.String> = []
+            var next = names
+            while let name = next.popLast() {
+                guard heads[name] != nil, reached.insert(name).inserted, let node = graph[name] else { continue }
+                next += node.dependencies + node.nested
+            }
+            return reached.sorted()
+        }
+
+        func pin(_ root: Swift.String, to names: [Swift.String], site: Swift.String = "https://github.com") async throws(Rule::Rule.Error) {
+            let members = closure(of: names)
+            try Rule.Application.Compose.make(directory)
+            for name in members {
+                guard let head = heads[name] else { continue }
+                try await Rule.Application.Sweep.fetch(name, at: head, into: directory, site: site)
+            }
+            let repositories = members.map { "\(heads[$0]?.owner ?? Rule.organization)/\($0)" }
+            try Rule.Application.Compose.make("\(root)/.swiftpm/configuration")
+            try Rule.Application.Compose.write(
+                Rule.Application.Sweep.Package.Run.mirrors(repositories, in: directory).serialize() + "\n",
+                at: "\(root)/\(Self.file)"
+            )
+        }
+
+        func unpin(_ root: Swift.String) {
+            Rule.Application.Sweep.remove("\(root)/\(Self.file)")
+        }
+
+        static func mismatch(in checkouts: Swift.String, at heads: [Swift.String: Rule.Application.Sweep.Head]) throws(Rule::Rule.Error) -> Swift.String? {
+            guard File(try Rule.Application.Compose.path(checkouts)).stat.isDirectory else { return nil }
+            for name in try Rule.Application.Sweep.Graph.entries(of: checkouts).sorted() {
+                guard let want = heads[name]?.sha else { continue }
+                var got = ""
+                do { got = try Git.Client().head(at: try Rule.Application.Compose.path("\(checkouts)/\(name)")).description } catch {}
+                if got != want { return "\(name) is at \(got.prefix(7)), not \(want.prefix(7))" }
+            }
+            return nil
+        }
+    }
+#endif

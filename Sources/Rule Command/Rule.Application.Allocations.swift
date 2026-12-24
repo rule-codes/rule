@@ -80,6 +80,7 @@
                     with or without backticks; each overload is its own entry, named by its signature, and overloads whose signatures read the same are named with what their where clauses require, `Owner.name(label: E) where S == T`, as the list of declarations not counted prints it. The scratch package \
                     names this one by its GitHub URL, so it counts the pushed head; with --path <checkout> it reads \
                     that checkout and builds it in edit mode from there, so it counts the checkout as it is, committed or not. \
+                    It resolves with the package's SwiftPM mirrors (.swiftpm/configuration/mirrors.json), when it has them. \
                     It enables every trait the package declares, and each scratch test target takes the Swift settings of its library target \
                     (all but MemberImportVisibility and those that turn warnings into errors or pass flags); nothing \
                     is written into this package. A hand-written call may count an async declaration: `Self.record` also takes an async \
@@ -681,6 +682,14 @@
             }
         }
 
+        static func mirror(from file: Swift.String, to copy: Swift.String) throws(Rule::Rule.Error) {
+            Rule.Application.Sweep.remove(copy)
+            let path = try Rule.Application.Compose.path(file)
+            guard File(path).stat.isFile else { return }
+            try Self.create(copy.split(separator: "/", omittingEmptySubsequences: false).dropLast().joined(separator: "/"))
+            try Rule.Application.Rename.write(try Rule.Application.Rename.text(at: path), to: Rule.Application.Compose.path(copy))
+        }
+
         static func create(_ directory: Swift.String) throws(Rule::Rule.Error) {
             let path = try Rule.Application.Compose.path(directory)
             do throws(File.System.Create.Directory.Error) {
@@ -785,6 +794,8 @@
                 source.location = remote.code == 0 ? Rule::Rule.Counted.Scratch.location(ofRemote: remote.out) : nil
             }
             try Self.place(countings.filter(\.live), source: source, scratch: scratch)
+            let mirrors = Rule.Application.Sweep.Pinned.file
+            try Self.mirror(from: source.checkout.map { "\($0)/\(mirrors)" } ?? mirrors, to: "\(scratch)/\(mirrors)")
             let edit = source.checkout.flatMap { checkout in
                 source.location.map {
                     Rule::Rule.Counted.Scratch.edit(package: Rule::Rule.Counted.Scratch.identity(of: $0), checkout: checkout, scratch: scratch)

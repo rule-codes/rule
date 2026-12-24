@@ -6,6 +6,8 @@
     }
 
     extension Rule.Counted.Scratch {
+        package static let measuring = ["benchmark", "apple-darwin", "linux-kernel"]
+
         package static func test(_ target: Swift.String) -> Swift.String { "\(target) Allocations" }
 
         package static func written(_ relative: Swift.String) -> Swift.String {
@@ -55,8 +57,7 @@
                 } else {
                     ".package(url: \"https://github.com/rule-codes/\(package)\", branch: \"main\"\(enabled))"
                 }
-            let measuring = ["benchmark", "apple-darwin", "linux-kernel"].filter { $0 != identity }
-            let counted = measuring.map { ($0, ".package(url: \"https://github.com/rule-codes/\($0)\", branch: \"main\")") } + [(identity, named)]
+            let counted = Self.measuring.filter { $0 != identity }.map { ($0, ".package(url: \"https://github.com/rule-codes/\($0)\", branch: \"main\")") } + [(identity, named)]
             let dependencies = counted.sorted { $0.0 < $1.0 }.map { "        \($0.1)," }
             return """
                 // swift-tools-version: 6.4
