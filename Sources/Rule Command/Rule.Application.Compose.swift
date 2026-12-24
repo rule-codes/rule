@@ -137,7 +137,7 @@
                     repository, and --test. Two repositories that declare one target name cannot both be in the \
                     package: the one folded into the other (the longer of two names where one is the other with a \
                     suffix, else the one whose name begins the target's name, else the later name) is left out with \
-                    every repository that depends on it, and named. The exit status is 0 when the package is written and, with --test, every \
+                    every repository that depends on it, and named. With --test or --build, a repository that cannot be added leaves out only the repositories of the list that need it, directly or through others: each is notrun, the rest is built and tested, and the one that cannot be added is not named, because it may be private. The exit status is 0 when the package is written and, with --test, every \
                     repository is green or excepted; 1 when one is not; 2 when the package could not be written. A loop is \
                     a set of repositories that reach each other through their dependencies, a dependency that only \
                     tests use included: SwiftPM resolves it, but it has no bottom-up order to tag or build in. Every \
@@ -282,7 +282,9 @@
         private func compose() async throws(Rule::Rule.Error) -> Swift.Bool {
             let into = into
             let directory = try await Self.blocking { () throws(Rule::Rule.Error) in try Self.directory(into) }
-            let members = try await members(under: directory)
+            let reading = try await reading(under: directory, leavesOut: build || test)
+            let members = reading.members
+            let unreadable = reading.unreadable
             let loops = Rule::Rule.Composition.loops(among: members)
             if self.loops {
                 for loop in loops { print("loop of \(loop.line)") }
@@ -302,19 +304,21 @@
                 print(plan.json.json.serialize(layout: true ? .indented : .compacted, keys: false ? .sorted : .preserved))
                 return false
             }
-            let unknown = tested.filter { name in !members.contains { "\($0.name)" == name } }
+            let stated = members + unreadable.map(\.member)
+            let names = Swift.Set(stated.map { "\($0.name)" })
+            let unknown = tested.filter { !names.contains($0) }
             guard unknown.isEmpty else {
                 throw .configuration("--with-tests names \(unknown.joined(separator: ", ")), which the list of repositories does not")
             }
             if build {
-                let results = try await built(members, in: directory)
+                let results = try await built(members, unreadable: unreadable, in: directory)
                 try Self.record(results, in: directory) { $0.state != .green }
                 let failing = results.filter { $0.state.failed }
                 print("\(results.count - failing.count) of \(results.count) repositories build; \(failing.count) do not")
                 return !failing.isEmpty
             }
             if test {
-                let results = try await self.test(members, in: directory)
+                let results = try await self.test(members, unreadable: unreadable, in: directory)
                 try Self.record(results, in: directory)
                 return results.contains { $0.state.failed }
             }
@@ -336,6 +340,10 @@
         }
 
         func members(under directory: File.Directory) async throws(Rule::Rule.Error) -> [Rule::Rule.Composition.Member] {
+            try await reading(under: directory, leavesOut: false).members
+        }
+
+        func reading(under directory: File.Directory, leavesOut: Swift.Bool) async throws(Rule::Rule.Error) -> Reading {
             let repositories = repositories
             let checkouts = try await Self.checkouts(of: repositories, under: directory)
             let read: [Swift.Result<Rule::Rule.Composition.Member, Rule::Rule.Error>] = await Async.Fanout().map(checkouts) {
@@ -362,17 +370,19 @@
                 case .failure(let error): throw error
                 }
             }
-            return try await close(members, under: directory)
+            return try await close(members, under: directory, leavesOut: leavesOut)
         }
 
         private func close(
             _ given: [Rule::Rule.Composition.Member],
-            under directory: File.Directory
-        ) async throws(Rule::Rule.Error) -> [Rule::Rule.Composition.Member] {
+            under directory: File.Directory,
+            leavesOut: Swift.Bool
+        ) async throws(Rule::Rule.Error) -> Reading {
             var members = given
+            var unreadable: [Reading.Unreadable] = []
             while true {
                 let absences = Rule::Rule.Composition.absences(among: members, organizations: Rule.organizations)
-                guard !absences.isEmpty else { return members }
+                guard !absences.isEmpty else { return .init(members: members, unreadable: unreadable) }
                 let wanted: [(name: Swift.String, users: Swift.String, address: Swift.String?)] = absences.map { absence in
                     (
                         name: absence.name,
@@ -392,11 +402,16 @@
                         return .failure(.repository("cannot add \(entry.name), taken from its address by \(entry.users): \(error)"))
                     }
                 }
+                var missing: Swift.Set<Swift.String> = []
                 for (entry, result) in zip(wanted, added) {
                     var member: Rule::Rule.Composition.Member
                     switch result {
                     case .success(let read): member = read
-                    case .failure(let error): throw error
+
+                    case .failure(let error):
+                        guard leavesOut else { throw error }
+                        missing.insert(entry.name)
+                        continue
                     }
                     member.tested = Rule::Rule.Composition.Member.tested(member.name, without: untested, with: tested)
                     member.traited = !untraited.contains("\(member.name)")
@@ -404,6 +419,15 @@
                     members.append(member)
                     print("added: \(entry.name): the list does not name it; taken from its address by \(entry.users)")
                 }
+                guard !missing.isEmpty else { continue }
+                let left = Reading.leaving(missing, among: members)
+                guard !left.isEmpty else {
+                    throw .repository("cannot add \(Reading.unreadable), and no repository of the list is the one that needs it")
+                }
+                for entry in left { print("left out: \(entry.member.name): \(entry.detail)") }
+                unreadable += left
+                let leaving = Swift.Set(left.map { "\($0.member.name)" })
+                members.removeAll { leaving.contains("\($0.name)") }
             }
         }
 
@@ -575,6 +599,7 @@
 
         func test(
             _ members: [Rule::Rule.Composition.Member],
+            unreadable: [Reading.Unreadable] = [],
             in directory: File.Directory
         ) async throws(Rule::Rule.Error) -> [Rule::Rule.Composition.Result] {
             let logs = try Self.logs(in: directory)
@@ -594,6 +619,7 @@
             func ordered() -> [Rule::Rule.Composition.Result] {
                 results.values.sorted { "\($0.name)" < "\($1.name)" }
             }
+            for entry in unreadable { say(entry.member, .notrun, entry.detail) }
             let outcome = try await building(members, in: directory, logs: logs)
             let named = Dictionary(members.map { ($0.name, $0) }, uniquingKeysWith: { first, _ in first })
             for verdict in outcome.verdicts {
@@ -632,6 +658,7 @@
 
         func built(
             _ members: [Rule::Rule.Composition.Member],
+            unreadable: [Reading.Unreadable] = [],
             in directory: File.Directory
         ) async throws(Rule::Rule.Error) -> [Rule::Rule.Composition.Result] {
             let logs = try Self.logs(in: directory)
@@ -660,6 +687,17 @@
                     return JSON.object([("name", .string("\(member.name)")), ("modules", .array(modules))]).serialize() + "\n"
                 }
                 try Self.write(lines.joined(), at: "\(directory.path)/compile.jsonl")
+            }
+            for entry in unreadable where tested.isEmpty || tested.contains("\(entry.member.name)") {
+                results.append(
+                    .init(
+                        name: entry.member.name,
+                        sha: Self.sha(of: entry.member),
+                        platform: platform,
+                        state: .notrun,
+                        detail: entry.detail
+                    )
+                )
             }
             print("built in \(outcome.runs) runs of the build tool")
             return results.sorted { "\($0.name)" < "\($1.name)" }

@@ -79,7 +79,11 @@
                     say(name, .red, detail)
 
                 case .notrun:
-                    complete = false
+                    if detail.contains(Rule.Application.Compose.Reading.unreadable) {
+                        removed.insert(name)
+                    } else {
+                        complete = false
+                    }
                     say(name, .notrun, detail)
 
                 default:
