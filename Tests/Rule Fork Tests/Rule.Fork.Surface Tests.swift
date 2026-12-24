@@ -30,6 +30,22 @@
 
         static let sendable = Symbol.Relationship(kind: "conformsTo", source: "s:3BoxAAV", target: "s:s8SendableP", fallback: "Swift.Sendable")
 
+        @Test(arguments: [
+            #"let package = Package(name: "box", targets: [.target(name: "Box")])"#,
+            #"let package = Package(name: "box", targets: [.target(name: "Box", plugins: ["P"]), .executableTarget(name: "tool")])"#,
+        ])
+        func `a manifest without a tool, or whose targets use a plugin, stays as it is`(manifest: Swift.String) {
+            #expect(Surface.importable(manifest: manifest) == manifest)
+        }
+
+        @Test func `a manifest with an executable target ends by removing what no user can import`() {
+            let manifest = #"let package = Package(name: "box", targets: [.target(name: "Box"), .executableTarget(name: "tool")])"#
+            let written = Surface.importable(manifest: manifest)
+            #expect(written.hasPrefix(manifest + "\n"))
+            #expect(written.contains("package.targets.removeAll"))
+            #expect(written.contains("flatMap(\\.dependencies)"))
+        }
+
         @Test func `equal graphs have no gap, whatever file a symbol is in and however a fallback is spelled`() {
             let upstream = [Self.graph([Self.box, Self.value("var value: Int { get set }")], [Self.sendable])]
             let plain = Symbol.Relationship(kind: "conformsTo", source: "s:3BoxAAV", target: "s:s8SendableP")
