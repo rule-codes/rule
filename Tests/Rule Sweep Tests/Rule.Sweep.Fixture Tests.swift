@@ -18,6 +18,7 @@
             #expect(Rule.Sweep.Fixture(check: "validate") == .allocations)
             #expect(Rule.Sweep.Fixture(check: "coverage") == .reports)
             #expect(Rule.Sweep.Fixture(check: "hidden") == .hidden)
+            #expect(Rule.Sweep.Fixture(check: "hops") == .hidden)
         }
 
         @Test func `a red for the stated reason is a failure, a green or another red is not`() throws {

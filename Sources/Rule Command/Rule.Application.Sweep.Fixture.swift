@@ -28,14 +28,14 @@
                 abstract: "Write the work of the package that must fail, for one check of a sweep.",
                 discussion: """
                     It writes heads.json, graph.json, plan.json (its part and its group are named fixture) and the \
-                    shard 1 of checks.json, lint.json, hops.json and hidden.json into --into, and the package must-fail \
+                    shard 1 of checks.json, lint.json and hidden.json into --into, and the package must-fail \
                     as a git checkout into the folder the check reads it from (fleet/, checkfleet/, reportfleet/ or \
                     lintfleet/; pinned/ too for the checks of checkfleet/, and inventory.json for allocations and validate), so that the sweep's \
                     commands measure it as they measure a repository. It fails for one stated reason per check: a \
                     failing test or a build error (the platforms), a call over its limit (allocations), README-161 \
                     (validate), README-NOTICE (readme), a function no test runs (coverage), a conformance not declared \
-                    (conformances), an import of Foundation (lint), a function that can change executor (hops) or one \
-                    that reads global storage (hidden). The checks interface, readme, coverage and conformances (or \
+                    (conformances), an import of Foundation (lint), and, in one package, a function that reads global \
+                    storage (hidden) and one that can change executor (hops). The checks interface, readme, coverage and conformances (or \
                     reports) get a second package, must-not-build, whose manifest states an error, the reason for interface. With \
                     --passing they do not fail, for a trial of the judgement. rule codes sweep judge reads what was \
                     measured. The exit status is 0, or 2 when the files could not be written.
@@ -57,7 +57,7 @@
                 let kind = Rule::Rule.Sweep.Fixture(check: check)
                 let fleet =
                     switch kind {
-                    case .allocations, .hops, .hidden: "checkfleet"
+                    case .allocations, .hidden: "checkfleet"
                     case .reports: "reportfleet"
                     case .lint: "lintfleet"
                     case .tests, .build: "fleet"
@@ -72,7 +72,7 @@
                     )
                     shas.append((name, sha))
                 }
-                if kind == .allocations || kind == .hops || kind == .hidden {
+                if kind == .allocations || kind == .hidden {
                     let name = Rule::Rule.Sweep.Fixture.name
                     let pinned = "\(into)/pinned/\(name)"
                     Rule.Application.Sweep.remove(pinned)
@@ -149,7 +149,6 @@
                 ("plan.json", .object([("parts", .array([part]))])),
                 ("checks.json", shards),
                 ("lint.json", shards),
-                ("hops.json", shards),
                 ("hidden.json", shards),
             ]
         }

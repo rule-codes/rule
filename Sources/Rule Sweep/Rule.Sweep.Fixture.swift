@@ -9,7 +9,6 @@
             case allocations
             case reports
             case lint
-            case hops
             case hidden
 
             package init(check: Swift.String) {
@@ -17,8 +16,7 @@
                 case "allocations", "validate": self = .allocations
                 case "reports", "interface", "readme", "coverage", "conformances": self = .reports
                 case "lint": self = .lint
-                case "hops": self = .hops
-                case "hidden": self = .hidden
+                case "hidden", "hops": self = .hidden
                 case "embedded", "ios", "tvos", "watchos", "visionos": self = .build
                 default: self = .tests
                 }
@@ -58,7 +56,7 @@
             case .reports:
                 files.append((path: "README.md", text: broken ? "# \(Self.name)\n" : "# \(Self.name)\n\n## Notice\n\nA notice.\n"))
 
-            case .tests, .build, .lint, .hops, .hidden:
+            case .tests, .build, .lint, .hidden:
                 break
             }
             return files
@@ -68,7 +66,7 @@
             switch self {
             case .reports: [(path: "README.md", text: "# \(Self.name)\n\n## Notice\n\nA notice.\n")]
             case .lint: [(path: "README.md", text: "# \(Self.name)\n")]
-            case .tests, .build, .allocations, .hops, .hidden: []
+            case .tests, .build, .allocations, .hidden: []
             }
         }
 
@@ -156,9 +154,11 @@
             case .lint:
                 broken ? "import Foundation\n\npublic enum MustFail {}\n" : "public enum MustFail {}\n"
 
-            case .hops:
+            case .hidden:
                 broken
                     ? """
+                    nonisolated(unsafe) var total = 0
+
                     public actor MustFail {
                         var value = 0
                         public init() {}
@@ -167,22 +167,7 @@
 
                     public enum Caller {
                         public static func hop(_ held: MustFail) async { await held.add() }
-                    }
 
-                    """
-                    : """
-                    public enum MustFail {
-                        public static func stay(_ value: Swift.Int) -> Swift.Int { value }
-                    }
-
-                    """
-
-            case .hidden:
-                broken
-                    ? """
-                    nonisolated(unsafe) var total = 0
-
-                    public enum MustFail {
                         public static func read() -> Swift.Int {
                             total += 1
                             return total
