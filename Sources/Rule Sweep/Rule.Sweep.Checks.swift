@@ -124,6 +124,29 @@
             return .init(check: .init(name: name, owner: owner, sha: sha, state: .green, detail: detail), key: key, counts: counts, entries: entries)
         }
 
+        package static func secrets(
+            _ hidden: Sweep::Sweep.Hidden,
+            name: Swift.String,
+            status: Swift.Int,
+            output: Swift.String,
+            error: Swift.String
+        ) -> Sweep::Sweep.Hidden {
+            var joined = hidden
+            let counts = objects(output).first { Swift.String($0["package"]) == name }
+            guard status <= 1, let counts, let marked = Swift.Int(counts["marked"]) else {
+                let why = first(error).isEmpty ? "rule codes secrets --json ended with \(status)" : first(error)
+                joined.check.state = .notrun
+                joined.check.detail += "; secrets: \(why)"
+                return joined
+            }
+            guard marked > 0 else { return hidden }
+            let leaks = Swift.Int(counts["leaks"]) ?? 0
+            let unknown = Swift.Int(counts["unknown"]) ?? 0
+            if status == 1 { joined.check.state = .red }
+            joined.check.detail += "; \(marked) functions take a secret: \(leaks) steps depend on it, \(unknown) unknown (rule codes secrets)"
+            return joined
+        }
+
         package static func readme(name: Swift.String, owner: Swift.String, sha: Git.Object.ID, status: Swift.Int, output: Swift.String, error: Swift.String) -> Sweep::Sweep.Readme {
             let text = output.split(separator: "\n").last { $0.hasPrefix("{") }.map(Swift.String.init) ?? ""
             let checked: JSON
