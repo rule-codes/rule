@@ -12,6 +12,7 @@
             package var manifest: Package.Manifest.Evaluation
             package var tested: Swift.Bool = true
             package var traited: Swift.Bool = true
+            package var forked: Swift.Bool = false
             package var launched: Swift.Bool = true
 
             package init(
@@ -62,6 +63,10 @@
     }
 
     extension Rule.Composition.Member {
+        package var optional: [Swift.String] {
+            manifest.traits.map { "\($0.name)" }.filter { $0 != "default" }.sorted()
+        }
+
         package var hasSources: Swift.Bool {
             manifest.targets.contains { $0.kind == .regular }
         }

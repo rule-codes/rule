@@ -70,6 +70,16 @@
     }
 
     extension `Rule.Composition Tests`.Test.Unit {
+        @Test func `a fork is composed with its default traits, any other member with every trait it declares`() throws {
+            var member = `Rule.Composition Tests`.optics()
+            let every = ".package(path: \"packages/optics\", traits: [.defaults, \"Macro\"]),"
+            #expect(try Rule.Composition([member]).manifest(name: "fleet").contains(every))
+            member.forked = true
+            let manifest = try Rule.Composition([member]).manifest(name: "fleet")
+            #expect(manifest.contains(".package(path: \"packages/optics\"),"))
+            #expect(!manifest.contains("\"Macro\""))
+        }
+
         @Test func `a member with no target leaves the composition as empty`() throws {
             let retired = Rule.Composition.Member(
                 name: "retired",

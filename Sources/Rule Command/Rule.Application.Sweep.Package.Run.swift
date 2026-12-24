@@ -113,7 +113,8 @@
                 }
                 let manifest = try Rule::Rule.Composition.text(at: try Rule.Application.Compose.path("\(root)/Package.swift"))
                 guard manifest.contains("testTarget") else { return ("", .undeclared, nil) }
-                let test = try await swiftpm(["test"] + traits + command.flags + scratch, in: directory, log: "\(logs)/\(name).test.log", seconds: 1500)
+                let tested = heads[name]?.owner == Rule::Rule.forks ? [] : traits
+                let test = try await swiftpm(["test"] + tested + command.flags + scratch, in: directory, log: "\(logs)/\(name).test.log", seconds: 1500)
                 guard test.status == .exited(code: 0) else {
                     judge(name, step: "test", run: test, since: t0)
                     return nil

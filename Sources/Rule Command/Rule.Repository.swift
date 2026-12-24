@@ -1,4 +1,7 @@
 #if Command
+    import File_System
+    import Git
+    import Git_Client
     import Rule
     import Rule_Source_Workspace
 
@@ -8,6 +11,15 @@
                 throw .repository("cannot tell the repository from origin's URL \(remote); expected …/owner/name")
             }
             return repository
+        }
+
+        static func forked(at root: Swift.String) -> Swift.Bool {
+            do {
+                let remote = try Git.Client().remote("origin", at: try File.Path(root))
+                return try Self.origin(remote).owner.description == Rule.forks
+            } catch {
+                return false
+            }
         }
 
         static func present(

@@ -21,6 +21,17 @@
             #expect(built.map(\.arguments) == [["--version"], ["build", "-c", "release", "--enable-all-traits"]])
         }
 
+        @Test func `a fork's library is built with every trait and its tests run with the default traits`() {
+            let steps = Rule.Application.Test.steps(manifest: ".testTarget(name: \"A Tests\")", tests: false, forked: true)
+            #expect(
+                steps.map(\.arguments) == [
+                    ["--version"],
+                    ["build", "-c", "release", "--enable-all-traits"],
+                    ["test", "-c", "release", "-Xswiftc", "-enable-testing"],
+                ]
+            )
+        }
+
         @Test func `the index is read from the checkout's build folders, or from the build directory named`() {
             #expect(
                 Rule.Application.Test.Required.stores(root: "/a", build: "") == [

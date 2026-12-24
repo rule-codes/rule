@@ -262,8 +262,9 @@
             var failed = 0
             var output = ""
             var processor = Swift.Duration.zero
+            let traits = Rule::Rule.Repository.forked(at: root) ? [] : ["--enable-all-traits"]
             for suite in Self.suites(manifest: manifest, nested: nested, build: scratch) {
-                let test = ["env", "-C", root, "swift", "test"] + suite.arguments + ["--enable-all-traits"]
+                let test = ["env", "-C", root, "swift", "test"] + suite.arguments + traits
                 let located = try await Rule.Application.Sweep.Lint.run(test + ["--show-codecov-path"])
                 let path = located.out.split(separator: "\n").last.map(Swift.String.init) ?? ""
                 if !path.isEmpty { Rule.Application.Sweep.remove(path) }
