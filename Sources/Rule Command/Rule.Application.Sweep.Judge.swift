@@ -29,10 +29,10 @@
                 abstract: "Decide whether a run of a check measured: the package that must fail failed, or the sweep gave a green or a red.",
                 discussion: """
                     Without --measured it reads what was measured of the package rule codes sweep fixture wrote into \
-                    --work: results.jsonl, or allocations-1.jsonl for the check allocations. The run measured when the \
-                    package is red for its stated reason: for a failing test or a build error its detail or a log \
-                    under logs/, composed/logs/ or checklogs/ names the reason, and for allocations a call is over its \
-                    limit. With --measured it reads every results-*.jsonl of the sweep's work and plan.json: the sweep \
+                    --work: results.jsonl for a platform, <check>-1.jsonl for a check. The run measured when the \
+                    package fails for its stated reason, which rule codes sweep fixture names for each check; a reason \
+                    that is a text is looked for in the line's detail and in the logs under logs/, composed/logs/, \
+                    checklogs/, reportlogs/ and lintlogs/ (for interface, in the log census interface wrote of its package). With --measured it reads every results-*.jsonl of the sweep's work and plan.json: the sweep \
                     measured when a result is green or red, or nothing planned was left unmeasured (every result is \
                     excepted, offplatform, notbuilt or empty). The reason it did not measure is written to \
                     GITHUB_OUTPUT as reason=. The exit status is 0 when it measured, 1 when it did not, 2 when the \
@@ -43,7 +43,7 @@
 
         package static var schema: Command::Command.Schema.Definition<Self> {
             .init {
-                Command::Command.Option(\.check, name: .long(.literal("check")), placeholder: "check", help: .init(abstract: "A platform of the sweep, or allocations."))
+                Command::Command.Option(\.check, name: .long(.literal("check")), placeholder: "check", help: .init(abstract: "A platform of the sweep, or a check."))
                 Command::Command.Option(\.work, name: .long(.literal("work")), placeholder: "directory", help: .init(abstract: "The work directory (default: work)."))
                 Command::Command.Flag(\.measured, name: .long(.literal("measured")), help: .init(abstract: "Judge the whole sweep's results, not the fixture."))
             }
@@ -74,12 +74,16 @@
 
         func fixture() throws(Rule::Rule.Error) -> (failed: Swift.Bool, detail: Swift.String) {
             let kind = Rule::Rule.Sweep.Fixture(check: check)
-            let results = try Rule.Application.Sweep.lines("\(work)/\(kind == .allocations ? "allocations-1" : "results").jsonl")
+            let results = try Rule.Application.Sweep.lines("\(work)/\(Rule::Rule.Sweep.Fixture.results(of: check))")
             var logs = ""
-            for folder in ["logs", "composed/logs", "checklogs"] {
-                logs += try Self.text(under: "\(work)/\(folder)")
+            if check == "interface" {
+                logs = try Self.text(at: "\(work)/reportlogs/\(Rule::Rule.Sweep.Fixture.unbuilt).interface.txt")
+            } else {
+                for folder in ["logs", "composed/logs", "checklogs", "reportlogs", "lintlogs"] {
+                    logs += try Self.text(under: "\(work)/\(folder)")
+                }
             }
-            return kind.judge(results: results, logs: logs)
+            return kind.judge(check: check, results: results, logs: logs)
         }
 
         func sweep() throws(Rule::Rule.Error) -> (failed: Swift.Bool, detail: Swift.String) {
@@ -92,6 +96,12 @@
                 return (false, "the sweep gave no green and no red: \(results.count) results")
             }
             return (true, "the sweep measured: \(results.count) results")
+        }
+
+        static func text(at file: Swift.String) throws(Rule::Rule.Error) -> Swift.String {
+            let path = try Rule.Application.Compose.path(file)
+            guard File(path).stat.isFile else { return "" }
+            return try Rule::Rule.Composition.text(at: path)
         }
 
         static func text(under directory: Swift.String) throws(Rule::Rule.Error) -> Swift.String {

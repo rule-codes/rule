@@ -57,7 +57,7 @@
 
         package static var schema: Command::Command.Schema.Definition<Self> {
             .init {
-                Command::Command.Option(\.check, name: .long(.literal("check")), placeholder: "check", help: .init(abstract: "A platform of the sweep, or allocations."))
+                Command::Command.Option(\.check, name: .long(.literal("check")), placeholder: "check", help: .init(abstract: "A platform of the sweep, or a check."))
                 Command::Command.Option(\.run, name: .long(.literal("run")), placeholder: "address", help: .init(abstract: "The address of the workflow run."))
                 Command::Command.Option(\.reason, name: .long(.literal("reason")), placeholder: "text", help: .init(abstract: "Why the run did not measure."))
                 Command::Command.Option(
