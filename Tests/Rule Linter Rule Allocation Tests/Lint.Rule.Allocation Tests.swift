@@ -78,9 +78,10 @@
         }
 
         @Test
-        func `every rule is a note`() {
+        func `sort then extreme is a warning and every other rule is a note`() {
             for rule in `Lint.Rule Tests`.`allocation Tests`.rules(in: `Lint.Rule Tests`.`allocation Tests`.standard) {
-                #expect(rule.severity.default == .note, "\(rule.id.underlying)")
+                let expected: Diagnostic.Severity = rule.id.underlying == "sort then extreme" ? .warning : .note
+                #expect(rule.severity.default == expected, "\(rule.id.underlying)")
             }
         }
 

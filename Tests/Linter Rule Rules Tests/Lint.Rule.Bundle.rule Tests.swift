@@ -122,7 +122,6 @@
         "lifecycle order",
         "lifecycle typealias review",
         "minimal type body",
-        "namespace adoption typealias",
         "nested tag",
         "nonisolated unsafe without invariant",
         "optimize suppression attribute",

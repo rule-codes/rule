@@ -265,10 +265,11 @@
 
                     case .success(let staged): changes = staged
                     }
-                    if let broken = changes.keys.sorted().first(where: { path in
+                    let unparsed = changes.keys.filter { path in
                         guard let replacement = changes[path].flatMap({ $0 }) else { return false }
                         return !Self.parses(replacement) && (state[path].map(Self.parses) ?? true)
-                    }) {
+                    }
+                    if let broken = unparsed.min() {
                         refused.insert(identity)
                         declined[file] = Self.unparsed(rule: evidence.rule.token, file: broken)
                         continue
