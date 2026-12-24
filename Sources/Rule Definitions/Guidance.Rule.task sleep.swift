@@ -18,11 +18,6 @@
                             + "parameter or a dependency) and sleep on it; a test passes a test clock and never sleeps."
                     ),
                     .init(
-                        "timed wait",
-                        "this test waits on the wall clock, so it is slow and still a guess. Pass a test clock and advance it, or "
-                            + "await the work's own handle."
-                    ),
-                    .init(
                         "yield",
                         "`Task.yield` hands control to whatever runs next and hopes the awaited work has finished, which depends on "
                             + "the machine. Await the work's own handle (the task a send returns, a stored task's `.value`), advance an "
@@ -32,8 +27,8 @@
                 ],
                 applies: .always,
                 check: .detector(
-                    sees: "`Task.sleep`, `Thread.sleep` and `Task.yield` in sources and tests, and in tests other waits on the wall "
-                        + "clock; live tests and a yield on a preferred executor are passed over",
+                    sees: "`Task.sleep` and `Thread.sleep` in sources, and `Task.yield` in sources and tests; a timed wait in a test, "
+                        + "live tests and a yield on a preferred executor are passed over",
                     repair: .cheap
                 ),
                 examples: [
@@ -52,15 +47,14 @@
                         at: "Sources/Idiom Consumer/Poll.swift",
                         "func poll<C: Clock<Duration>>(clock: C) async throws { try await clock.sleep(for: .seconds(2)) }"
                     ),
-                    .breach(
+                    .passes(
                         "in tests",
                         at: "Tests/Idiom Consumer Tests/Poll.swift",
                         "func poll() async throws { try await Task.sleep(for: .seconds(2)) }"
                     ),
-                    .breach(
+                    .passes(
                         "timed waits in tests",
                         at: "Tests/Idiom Consumer Tests/Wait.swift",
-                        count: 3,
                         "func wait() async throws { usleep(10); group.wait(timeout: .now()); try await ContinuousClock().sleep(for: "
                             + ".seconds(1)) }"
                     ),
