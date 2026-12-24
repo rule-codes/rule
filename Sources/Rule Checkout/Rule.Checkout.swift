@@ -3,17 +3,20 @@ public import Rule
 extension Rule {
     public struct Checkout: Swift.Sendable, Swift.Hashable {
         public let repository: Rule.Repository.Slug
+        public let folder: Swift.String?
         public let dependencies: [Swift.String]
         public let targets: [Swift.String]
         public let kinds: [Rule.Source.Kind]
 
         public init(
             repository: Rule.Repository.Slug,
+            folder: Swift.String? = nil,
             dependencies: some Swift.Sequence<Swift.String> = [],
             targets: some Swift.Sequence<Swift.String> = [],
             kinds: some Swift.Sequence<Rule.Source.Kind> = []
         ) {
             self.repository = repository
+            self.folder = folder.flatMap { $0.isEmpty ? nil : $0 }
             self.dependencies = Swift.Set(dependencies).sorted()
             self.targets = Swift.Set(targets).sorted()
             let kinds = Swift.Set(kinds)
@@ -25,6 +28,7 @@ extension Rule {
 extension Rule.Checkout {
     public var query: Swift.String {
         var fields: [(Key, Swift.String)] = [(.repository, repository.description)]
+        if let folder { fields.append((.folder, folder)) }
         fields += dependencies.map { (.dependency, $0) }
         fields += targets.map { (.target, $0) }
         fields += kinds.map { (.kind, "\($0)") }
@@ -33,6 +37,7 @@ extension Rule.Checkout {
 
     public init(query: some Swift.StringProtocol) throws(Rule.Error) {
         var repository: Rule.Repository.Slug?
+        var folder: Swift.String?
         var dependencies: [Swift.String] = []
         var targets: [Swift.String] = []
         var kinds: [Rule.Source.Kind] = []
@@ -51,6 +56,10 @@ extension Rule.Checkout {
                 }
                 repository = slug
 
+            case .folder:
+                guard folder == nil else { throw .configuration("the query names the folder twice") }
+                folder = value
+
             case .dependency:
                 dependencies.append(value)
 
@@ -66,6 +75,6 @@ extension Rule.Checkout {
             }
         }
         guard let repository else { throw .configuration("the query names no repository") }
-        self.init(repository: repository, dependencies: dependencies, targets: targets, kinds: kinds)
+        self.init(repository: repository, folder: folder, dependencies: dependencies, targets: targets, kinds: kinds)
     }
 }
