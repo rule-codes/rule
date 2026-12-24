@@ -1,8 +1,8 @@
 #if Command
     internal import Lint
     internal import Lint_Place
+    internal import Lint_Rule_Scope
     internal import SwiftSyntax
-    internal import Lint_Rule_Memory
 
     internal enum Naming {}
 
@@ -49,7 +49,7 @@
             while let candidate = current {
                 if let decl = Lint.Scope.Declaration.nominal(candidate), hasAttribute(decl.attributes, named: "Suite") { return true }
                 if let ext = candidate.as(ExtensionDeclSyntax.self) {
-                    if let leaf = MemoryExtensionNoncopyableConstraintVisitor.extendedTypeLeafName(ext.extendedType),
+                    if let leaf = Lint.Syntax.leaf(of: ext.extendedType),
                         suiteTypeNames(in: ext.root).contains(leaf)
                     {
                         return true
