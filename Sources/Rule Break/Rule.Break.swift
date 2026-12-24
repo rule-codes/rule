@@ -9,12 +9,16 @@
             package let position: Rule.Coverage.Position
             package let last: Swift.Int
             package let change: Swift.String
+            package let isPublic: Swift.Bool
+            package let bound: Swift.String
             let span: Swift.Range<Swift.Int>
             let pieces: [Piece]
         }
     }
 
     extension Rule.Break {
+        package func isOn(_ changes: Changes) -> Swift.Bool { changes.holds(file, position.line, through: last) }
+
         package static func chosen(_ breaks: [Self], in regions: [Rule.Coverage.Region]) -> [Self] {
             let own = Dictionary(grouping: regions, by: \.file)
             let ran = breaks.filter { Rule.Coverage.Region.ran($0.position, in: own[$0.file] ?? []) }

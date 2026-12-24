@@ -78,9 +78,10 @@
         }
 
         @Test
-        func `every rule is a note`() {
+        func `sort then extreme is a warning and every other rule is a note`() {
             for rule in `Lint.Rule Tests`.`allocation Tests`.rules(in: `Lint.Rule Tests`.`allocation Tests`.standard) {
-                #expect(rule.severity.default == .note, "\(rule.id.underlying)")
+                let expected: Diagnostic.Severity = rule.id.underlying == "sort then extreme" ? .warning : .note
+                #expect(rule.severity.default == expected, "\(rule.id.underlying)")
             }
         }
 
@@ -92,12 +93,32 @@
             let literal = Lint.Rule.`array of literal count`.located(in: repository)
             let utf8 = Lint.Rule.`array of utf8 view`.located(in: repository)
             #expect(`Lint.Rule Tests`.`allocation Tests`.observe(literal, schedule, path: "Sources/FIPS 180-4/SHA1.swift").findings.count == 1)
-            #expect(`Lint.Rule Tests`.`allocation Tests`.observe(literal, decode, path: "Sources/Binary/Base32.swift").findings.count == 1)
+            #expect(`Lint.Rule Tests`.`allocation Tests`.observe(literal, decode, path: "Sources/Binary/Base32.swift").findings.isEmpty)
             #expect(`Lint.Rule Tests`.`allocation Tests`.observe(utf8, decode, path: "Sources/Binary/Base32.swift").findings.isEmpty)
         }
     }
 
     extension `Lint.Rule Tests`.`allocation Tests`.`Edge Case` {
+        @Test(arguments: [
+            ("func f() -> Double { var a = [Double](repeating: 0, count: 24); let b = a; a[0] = b[1]; return a[0] }", 1),
+            ("func f() { let a = [UInt32](repeating: 0, count: 8); for x in a { g(x) } }", 1),
+            ("func f() { var a = [UInt8](repeating: 0, count: 8); read(into: a.mutableSpan); g(a.count) }", 1),
+            ("func f() { let a = [SIMD4<Float>](repeating: .zero, count: 65); g(a[0]) }", 0),
+            ("func f() { let a = [SIMD4<Float>](repeating: .zero, count: 64); g(a[0]) }", 1),
+            ("func f() { let a = [Int](repeating: 0, count: 129); g(a[0]) }", 0),
+            ("func f() { let a = [Int](repeating: 0, count: 0); g(a.count) }", 0),
+            ("func f() { let a = [Int](repeating: 0, count: 8); g(a[0..<4]) }", 0),
+            ("func f() { var a = [Int](repeating: 0, count: 8); let b = a; a[0] = 1; g(b) }", 0),
+            ("func f() { let a = [Int](repeating: 0, count: 8); if g { let a = a; h(a[0]) } }", 1),
+            ("func f() { g([Int](repeating: 0, count: 8)) }", 0),
+            ("func f() { self.a = [Int](repeating: 0, count: 8) }", 0),
+            ("enum E { static let t: Int = { let a = [Int](repeating: 0, count: 8); return a[0] }() }", 0),
+        ])
+        func `a small array of literal count is judged only where it stays in its function`(source: Swift::String, count: Swift::Int) {
+            let rule = Lint.Rule.`array of literal count`.located(in: `Lint.Rule Tests`.`allocation Tests`.standard)
+            #expect(`Lint.Rule Tests`.`allocation Tests`.observe(rule, source, path: "Sources/FIPS 180-4/SHA1.swift").findings.count == count)
+        }
+
         @Test(arguments: [Rule.Kind.control, nil])
         func `tools and repositories without a library kind are not judged`(kind: Rule.Kind?) {
             let repository = Lint.Place.Repository("rule", kind: kind?.name ?? "")

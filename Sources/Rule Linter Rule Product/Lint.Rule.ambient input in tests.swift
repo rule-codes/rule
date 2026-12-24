@@ -21,7 +21,7 @@
         ) -> Lint.Rule.Observation? {
             guard let test = Manifest.Test(source) else { return nil }
             guard !test.live else { return Lint.Rule.Observation(findings: [], coverage: .measured) }
-            let found = ProductAmbientInputVisitor.found(in: source.tree) + ProductAmbientInputVisitor.read(in: source.tree)
+            let found = ProductAmbientInputVisitor.judged(in: source.tree) + ProductAmbientInputVisitor.read(in: source.tree)
             var records: [Diagnostic.Record] = []
             for input in found {
                 records.append(
@@ -31,7 +31,7 @@
                         severity: .note,
                         identifier: "ambient input",
                         message: Guidance.Rule<Lint.Place>.`ambient input in tests`.message(
-                            here: "`\(input.text)` makes one; write a known value, a seeded generator or a test clock."
+                            here: "`\(input.text)` makes its own."
                         )
                     )
                 )

@@ -99,7 +99,7 @@
         @Test func `the condition of a conditional block and a macro are left alone`() {
             let text = """
                 func plain() {
-                    #if swift(>=6) && DEBUG
+                    #if swift(>=6) && FAST
                         #expect(1 == 2)
                         run()
                         walk()
@@ -139,6 +139,103 @@
                 /elsewhere/Side.swift:14:1: error: elsewhere
                 """
             #expect(Rule.Break.refused(output, root: "/c", breaks: numbered) == [1, 2])
+        }
+
+        @Test func `only a public or open declaration is marked public`() {
+            let text = """
+                public struct Box {
+                    public func a() { one() }
+                    func b() { one() }
+                    public private(set) var c: Int { one(); return 1 }
+                }
+                public extension Box {
+                    func d() { one() }
+                    private func e() { one() }
+                }
+                extension Box {
+                    func f() { one() }
+                    public func g() { func h() { one() } }
+                }
+                """
+            let lines = Self.breaks(text).filter { $0.kind == .call && $0.isPublic }.map(\.position.line)
+            #expect(lines == [2, 4, 7, 12])
+        }
+
+        @Test func `a break is bound to the code of its declaration, not to its place or its comments`() {
+            let first = Self.breaks("func a() {\n    one()\n}\nfunc b() {\n    one()\n}")
+            let moved = Self.breaks("\n\nfunc a() {\n    // said\n    one()\n}")
+            let changed = Self.breaks("func a() {\n    one()\n    two()\n}")
+            #expect(first[0].bound == moved[0].bound)
+            #expect(first[0].bound != first[1].bound)
+            #expect(first[0].bound != changed[0].bound)
+            #expect(Self.breaks("func a() { one(); one() }").map(\.bound).count == Swift.Set(Self.breaks("func a() { one(); one() }").map(\.bound)).count)
+        }
+
+        @Test func `the lines of a change are those the diff adds, and every line of a new file`() {
+            let diff = """
+                diff --git a/Sources/A.swift b/Sources/A.swift
+                --- a/Sources/A.swift
+                +++ b/Sources/A.swift
+                @@ -2 +2 @@ func a() {
+                -    old()
+                +    new()
+                @@ -7,2 +7,0 @@
+                @@ -9,0 +8,2 @@
+                +++ b/Sources/A B.swift\t
+                @@ -1 +1 @@
+                """
+            let changes = Rule.Break.Changes(diff: diff, untracked: ["Sources/New.swift"])
+            #expect(changes.lines == ["Sources/A.swift": [2, 8, 9], "Sources/A B.swift": [1]])
+            #expect(changes.holds("Sources/A.swift", 1, through: 2))
+            #expect(!changes.holds("Sources/A.swift", 3, through: 7))
+            #expect(changes.holds("Sources/New.swift", 40, through: 40))
+        }
+
+        @Test func `a recorded reason is a key, a tab and the reason`() {
+            #expect(Rule.Break.Reasons("# why\nabc\tonly the speed\nbad line\n").given == ["abc": "only the speed"])
+        }
+
+        @Test func `what a release build drops, a text for people and a call for speed are not broken`() {
+            let text = """
+                struct Box: CustomStringConvertible {
+                    var description: String { if long { return "a" }; return "b" }
+                    func a() {
+                        #if DEBUG
+                            one()
+                        #else
+                            two()
+                        #endif
+                        values.reserve(minimum: n > 0 ? n : 0)
+                        values.reserveCapacity(count { $0 > 1 })
+                    }
+                }
+                """
+            #expect(Self.breaks(text).filter { $0.kind != .body }.map(\.change) == ["`two()` deleted"])
+        }
+
+        @Test func `a shifted order that cannot change the result is not made`() {
+            let text = """
+                func a(_ x: Int, _ y: Int, _ byte: UInt8, _ all: [Int]) {
+                    _ = x < y ? x : y
+                    _ = all.sorted { $0 < $1 }
+                    _ = byte < 0x80
+                    _ = x < y
+                }
+                """
+            #expect(Self.breaks(text).filter { $0.kind == .comparison }.map(\.position.line) == [5])
+        }
+
+        @Test func `a loop bound, an order against zero and the message of a trap are left, and a precondition is not`() {
+            let text = """
+                func a(_ count: Int, _ end: Int, _ front: Bool) {
+                    var slot = 0
+                    while slot < end { slot += 1 }
+                    if count > 0 { go() }
+                    precondition(count > 0, front == true ? "a" : "b")
+                    fatalError(front == true ? "a" : "b")
+                }
+                """
+            #expect(Self.breaks(text).filter { $0.kind == .comparison }.map(\.position.line) == [5])
         }
 
         @Test func `the copy does not turn warnings into errors`() {

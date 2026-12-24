@@ -6,7 +6,7 @@
     internal import SwiftSyntax
 
     extension Lint.Rule {
-        public static let `sort then extreme` = Lint.Rule(.`sort then extreme`, default: .note) { source in
+        public static let `sort then extreme` = Lint.Rule(.`sort then extreme`, default: .warning) { source in
             allocationSites(in: source, at: allocationSortThenExtremes)
         }
     }

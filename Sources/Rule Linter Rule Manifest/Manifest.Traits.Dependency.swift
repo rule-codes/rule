@@ -21,7 +21,7 @@
         package func repaired(_ named: [Swift::String]) -> [Swift::String] {
             var traits = named.filter { !unneeded.contains($0) }
             for requirement in required where !requirement.isMet(by: Swift::Set(traits)) {
-                guard let first = requirement.traits.sorted().first else { continue }
+                guard let first = requirement.traits.min() else { continue }
                 traits.append(first)
             }
             return traits
