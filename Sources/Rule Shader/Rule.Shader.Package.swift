@@ -79,7 +79,7 @@
                 ],
                 as: "compile \(target)"
             )
-            let own = "\(build)/\(target.replacing(" ", with: "_")).build/"
+            let own = "\(build)/\(Rule.Module.name(of: target)).build/"
             let found = try run("/usr/bin/find", [build, "-name", "*.o", "-type", "f"], as: "list \(build)")
             let objects = found.split(separator: "\n").map(Swift.String.init).sorted()
             let linked = "\(build)/shader.wasm"

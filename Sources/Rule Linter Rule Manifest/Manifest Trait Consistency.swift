@@ -1,6 +1,7 @@
 #if Command
     public import Lint
     public import Lint_Place
+    internal import Rule
     internal import Rule_Definitions
     internal import SwiftSyntax
     internal import Lint_Rule_Package
@@ -56,7 +57,7 @@
                 let root = directory.isEmpty ? relative : directory + "/" + relative
                 let imports = Swift::Dictionary(grouping: index.imports(under: .init(_unchecked: root)), by: \.import.module)
                 for dependency in target.dependencies where !localTargets.contains(dependency.name) {
-                    let module = Swift::String(dependency.name.map { $0 == " " || $0 == "-" ? "_" : $0 })
+                    let module = Rule::Rule.Module.name(of: dependency.name)
                     let uses = imports[module] ?? []
                     guard !uses.isEmpty else { continue }
                     guard let conditioned = dependency.traits else { continue }

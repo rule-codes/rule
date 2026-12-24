@@ -84,17 +84,13 @@
             imported: [Swift.String: Swift.Set<Swift.String>]
         ) -> [Swift.String: [Swift.String]] {
             var products: [Swift.String: [Swift.String]] = [:]
-            let byModule = Dictionary(grouping: libraries) { Self.module($0.target) }
+            let byModule = Dictionary(grouping: libraries) { Rule.Module.name(of: $0.target) }
             for library in libraries {
                 guard let modules = imported[library.target] else { continue }
                 let taken = modules.flatMap { byModule[$0] ?? [] }.filter { $0.target != library.target }.map(\.product)
                 if !taken.isEmpty { products[library.target] = Swift.Array(Swift.Set(taken)).sorted() }
             }
             return products
-        }
-
-        package static func module(_ target: Swift.String) -> Swift.String {
-            Swift.String(target.map { $0.isLetter || $0.isNumber ? $0 : "_" })
         }
 
         package static func identity(of location: Swift.String) -> Swift.String {

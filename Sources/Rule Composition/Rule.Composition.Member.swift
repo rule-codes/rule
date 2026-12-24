@@ -126,16 +126,7 @@
         package static func twin(of macro: Package.Target.Name) -> Package.Target.Name { .init(_unchecked: "\(macro) (testable)") }
 
         package static func module(of target: Package.Target.Name) -> Swift.String {
-            var module: [Swift.UInt8] = []
-            for byte in "\(target)".utf8 {
-                let letter =
-                    (Swift.UInt8(ascii: "a")...Swift.UInt8(ascii: "z")).contains(byte)
-                    || (Swift.UInt8(ascii: "A")...Swift.UInt8(ascii: "Z")).contains(byte)
-                let digit = (Swift.UInt8(ascii: "0")...Swift.UInt8(ascii: "9")).contains(byte)
-                let kept = letter || byte == Swift.UInt8(ascii: "_") || (digit && !module.isEmpty)
-                module.append(kept ? byte : Swift.UInt8(ascii: "_"))
-            }
-            return Swift.String(decoding: module, as: Swift.UTF8.self)
+            Rule.Module.name(of: "\(target)")
         }
     }
 #endif

@@ -14,7 +14,7 @@
         static let roots = ["Sources", "Source", "src", "srcs"]
 
         var modules: Swift.Set<Swift.String> {
-            Swift.Set(targets([".target(", ".systemLibrary(", ".binaryTarget("]).map { Self.module($0.name) })
+            Swift.Set(targets([".target(", ".systemLibrary(", ".binaryTarget("]).map { Rule.Module.name(of: $0.name) })
         }
 
         var library: [Swift.String: Swift.String] {
@@ -34,10 +34,6 @@
                 let directories = path.map { [$0] } ?? (Self.roots + ["Tests", "Plugins"]).map { "\($0)/\(name)" }
                 return (name, path, directories)
             }
-        }
-
-        static func module(_ target: Swift.String) -> Swift.String {
-            Swift.String(target.map { Rule.Fork.Closure.word($0) ? $0 : "_" })
         }
 
         static func holds(_ directory: Swift.String, _ path: Swift.String) -> Swift.Bool {

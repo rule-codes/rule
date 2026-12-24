@@ -19,7 +19,7 @@
                     .passes(
                         "owns its path",
                         at: Lint.Place("\(root)/Sources/\(target)/\(owner).swift"),
-                        "public enum \(owner) {}\npublic enum Zebra {}"
+                        "public enum \(owner.identifier) {}\npublic enum Zebra {}"
                     ),
                     .passes("no public declaration", at: place, "enum Zebra {}"),
                     .outside("tests", at: Lint.Place("\(root)/Tests/\(target) Tests/Zebra.swift"), "public enum Zebra {}"),

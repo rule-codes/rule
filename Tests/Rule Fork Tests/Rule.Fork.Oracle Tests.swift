@@ -144,11 +144,6 @@
             #expect(count == .init(upstream: 3, own: 2))
         }
 
-        @Test func `a target's module has an underscore for each space and before a first digit`() {
-            #expect(Oracle.Count.module(of: "Clocks Fork Tests") == "Clocks_Fork_Tests")
-            #expect(Oracle.Count.module(of: "2D Tests") == "_2D_Tests")
-        }
-
         @Test func `a test that fails the same way at the upstream's own tag is no gap of the fork, and is named apart`() {
             typealias Failure = Rule.Sweep.XUnit.Failure
             let record = Failure(suite: "RecordTests", name: "testRecordNever", message: "No reference was found on disk.")

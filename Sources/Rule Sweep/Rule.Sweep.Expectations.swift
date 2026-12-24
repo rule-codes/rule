@@ -112,7 +112,7 @@
                 let folders = Swift.Set(folders().filter { $0.hasSuffix("/") }.map { Swift.String($0.dropLast()) })
                 standing.gone.formUnion(
                     sources.lazy.compactMap(\.target).filter { !folders.isEmpty && !folders.contains($0) }
-                        .map { Swift.String($0.map { $0.isLetter || $0.isNumber ? $0 : "_" }) }
+                        .map(Rule.Module.name(of:))
                 )
                 comparison = Comparison(before: old, after: new, earlier: earlier, later: later, standing: standing)
             }

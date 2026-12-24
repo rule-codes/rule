@@ -2,6 +2,7 @@
     internal import Lint
     internal import Lint_Place
     internal import Lint_Rule_Scope
+    internal import Rule
     internal import Rule_Linter_Rule_Manifest
     internal import SwiftSyntax
 
@@ -111,7 +112,7 @@
                     case .target(let name): name
                     case .product(let name, package: _): name
                     }
-                if name.hasSuffix(suffix) { return Swift::String(name.map { $0 == " " ? "_" : $0 }) }
+                if name.hasSuffix(suffix) { return Rule::Rule.Module.name(of: name) }
             }
             return nil
         }
