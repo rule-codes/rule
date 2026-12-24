@@ -58,6 +58,7 @@
                         parameters: parameters,
                         inhabited: kind == .struct || Self.hasCase(members.members),
                         condition: conditions.isEmpty ? nil : conditions.joined(separator: " && "),
+                        holdsWeakly: Self.holdsWeakly(members.members),
                         declared: declared,
                         sendableWritten: sendable
                     )
@@ -193,6 +194,20 @@
                     return config.clauses.contains { clause in
                         guard case .decls(let decls) = clause.elements else { return false }
                         return hasCase(decls)
+                    }
+                }
+            }
+
+            static func holdsWeakly(_ members: MemberBlockItemListSyntax) -> Swift.Bool {
+                members.contains { item in
+                    if let variable = item.decl.as(VariableDeclSyntax.self) {
+                        let names = variable.modifiers.map(\.name.text)
+                        return !names.contains("static") && (names.contains("weak") || names.contains("unowned"))
+                    }
+                    guard let config = item.decl.as(IfConfigDeclSyntax.self) else { return false }
+                    return config.clauses.contains { clause in
+                        guard case .decls(let decls) = clause.elements else { return false }
+                        return holdsWeakly(decls)
                     }
                 }
             }

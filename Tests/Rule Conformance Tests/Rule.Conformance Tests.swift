@@ -92,6 +92,36 @@
         }
 
         @Test
+        func `a type that stores a weak or unowned reference is asked Sendable alone`() {
+            let subjects = Rule.Conformance.Reading(
+                """
+                public struct Weak { public weak var value: AnyObject? }
+                public struct Unowned { private unowned let value: AnyObject }
+                public struct Trapping { unowned(unsafe) let value: AnyObject }
+                public struct Conditional {
+                    #if canImport(SwiftUI)
+                        weak var value: AnyObject?
+                    #endif
+                }
+                public struct Plain {
+                    let value: AnyObject
+                    static weak var shared: AnyObject?
+                    var computed: AnyObject? {
+                        weak var local = value
+                        return local
+                    }
+                }
+                """,
+                file: "Sources/Held.swift"
+            ).resolved
+            for subject in subjects {
+                let asked = Rule.Conformance.Name.allCases.filter(subject.asks)
+                #expect(asked == (subject.name == "Plain" ? Rule.Conformance.Name.allCases : [.sendable]), "\(subject.name)")
+            }
+            #expect(subjects.map(\.name) == ["Weak", "Unowned", "Trapping", "Conditional", "Plain"])
+        }
+
+        @Test
         func `a type under a platform clause keeps its condition`() throws {
             let shown = try #require(Self.reading.resolved.first { $0.name == "Shown" })
             #expect(shown.condition == "(canImport(SwiftUI))")
