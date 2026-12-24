@@ -31,6 +31,11 @@
             return .object([("results", .array(sorted.map(\.json)))])
         }
 
+        package var text: Swift.String {
+            let lines = results.keys.sorted().flatMap { results[$0] ?? [] }.map { $0.json.serialize() }
+            return "{\"results\":[\n\(lines.joined(separator: "\n,\n"))\n]}\n"
+        }
+
         package func result(
             of name: Swift.String,
             owner: Swift.String,
