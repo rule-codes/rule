@@ -66,11 +66,9 @@
         package static func target(of path: Path::Path) -> Swift::String? {
             let components = path.portable.split(separator: "/", omittingEmptySubsequences: true)
             let directories = components.dropLast()
-            guard let anchor = directories.firstIndex(where: { $0 == "Sources" || $0 == "Tests" }) else { return nil }
-            let index = directories.index(after: anchor)
-            guard index < directories.endIndex else { return nil }
-            let name = Swift::String(directories[index])
-            guard directories[anchor] == "Tests", name.hasSuffix(" Tests") else { return name }
+            guard let name = Lint.Place(path).target else { return nil }
+            let tests = directories.first { $0 == "Sources" || $0 == "Tests" } == "Tests"
+            guard tests, name.hasSuffix(" Tests") else { return name }
             return Swift::String(name.dropLast(" Tests".count))
         }
     }

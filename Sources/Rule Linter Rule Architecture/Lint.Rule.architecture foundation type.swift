@@ -32,7 +32,7 @@
                 guard !architectureFoundationTypeIsOutsideMainTarget(source.file.name.id) else {
                     return []
                 }
-                guard !architectureFoundationTypeIsPackageManifest(source.file.name.id) else {
+                guard !Lint.Rule.Scope.File.isManifest(source.path) else {
                     return []
                 }
                 let interface = architectureFoundationTypeImports(interfaces, in: source.tree)
@@ -127,14 +127,5 @@
         return components.dropLast().contains { component in
             architectureFoundationTypeNonMainTargetRoots.contains(Swift::String(component))
         }
-    }
-
-    private func architectureFoundationTypeIsPackageManifest(
-        _ filePath: Swift::String
-    ) -> Swift::Bool {
-        guard let filename = filePath.split(separator: "/", omittingEmptySubsequences: true).last
-        else { return false }
-        if filename == "Package.swift" { return true }
-        return filename.hasPrefix("Package@swift-") && filename.hasSuffix(".swift")
     }
 #endif

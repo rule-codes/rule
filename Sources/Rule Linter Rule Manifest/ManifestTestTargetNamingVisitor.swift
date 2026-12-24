@@ -3,6 +3,7 @@
     internal import Lint_Place
     internal import Lint_Rule_Scope
     internal import SwiftSyntax
+    internal import Lint_Rule_Package
 
     internal struct ManifestTestTargetNamingVisitor {
         struct Declared {

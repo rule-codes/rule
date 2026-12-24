@@ -3,6 +3,7 @@
     internal import Lint_Place
     internal import Lint_Rule_Scope
     internal import SwiftSyntax
+    internal import Lint_Rule_Memory
 
     internal enum MemoryUncheckedSendableRevalidationAnchorVisitor {
     }
@@ -18,32 +19,6 @@
                 return .visitChildren
             }
             return matches
-        }
-
-        private static func hasUncheckedAttribute(_ inherited: InheritedTypeSyntax) -> Bool {
-            if let attributed = inherited.type.as(AttributedTypeSyntax.self) {
-                for attribute in attributed.attributes {
-                    guard let attr = attribute.as(AttributeSyntax.self) else { continue }
-                    if attr.attributeName.trimmedDescription == "unchecked" {
-                        return true
-                    }
-                }
-            }
-            return false
-        }
-
-        private static func isSendableInherited(_ inherited: InheritedTypeSyntax) -> Bool {
-            var current = inherited.type
-            while let attributed = current.as(AttributedTypeSyntax.self) {
-                current = attributed.baseType
-            }
-            if let identifier = current.as(IdentifierTypeSyntax.self) {
-                return identifier.name.text == "Sendable"
-            }
-            if let member = current.as(MemberTypeSyntax.self) {
-                return member.name.text == "Sendable"
-            }
-            return false
         }
 
         private static func collectCommentText(_ trivia: Trivia) -> Swift::String {
@@ -122,8 +97,8 @@
 
             var triggers: [InheritedTypeSyntax] = []
             for inherited in inheritanceClause.inheritedTypes {
-                guard isSendableInherited(inherited) else { continue }
-                guard hasUncheckedAttribute(inherited) else { continue }
+                guard MemoryUncheckedSendableCategorizedVisitor.isSendableInherited(inherited) else { continue }
+                guard MemoryUncheckedSendableCategorizedVisitor.hasUncheckedAttribute(inherited) else { continue }
                 triggers.append(inherited)
             }
             guard !triggers.isEmpty else { return [] }

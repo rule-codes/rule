@@ -3,6 +3,7 @@
     internal import Lint_Place
     internal import Lint_Rule_Scope
     internal import SwiftSyntax
+    internal import Lint_Rule_Package
 
     private let manifestGraphTargetFactories: [Swift::String: Manifest.Graph.Kind] = [
         "target": .regular,

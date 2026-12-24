@@ -10,7 +10,7 @@
             .`compound identifier`,
             suppression: .next
         ) { source in
-            guard !namingIsPackageManifest(source.file.name.id) else { return [] }
+            guard !Lint.Rule.Scope.File.isManifest(source.path) else { return [] }
             return NamingCompoundVisitor(index: source.index, tree: source.tree).matches.map { match in
                 let (name, values) = match.reason.message
                 return Lint.Rule.Site(at: match.position, case: name, values)

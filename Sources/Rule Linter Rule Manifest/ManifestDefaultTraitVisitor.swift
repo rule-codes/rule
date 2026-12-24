@@ -5,6 +5,7 @@
     internal import Rule_Definitions
     internal import SwiftParser
     internal import SwiftSyntax
+    internal import Lint_Rule_Package
 
     extension Lint.Rule {
         public static let `default trait` = Lint.Rule(.`default trait`) { source in
@@ -23,7 +24,7 @@
         _ source: borrowing Lint.Source.Parsed,
         upstream: Swift::Set<Swift::String>?
     ) -> [Lint.Rule.Site]? {
-        guard manifestIsPackageManifest(source.file.name.id, path: source.path.portable, text: source.tree.description) else { return nil }
+        guard manifestIsPackageManifest(source) else { return nil }
         let visitor = ManifestDefaultTraitVisitor(tree: source.tree)
         let traits = upstream.map { $0.sorted().map { "\"\($0)\"" }.joined(separator: ", ") }
         return visitor.defaults.filter { upstream == nil || $0.traits != upstream }.map { declared in

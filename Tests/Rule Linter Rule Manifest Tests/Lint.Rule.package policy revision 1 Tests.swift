@@ -1,6 +1,7 @@
 #if Command
     import Lint
     import Lint_Place
+    import Lint_Rule_Package
     import Lint_Rule_Test_Support
     import Testing
 
@@ -266,27 +267,20 @@
 
     extension `Lint.Rule Tests`.`package policy revision 1 Tests`.`Edge Case` {
         @Test func `the root manifest is a manifest whatever it contains`() {
-            #expect(manifestIsPackageManifest("/repo/Package.swift", path: "Package.swift", text: "// swift-tools-version: 6.4\n"))
+            let recognized = manifestIsPackageManifest(Lint.Source.parsed(from: "// swift-tools-version: 6.4\n", file: "Package.swift"))
+            #expect(recognized)
         }
 
         @Test func `a nested Package.swift that only names a tools version is not a manifest`() {
-            #expect(
-                !manifestIsPackageManifest(
-                    "/repo/Tests/Fixtures/plain/Package.swift",
-                    path: "Tests/Fixtures/plain/Package.swift",
-                    text: "// swift-tools-version: 6.3\n"
-                )
-            )
+            let recognized = manifestIsPackageManifest(Lint.Source.parsed(from: "// swift-tools-version: 6.3\n", file: "Tests/Fixtures/plain/Package.swift"))
+            #expect(!recognized)
         }
 
         @Test func `a nested real manifest is a manifest`() {
-            #expect(
-                manifestIsPackageManifest(
-                    "/repo/Tests/Package.swift",
-                    path: "Tests/Package.swift",
-                    text: "// swift-tools-version: 6.4\nimport PackageDescription\nlet package = Package(name: \"testing\")\n"
-                )
+            let recognized = manifestIsPackageManifest(
+                Lint.Source.parsed(from: "// swift-tools-version: 6.4\nimport PackageDescription\nlet package = Package(name: \"testing\")\n", file: "Tests/Package.swift")
             )
+            #expect(recognized)
         }
     }
 

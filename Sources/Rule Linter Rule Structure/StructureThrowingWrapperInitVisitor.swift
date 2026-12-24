@@ -47,15 +47,9 @@
             var current: Syntax? = node.parent
             while let candidate = current {
                 if let ext = candidate.as(ExtensionDeclSyntax.self) {
-                    if let identifier = ext.extendedType.as(IdentifierTypeSyntax.self) {
-                        return structureThrowingWrapperInitLaxTypeAllowlist.contains(
-                            identifier.name.text
-                        )
-                    }
-                    if let member = ext.extendedType.as(MemberTypeSyntax.self) {
-                        return structureThrowingWrapperInitLaxTypeAllowlist.contains(member.name.text)
-                    }
-                    return false
+                    let extended = ext.extendedType
+                    guard extended.is(IdentifierTypeSyntax.self) || extended.is(MemberTypeSyntax.self) else { return false }
+                    return structureThrowingWrapperInitLaxTypeAllowlist.contains(Lint.Scope.Declaration.leaf(extended))
                 }
                 if Lint.Scope.Declaration.type(candidate) != nil { return false }
                 current = candidate.parent

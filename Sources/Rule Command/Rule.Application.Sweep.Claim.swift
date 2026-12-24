@@ -8,6 +8,7 @@
     import JSON
     import Process
     package import Rule
+    internal import Plist
 
     extension Rule.Application.Sweep {
         package struct Claim: Sendable, Command::Command.`Protocol` {
@@ -90,20 +91,7 @@
         }
 
         package static func text(_ seconds: Swift.Int) -> Swift.String? {
-            let second = (seconds % 86_400 + 86_400) % 86_400
-            let date: ISO.`8601`.CalendarDate
-            do throws(ISO.`8601`.CalendarDate.Error) {
-                date = try ISO.`8601`.CalendarDate(daysSinceUnixEpoch: (seconds - second) / 86_400)
-            } catch {
-                return nil
-            }
-            let value: ISO.`8601`.DateTime
-            do throws(ISO.`8601`.DateTime.Error) {
-                value = try ISO.`8601`.DateTime(date: date, hour: second / 3_600, minute: second % 3_600 / 60, second: second % 60)
-            } catch {
-                return nil
-            }
-            return ISO.`8601`.DateTime.Formatter.format(value)
+            Plist.XML.formatDate(Double(seconds - Plist.XML.appleReferenceEpochOffset))
         }
 
         static let months = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"]

@@ -1,5 +1,6 @@
 #if Command
     package import Rule
+    internal import CommonMark
 
     extension Rule {
         package enum Readme {}
@@ -66,13 +67,7 @@
 
     extension Rule.Readme {
         package static func code(_ text: Swift.String) -> Swift.String {
-            var longest = 0
-            var run = 0
-            for character in text {
-                run = character == "`" ? run + 1 : 0
-                longest = max(longest, run)
-            }
-            let fence = Swift.String(repeating: "`", count: longest + 1)
+            let fence = Swift.String(repeating: "`", count: CommonMark.Document.Writer.longestRun(in: text) + 1)
             let pad = text.hasPrefix("`") || text.hasSuffix("`") ? " " : ""
             return fence + pad + text + pad + fence
         }

@@ -90,8 +90,7 @@
     }
 
     private func rawConceptIsRaw(_ type: TypeSyntax) -> Swift::Bool {
-        if let optional = type.as(OptionalTypeSyntax.self) { return rawConceptIsRaw(optional.wrappedType) }
-        if let array = type.as(ArrayTypeSyntax.self) { return rawConceptIsRaw(array.element) }
-        return ["String", "Swift.String", "Swift::String", "Substring", "Swift.Substring"].contains(type.trimmedDescription)
+        !type.is(AttributedTypeSyntax.self)
+            && ["String", "Swift.String", "Swift::String", "Substring", "Swift.Substring"].contains(Lint.Source.Index.Environment.held(type))
     }
 #endif

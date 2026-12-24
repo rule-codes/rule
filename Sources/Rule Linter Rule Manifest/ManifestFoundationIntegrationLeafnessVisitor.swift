@@ -4,12 +4,13 @@
     internal import Lint_Rule_Scope
     internal import Rule_Definitions
     internal import SwiftSyntax
+    internal import Lint_Rule_Package
 
     extension Lint.Rule {
         public static let `foundation integration leaf target` = Lint.Rule(
             .`foundation integration leaf target`,
             observe: { source, severity in
-                guard manifestIsPackageManifest(source.file.name.id, path: source.path.portable, text: source.tree.description) else {
+                guard manifestIsPackageManifest(source) else {
                     return Lint.Rule.Observation(
                         findings: [],
                         coverage: .measured,

@@ -5,6 +5,7 @@
     internal import Rule
     internal import Rule_Definitions
     internal import SwiftSyntax
+    internal import Lint_Rule_Package
 
     extension Lint.Rule {
         public static let `foreign package` = Lint.Rule.`foreign package`(applies: true, exceptions: Manifest.Foreign.exceptions)
@@ -18,7 +19,7 @@
         private static func `foreign package`(applies: Swift::Bool, exceptions: [Manifest.Foreign.Exception]) -> Lint.Rule {
             Lint.Rule(.`foreign package`(judged: applies), default: .error) { source in
                 guard applies,
-                    manifestIsPackageManifest(source.file.name.id, path: source.path.portable, text: source.tree.description)
+                    manifestIsPackageManifest(source)
                 else { return nil }
                 let excepted = Swift::Set(exceptions.map(\.dependency))
                 return Lint.Syntax.collect(

@@ -1,5 +1,6 @@
 #if Command
     internal import SwiftSyntax
+    internal import Lint_Rule_Package
 
     extension Manifest.Traits.Visitor {
         static func name(_ expression: ExprSyntax) -> Swift::String? {

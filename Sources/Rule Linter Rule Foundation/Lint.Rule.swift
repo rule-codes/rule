@@ -20,7 +20,7 @@
             guard !foundationImportIsOutsideMainTarget(source.file.name.id) else {
                 return []
             }
-            guard !foundationImportIsPackageManifest(source.file.name.id) else {
+            guard !Lint.Rule.Scope.File.isManifest(source.path) else {
                 return []
             }
             return Lint.Syntax.collect(
@@ -59,13 +59,6 @@
         return components.dropLast().contains { component in
             foundationImportNonMainTargetRoots.contains(Swift::String(component))
         }
-    }
-
-    private func foundationImportIsPackageManifest(_ filePath: Swift::String) -> Swift::Bool {
-        guard let filename = filePath.split(separator: "/", omittingEmptySubsequences: true).last
-        else { return false }
-        if filename == "Package.swift" { return true }
-        return filename.hasPrefix("Package@swift-") && filename.hasSuffix(".swift")
     }
 
     private func foundationImportIsPackagePlugin(_ tree: SourceFileSyntax) -> Swift::Bool {

@@ -13,7 +13,7 @@
             guard !platformLayerImportIsOutsideMainTarget(source.path.portable) else {
                 return []
             }
-            guard !platformLayerImportIsPackageManifest(source.file.name.id) else {
+            guard !Lint.Rule.Scope.File.isManifest(source.path) else {
                 return []
             }
             guard !platformLayerImportIsInsideHiddenDirectory(source.path.portable) else {
@@ -87,13 +87,6 @@
         return components.dropLast().contains { component in
             platformLayerImportNonMainTargetRoots.contains(Swift::String(component))
         }
-    }
-
-    private func platformLayerImportIsPackageManifest(_ filePath: Swift::String) -> Swift::Bool {
-        guard let filename = filePath.split(separator: "/", omittingEmptySubsequences: true).last
-        else { return false }
-        if filename == "Package.swift" { return true }
-        return filename.hasPrefix("Package@swift-") && filename.hasSuffix(".swift")
     }
 
     private func platformLayerImportIsInsideHiddenDirectory(_ filePath: Swift::String) -> Swift::Bool {

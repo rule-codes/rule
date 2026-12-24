@@ -2,6 +2,7 @@
     internal import Lint
     internal import Lint_Place
     internal import SwiftSyntax
+    internal import Lint_Rule_Memory
 
     internal enum Naming {}
 
@@ -48,7 +49,7 @@
             while let candidate = current {
                 if let decl = Lint.Scope.Declaration.nominal(candidate), hasAttribute(decl.attributes, named: "Suite") { return true }
                 if let ext = candidate.as(ExtensionDeclSyntax.self) {
-                    if let leaf = extendedTypeLeafName(ext.extendedType),
+                    if let leaf = MemoryExtensionNoncopyableConstraintVisitor.extendedTypeLeafName(ext.extendedType),
                         suiteTypeNames(in: ext.root).contains(leaf)
                     {
                         return true
@@ -57,16 +58,6 @@
                 current = candidate.parent
             }
             return false
-        }
-
-        private static func extendedTypeLeafName(_ type: TypeSyntax) -> Swift::String? {
-            if let identifier = type.as(IdentifierTypeSyntax.self) {
-                return identifier.name.text
-            }
-            if let member = type.as(MemberTypeSyntax.self) {
-                return member.name.text
-            }
-            return nil
         }
 
         private static func suiteTypeNames(in root: Syntax) -> Swift::Set<Swift::String> {
@@ -298,12 +289,5 @@
     internal func namingHasEnumCase(_ block: MemberBlockSyntax) -> Swift::Bool {
         for member in block.members where member.decl.is(EnumCaseDeclSyntax.self) { return true }
         return false
-    }
-
-    internal func namingIsPackageManifest(_ filePath: Swift::String) -> Swift::Bool {
-        guard let filename = filePath.split(separator: "/", omittingEmptySubsequences: true).last
-        else { return false }
-        if filename == "Package.swift" { return true }
-        return filename.hasPrefix("Package@swift-") && filename.hasSuffix(".swift")
     }
 #endif

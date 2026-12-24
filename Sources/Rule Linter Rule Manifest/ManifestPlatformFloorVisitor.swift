@@ -4,12 +4,13 @@
     internal import Lint_Rule_Scope
     internal import Rule_Definitions
     internal import SwiftSyntax
+    internal import Lint_Rule_Package
 
     extension Lint.Rule {
         public static let `platform floor` = Lint.Rule(
             .`platform floor`,
             repair: { source in
-                guard manifestIsPackageManifest(source.file.name.id, path: source.path.portable, text: source.tree.description) else { return .unchanged }
+                guard manifestIsPackageManifest(source) else { return .unchanged }
                 let visitor = ManifestPlatformFloorVisitor(tree: source.tree)
                 let declared = visitor.declared
                 guard visitor.unmeasured == nil,
@@ -23,7 +24,7 @@
                 return .edits([.rewrite(path: source.path, contents: Swift::String(decoding: bytes, as: Swift::UTF8.self))])
             },
             observe: { source, severity in
-                guard manifestIsPackageManifest(source.file.name.id, path: source.path.portable, text: source.tree.description) else {
+                guard manifestIsPackageManifest(source) else {
                     return Lint.Rule.Observation(
                         findings: [],
                         coverage: .measured,

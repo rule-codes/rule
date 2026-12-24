@@ -2,6 +2,7 @@
     internal import Lint
     internal import Lint_Place
     internal import SwiftSyntax
+    internal import Lint_Rule_Package
 
     internal func manifestAccessorBodies(
         in file: SourceFileSyntax,
@@ -164,13 +165,5 @@
             unhandledSourceShape
             ?? "unsupported manifest string expression '\(expression.trimmedDescription)'"
         return nil
-    }
-
-    internal func manifestStringLiteralText(_ literal: StringLiteralExprSyntax) -> Swift::String? {
-        guard literal.segments.count == 1,
-            let segment = literal.segments.first,
-            let stringSegment = segment.as(StringSegmentSyntax.self)
-        else { return nil }
-        return stringSegment.content.text
     }
 #endif

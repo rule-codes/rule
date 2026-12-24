@@ -102,12 +102,7 @@
     }
 
     internal func byteExtensionExtendedLeafName(_ type: TypeSyntax) -> Swift::String? {
-        if let identifier = type.as(IdentifierTypeSyntax.self) {
-            return Lint.Syntax.Identifier.unescaped(identifier.name.text)
-        }
-        if let memberType = type.as(MemberTypeSyntax.self) {
-            return Lint.Syntax.Identifier.unescaped(memberType.name.text)
-        }
-        return nil
+        guard type.is(IdentifierTypeSyntax.self) || type.is(MemberTypeSyntax.self) else { return nil }
+        return Lint.Scope.Declaration.leaf(type)
     }
 #endif

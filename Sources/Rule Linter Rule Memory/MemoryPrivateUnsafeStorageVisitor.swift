@@ -25,23 +25,7 @@
     ]
 
     internal func isUnsafePointerType(_ type: TypeSyntax) -> Bool {
-        var current = type
-        while let optional = current.as(OptionalTypeSyntax.self) {
-            current = optional.wrappedType
-        }
-        while let iuo = current.as(ImplicitlyUnwrappedOptionalTypeSyntax.self) {
-            current = iuo.wrappedType
-        }
-        while let attributed = current.as(AttributedTypeSyntax.self) {
-            current = attributed.baseType
-        }
-        if let identifier = current.as(IdentifierTypeSyntax.self) {
-            return `unsafe pointer types`.contains(identifier.name.text)
-        }
-        if let member = current.as(MemberTypeSyntax.self) {
-            return `unsafe pointer types`.contains(member.name.text)
-        }
-        return false
+        `unsafe pointer types`.contains(Lint.Scope.Declaration.leaf(type))
     }
 
     internal enum MemoryPrivateUnsafeStorageVisitor {

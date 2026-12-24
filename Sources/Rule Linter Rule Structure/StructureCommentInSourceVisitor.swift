@@ -4,6 +4,7 @@
     internal import Lint_Rule_Scope
     internal import Rule_Definitions
     internal import SwiftSyntax
+    internal import Lint_Rule_Structure
 
     extension Lint.Rule {
         public static let `comment in source` = Lint.Rule.`comment in source`(fork: false)
@@ -150,7 +151,7 @@
                     admitted.insert(index)
                     continue
                 }
-                guard let previous = structureCommentInSourcePreviousLine(pieces, before: index),
+                guard let previous = Lint.Rule.Comment.previousLine(pieces, before: index),
                     case .lineComment(let prior) = pieces[previous]
                 else { continue }
                 if text.hasPrefix("// REASON:"), prior.hasPrefix("// swift-linter:disable:") {
@@ -164,21 +165,6 @@
             }
         }
         return admitted
-    }
-
-    internal func structureCommentInSourcePreviousLine(
-        _ pieces: [TriviaPiece],
-        before index: Swift::Int
-    ) -> Swift::Int? {
-        var cursor = index - 1
-        while cursor >= 0, structureCommentInSourceIsSpaceOrTab(pieces[cursor]) { cursor -= 1 }
-        guard cursor >= 0 else { return nil }
-        switch pieces[cursor] {
-        case .newlines(1), .carriageReturnLineFeeds(1): cursor -= 1
-        default: return nil
-        }
-        while cursor >= 0, structureCommentInSourceIsSpaceOrTab(pieces[cursor]) { cursor -= 1 }
-        return cursor >= 0 ? cursor : nil
     }
 
     internal func structureCommentInSourceIsRemovable(_ piece: TriviaPiece, verify: Swift::Bool) -> Swift::Bool {

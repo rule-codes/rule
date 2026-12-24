@@ -30,11 +30,7 @@
         guard let modified = decl.asProtocol((any WithModifiersSyntax).self),
             modified.modifiers.contains(where: { [.keyword(.static), .keyword(.class)].contains($0.name.tokenKind) })
         else { return nil }
-        if let variable = decl.as(VariableDeclSyntax.self),
-            let pattern = variable.bindings.first?.pattern.as(IdentifierPatternSyntax.self)
-        {
-            return Lint.Syntax.Identifier.unescaped(pattern.identifier.text)
-        }
+        if decl.is(VariableDeclSyntax.self) { return Lint.Scope.Declaration.component(of: Syntax(decl)) }
         if let function = decl.as(FunctionDeclSyntax.self), case .identifier = function.name.tokenKind {
             return Lint.Syntax.Identifier.unescaped(function.name.text)
         }

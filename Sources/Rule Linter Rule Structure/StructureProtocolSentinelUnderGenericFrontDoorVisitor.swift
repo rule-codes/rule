@@ -24,13 +24,8 @@
     }
 
     private func psgfdLeafIdentifierName(_ type: TypeSyntax) -> Swift::String? {
-        if let identifier = type.as(IdentifierTypeSyntax.self) {
-            return Lint.Syntax.Identifier.unescaped(identifier.name.text)
-        }
-        if let member = type.as(MemberTypeSyntax.self) {
-            return Lint.Syntax.Identifier.unescaped(member.name.text)
-        }
-        return nil
+        guard type.is(IdentifierTypeSyntax.self) || type.is(MemberTypeSyntax.self) else { return nil }
+        return Lint.Scope.Declaration.leaf(type)
     }
 
     private func psgfdProtocolSentinelPosition(_ decl: DeclSyntax) -> AbsolutePosition? {

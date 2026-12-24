@@ -10,7 +10,7 @@
 
         public static func `compound type name`(words: Swift::Set<Swift::String>) -> Lint.Rule {
             Lint.Rule(.`compound type name`) { source in
-                guard !namingIsPackageManifest(source.file.name.id) else { return [] }
+                guard !Lint.Rule.Scope.File.isManifest(source.path) else { return [] }
                 return Lint.Syntax.collect(DeclSyntax.self, in: source.tree).compactMap { declaration in
                     guard let name = NamingCompoundType.flaggedName(declaration, words: words) else { return nil }
                     guard NamingCompoundType.isTopLevel(Syntax(declaration)) else { return Lint.Rule.Site(name) }

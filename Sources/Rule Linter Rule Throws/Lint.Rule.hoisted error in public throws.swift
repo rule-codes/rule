@@ -4,6 +4,7 @@
     internal import Lint_Rule_Scope
     internal import Rule_Definitions
     internal import SwiftSyntax
+    internal import Lint_Rule_Memory
 
     extension Lint.Rule {
         public static let `hoisted error in public throws` = Lint.Rule(.`hoisted error in public throws`) { source in
@@ -11,12 +12,6 @@
                 .compactMap(hoistedErrorType)
                 .map { Lint.Rule.Site($0) }
         }
-    }
-
-    private func hoistedLeafIdentifier(of type: TypeSyntax) -> Swift::String? {
-        if let identifier = type.as(IdentifierTypeSyntax.self) { return identifier.name.text }
-        if let member = type.as(MemberTypeSyntax.self) { return member.name.text }
-        return nil
     }
 
     private func isPublicDeclarationThrows(_ clause: ThrowsClauseSyntax) -> Bool {
@@ -60,7 +55,7 @@
 
     private func hoistedErrorType(_ clause: ThrowsClauseSyntax) -> TypeSyntax? {
         guard let type = clause.type, isPublicDeclarationThrows(clause) else { return nil }
-        guard let leaf = hoistedLeafIdentifier(of: type), leaf.hasPrefix("__") else { return nil }
+        guard let leaf = MemoryExtensionNoncopyableConstraintVisitor.extendedTypeLeafName(type), leaf.hasPrefix("__") else { return nil }
         return type
     }
 #endif

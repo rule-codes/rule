@@ -3,16 +3,16 @@
     public import Lint
     public import Lint_Place
     internal import Lint_Rule_Scope
-    internal import Package_Manager_Model
     internal import Rule_Definitions
     internal import SwiftSyntax
+    internal import Lint_Rule_Package
 
     extension Lint.Rule {
         public static let `bare string dependency` = Lint.Rule(
             .`bare string dependency`,
             default: .error,
             observe: { source, severity in
-                guard manifestIsPackageManifest(source.file.name.id, path: source.path.portable, text: source.tree.description) else {
+                guard manifestIsPackageManifest(source) else {
                     return Lint.Rule.Observation(
                         findings: [],
                         coverage: .measured,
@@ -41,25 +41,6 @@
         )
     }
 
-    @usableFromInline
-    internal func manifestIsPackageManifest(
-        _ filePath: Swift::String,
-        path: Swift::String,
-        text: Swift::String
-    ) -> Swift::Bool {
-        let components = filePath.split(separator: "/", omittingEmptySubsequences: true)
-        guard let filename = components.last else { return false }
-        guard !components.dropLast().contains(where: manifestTargetTreeNames.contains) else {
-            return false
-        }
-        guard
-            filename == "Package.swift"
-                || (filename.hasPrefix("Package@swift-") && filename.hasSuffix(".swift"))
-        else { return false }
-        guard path.split(separator: "/").filter({ $0 != "." }).count > 1 else { return true }
-        return Package.Manifest.recognizes(Swift::Array(utf8: text))
-    }
-
     internal func manifestUnmeasurableShape(_ tree: SourceFileSyntax) -> Swift::String? {
         guard !tree.hasError else {
             return "the manifest does not parse"
@@ -75,8 +56,6 @@
             ? "expected at most one Package initializer; found \(count)"
             : nil
     }
-
-    private let manifestTargetTreeNames: Swift::Set<Swift::Substring> = ["Sources", "Plugins"]
 
     internal let manifestTargetFactories: Swift::Set<Swift::String> = [
         "target", "testTarget", "executableTarget", "macro", "plugin",
