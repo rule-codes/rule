@@ -19,7 +19,6 @@
             package var shard: Swift.Int
             package var work: Swift.String
             package var rule: Swift.String
-            package var hops: Swift.Bool
             package var hidden: Swift.Bool
             package var census: Swift.String
             package var run: Swift.String
@@ -30,7 +29,6 @@
                 shard: Swift.Int = 1,
                 work: Swift.String = "work",
                 rule: Swift.String = "",
-                hops: Swift.Bool = false,
                 hidden: Swift.Bool = false,
                 census: Swift.String = "",
                 run: Swift.String = "",
@@ -40,7 +38,6 @@
                 self.shard = shard
                 self.work = work
                 self.rule = rule
-                self.hops = hops
                 self.hidden = hidden
                 self.census = census
                 self.run = run
@@ -57,7 +54,7 @@
                 abstract: "Run the checks allocations and validate, and the reports unused and growth, of the repositories of one shard at the sweep's heads.",
                 discussion: """
                     The work directory holds checks.json ({"shards": [[names]]}, which `rule codes sweep choose \
-                    --checks` writes), or hops.json with --hops, heads.json and graph.json. Each repository of the shard is fetched into \
+                    --checks` writes), or hidden.json with --hidden, heads.json and graph.json. Each repository of the shard is fetched into \
                     <work>/checkfleet. For the allocation, hop and hidden-dependency counts its dependencies are taken at their commits of \
                     heads.json, fetched into <work>/pinned and given to SwiftPM as mirrors; a count in which one resolves to \
                     another commit is notrun. These run in it: rule codes allocations --count --json, with one build directory for the \
@@ -67,13 +64,10 @@
                     <work>/unused-<shard>.jsonl, and each command's output to <work>/checklogs. With --census and --run, it \
                     also writes with census report what census post --kind unused sends, to <work>/reports/unused/<name>.json, and, from rule codes growth --json in \
                     the checkout with its newest \(Rule.Application.Growth.commits) commits, what census post --kind growth sends, to \
-                    <work>/reports/growth/<name>.json. With --hops, on macOS, it runs the \
-                    hop count instead: swift build -c release, with one build directory for the whole shard at \
-                    <work>/hopbuild, and rule codes hops --json, with one line for each repository to \
-                    <work>/hops-<shard>.jsonl. With --hidden, it runs \
-                    the hidden-dependency count the same way, on any platform: swift build -c release in \
-                    <work>/hiddenbuild and rule codes hidden --json, with one line for each repository to \
-                    <work>/hidden-<shard>.jsonl, from hidden.json. A repository it reaches after --deadline seconds from its start is \
+                    <work>/reports/growth/<name>.json. With --hidden, it runs the \
+                    hidden-dependency count and the hop count instead, on any platform: swift build -c release in \
+                    <work>/hiddenbuild rule codes hidden --json and, on the same build, rule codes hops --json, with one line for each \
+                    repository to <work>/hidden-<shard>.jsonl and to <work>/hops-<shard>.jsonl, from hidden.json. A repository it reaches after --deadline seconds from its start is \
                     not run: each of its lines is notrun. The exit status is 0 when the lines are written, 2 when the work \
                     directory could not be read.
                     """
@@ -93,11 +87,10 @@
                 Command::Command.Option(\.run, name: .long(.literal("run")), placeholder: "address", help: .init(abstract: "The address of the workflow run, for the records."))
                 Command::Command.Option(\.deadline, name: .long(.literal("deadline")), placeholder: "seconds", help: .init(abstract: "The seconds the shard may take (default: 18000)."))
                 Command::Command.Option(\.image, name: .long(.literal("image")), placeholder: "name", help: .init(abstract: "The image or machine the shard runs on, for the key of each line."))
-                Command::Command.Flag(\.hops, name: .long(.literal("hops")), help: .init(abstract: "Run the hop count of each repository instead of the two checks."))
                 Command::Command.Flag(
                     \.hidden,
                     name: .long(.literal("hidden")),
-                    help: .init(abstract: "Run the hidden-dependency count of each repository instead of the two checks.")
+                    help: .init(abstract: "Run the hidden-dependency count and the hop count of each repository instead of the two checks.")
                 )
                 Command::Command.Positional<Self, Swift.Int>(\.shard, name: "shard", placeholder: "shard", help: .init(abstract: "The shard, counted from 1."))
             }
@@ -116,7 +109,7 @@
             let started = Swift.ContinuousClock.now
             let end = started.advanced(by: .seconds(deadline))
             let work = try Rule.Application.Sweep.Part.absolute(self.work)
-            let kind = hops ? "hops" : hidden ? "hidden" : "checks"
+            let kind = hidden ? "hidden" : "checks"
             let chosen = try Rule.Application.Sweep.read("\(work)/\(kind).json")
             let shards = chosen["shards"].array ?? []
             guard shard >= 1, shard <= shards.count else { throw .configuration("\(kind).json has no shard \(shard)") }
@@ -136,11 +129,11 @@
                 machine: image
             )
             let pinned = Rule.Application.Sweep.Pinned(heads: heads, graph: measuring.graph, directory: "\(work)/pinned")
-            if hops || hidden {
+            if hidden {
                 var keys: [Swift.String: Swift.String] = [:]
                 for (name, key) in chosen["keys"].object ?? [] { keys[name] = Swift.String(key) }
                 try await count(
-                    kind,
+                    ["hidden", "hops"],
                     names,
                     heads: heads,
                     keys: keys,
@@ -148,9 +141,9 @@
                     pinned: pinned,
                     fleet: fleet,
                     logs: logs,
-                    build: "\(work)/\(hops ? "hop" : kind)build",
+                    build: "\(work)/hiddenbuild",
                     rule: rule,
-                    file: "\(work)/\(kind)-\(shard).jsonl",
+                    work: work,
                     end: end
                 )
                 return
@@ -368,7 +361,7 @@
         }
 
         private func count(
-            _ kind: Swift.String,
+            _ kinds: [Swift.String],
             _ names: [Swift.String],
             heads: [Swift.String: Rule.Application.Sweep.Head],
             keys: [Swift.String: Swift.String],
@@ -378,81 +371,89 @@
             logs: Swift.String,
             build: Swift.String,
             rule: Swift.String,
-            file: Swift.String,
+            work: Swift.String,
             end: Swift.ContinuousClock.Instant
         ) async throws(Rule::Rule.Error) {
-            var lines = ""
-            try Rule.Application.Compose.write(lines, at: file)
-            let check = Rule.Application.Sweep.Measuring.check(kind == "hidden" ? .hidden : .hops, [Rule.Application.Compose.platformName])
+            var lines = Swift.Dictionary(kinds.map { ($0, "") }, uniquingKeysWith: { first, _ in first })
+            func keep(_ said: JSON, _ kind: Swift.String, of name: Swift.String) throws(Rule::Rule.Error) {
+                lines[kind, default: ""] += said.serialize() + "\n"
+                try Rule.Application.Compose.write(lines[kind] ?? "", at: "\(work)/\(kind)-\(shard).jsonl")
+                print("\(name): \(kind) \(Swift.String(said["state"])) (\(Swift.String(said["detail"])))")
+            }
+            for kind in kinds { try Rule.Application.Compose.write("", at: "\(work)/\(kind)-\(shard).jsonl") }
             for name in names {
                 let head = heads[name] ?? .init(sha: "")
                 let commit = try head.commit(of: name)
                 let root = "\(fleet)/\(name)"
                 func line(
+                    _ kind: Swift.String,
                     status: Swift.Int,
                     output: Swift.String = "",
                     error: Swift.String,
                     secrets: (status: Swift.Int, output: Swift.String, error: Swift.String)? = nil
                 ) -> JSON {
-                    let measurement = measuring.measurement(of: name, check: check, roots: [root], checkouts: "\(build)/checkouts")
+                    let check = Rule.Application.Sweep.Measuring.check(kind == "hidden" ? .hidden : .hops, [Rule.Application.Compose.platformName])
                     return Self.line(
                         kind,
                         name: name,
                         owner: head.owner,
                         sha: commit,
                         key: keys[name] ?? "",
-                        measurement: measurement,
+                        measurement: measuring.measurement(of: name, check: check, roots: [root], checkouts: "\(build)/checkouts"),
                         status: status,
                         output: output,
                         error: error,
                         secrets: secrets
                     )
                 }
-                let said: JSON
                 if Swift.ContinuousClock.now >= end {
-                    said = line(status: 2, error: Self.late)
-                    lines += said.serialize() + "\n"
-                    try Rule.Application.Compose.write(lines, at: file)
-                    print("\(name): \(Self.late)")
+                    for kind in kinds { try keep(line(kind, status: 2, error: Self.late), kind, of: name) }
                     continue
                 }
+                var unbuilt: Swift.String?
                 do throws(Rule::Rule.Error) {
                     try await Rule.Application.Sweep.fetch(name, at: head, into: fleet)
                     try await pinned.pin(root, to: [name])
                     try Rule.Application.Sweep.Form.apply(to: root)
                     let built = try await Rule.Application.Sweep.step(["swift", "build", "-c", "release", "--build-path", build], in: root, until: end)
-                    try Rule.Application.Compose.write(built.out + built.err, at: "\(logs)/\(name).\(kind)build.txt")
+                    try Rule.Application.Compose.write(built.out + built.err, at: "\(logs)/\(name).build.txt")
                     if built.late {
-                        said = line(status: 2, error: Self.cut)
+                        unbuilt = Self.cut
                     } else if built.code != 0 {
-                        said = line(status: 2, error: "not built in release")
+                        unbuilt = "not built in release"
                     } else if let moved = try Rule.Application.Sweep.Pinned.mismatch(in: "\(build)/checkouts", at: heads, mirrors: pinned.directory) {
-                        said = line(status: 2, error: Self.unpinned + moved)
-                    } else {
-                        let counted = try await Rule.Application.Sweep.step([rule, "codes", kind, "--json", "--build", build], in: root, until: end)
-                        try Rule.Application.Compose.write(counted.out + counted.err, at: "\(logs)/\(name).\(kind).txt")
-                        if counted.late {
-                            said = line(status: 2, error: Self.cut)
-                        } else if kind == "hidden", counted.code == 0 {
-                            let secrets = try await Rule.Application.Sweep.step([rule, "codes", "secrets", "--json", "--build", build], in: root, until: end)
-                            try Rule.Application.Compose.write(secrets.out + secrets.err, at: "\(logs)/\(name).secrets.txt")
-                            said = line(
-                                status: counted.code,
-                                output: counted.out,
-                                error: counted.err,
-                                secrets: secrets.late ? (2, "", Self.cut) : (secrets.code, secrets.out, secrets.err)
-                            )
-                        } else {
-                            said = line(status: counted.code, output: counted.out, error: counted.err)
-                        }
+                        unbuilt = Self.unpinned + moved
                     }
                 } catch {
                     try Rule.Application.Compose.write("\(error)\n", at: "\(logs)/\(name).fetch.txt")
-                    said = line(status: 2, error: "not fetched")
+                    unbuilt = "not fetched"
                 }
-                lines += said.serialize() + "\n"
-                try Rule.Application.Compose.write(lines, at: file)
-                print("\(name): \(kind) \(Swift.String(said["state"])) (\(Swift.String(said["detail"]))))")
+                for kind in kinds {
+                    if let unbuilt {
+                        try keep(line(kind, status: 2, error: unbuilt), kind, of: name)
+                        continue
+                    }
+                    let counted = try await Rule.Application.Sweep.step([rule, "codes", kind, "--json", "--build", build], in: root, until: end)
+                    try Rule.Application.Compose.write(counted.out + counted.err, at: "\(logs)/\(name).\(kind).txt")
+                    guard !counted.late else {
+                        try keep(line(kind, status: 2, error: Self.cut), kind, of: name)
+                        continue
+                    }
+                    guard kind == "hidden", counted.code == 0 else {
+                        try keep(line(kind, status: counted.code, output: counted.out, error: counted.err), kind, of: name)
+                        continue
+                    }
+                    let secrets = try await Rule.Application.Sweep.step([rule, "codes", "secrets", "--json", "--build", build], in: root, until: end)
+                    try Rule.Application.Compose.write(secrets.out + secrets.err, at: "\(logs)/\(name).secrets.txt")
+                    let said = line(
+                        kind,
+                        status: counted.code,
+                        output: counted.out,
+                        error: counted.err,
+                        secrets: secrets.late ? (2, "", Self.cut) : (secrets.code, secrets.out, secrets.err)
+                    )
+                    try keep(said, kind, of: name)
+                }
                 Rule.Application.Sweep.remove(root)
             }
         }

@@ -1,4 +1,5 @@
 #if Command
+    import File_System
     import Rule
     import Testing
 
@@ -69,6 +70,23 @@
                 #expect(summary.hasSuffix("----- error lines -----\n/w/src/byte/Sources/A.swift:3:4: error: cannot find 'x' in scope\n"))
                 #expect(Rule.Application.Sweep.Macos.errors(of: log, under: "/w/src") == ["byte/Sources/A.swift:3:4: error: cannot find 'x' in scope"])
                 #expect(Rule.Application.Sweep.Macos.counts(of: log) == ["error lines: 1", "Test run with 12 tests"])
+            }
+
+            @Test
+            func `a run takes the newest earlier result with exactly its inputs, and none when an input differs`() throws {
+                let anchor = try File.Path.Temporary.deterministic(prefix: "rule-sweep-macos-tests", key: "", suffix: "")
+                let results = "\(try File.Path.Temporary.sibling(of: anchor, prefix: "rule-sweep-macos-"))"
+                defer { Rule.Application.Sweep.remove(results) }
+                for (run, status, inputs) in [("9", 1, "commit a"), ("10", 0, "commit a"), ("11", 1, "commit b")] {
+                    try Rule.Application.Compose.make("\(results)/\(run)")
+                    try Rule.Application.Compose.write(inputs, at: "\(results)/\(run)/inputs.txt")
+                    try Rule.Application.Compose.write("===== SUMMARY (pkg a/b, exit \(status)) =====\n", at: "\(results)/\(run)/summary.txt")
+                }
+                let found = try Rule.Application.Sweep.Macos.earlier("commit a", beside: "\(results)/12")
+                #expect(found?.run == "results/10")
+                #expect(found?.status == 0)
+                #expect(try Rule.Application.Sweep.Macos.earlier("commit b", beside: "\(results)/12")?.status == 1)
+                #expect(try Rule.Application.Sweep.Macos.earlier("commit c", beside: "\(results)/12") == nil)
             }
         }
     }

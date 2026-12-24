@@ -69,8 +69,9 @@
                     whole/<platform> on the branch sweeps says; it then claims its start as rule codes sweep claim, and \
                     is skipped when another whole sweep on the same --kind of runner started less than an hour ago. A \
                     narrow sweep census started is skipped outside the three hours from --window, and within --every \
-                    hours of the last sweep's start. GitHub's clock gives the time. It writes skip=true|false and \
-                    whole=true|false to GITHUB_OUTPUT, and prints them when that is not set. The exit status is 0, or 2 \
+                    hours of the last sweep's start. GitHub's clock gives the time. A night's whole sweep is full, and reuses no stored result, when the last \
+                    full one started 156 hours ago or more (full/<platform> of the branch sweeps). It writes skip=true|false, \
+                    whole=true|false and full=true|false to GITHUB_OUTPUT, and prints them when that is not set. The exit status is 0, or 2 \
                     when the work directory could not be written or the heads could not be read.
                     """
             )
@@ -131,6 +132,10 @@
 
         package func owesWhole(skip: Swift.Bool, lastWhole: Swift.Int?, now: Swift.Int) -> Swift.Bool {
             !skip && night >= 0 && census && only.allSatisfy(\.isEmpty) && (lastWhole ?? Swift.Int.min) < night(now: now)
+        }
+
+        package static func owesFull(last: Swift.Int?, now: Swift.Int) -> Swift.Bool {
+            last.map { now - $0 >= 156 * 3_600 } ?? true
         }
 
         package func decide(
@@ -223,7 +228,12 @@
                     claimed: claimed
                 )
                 for line in result.lines { print(line) }
-                try Rule.Application.Sweep.output(["whole=\(result.whole)", "skip=\(result.skip)"])
+                let measured = await Rule.Application.Sweep.Claim.gh([
+                    "api", "-H", "Accept: application/vnd.github.raw", "repos/\(owner)/contents/full/\(platform)?ref=sweeps",
+                ])
+                let full = result.whole && Self.owesFull(last: measured.code == 0 ? Rule.Application.Sweep.Claim.seconds(Swift.String(measured.out.filter { !$0.isWhitespace })) : nil, now: now)
+                if full { print("Full: a week has passed since everything was measured; no stored result is reused.") }
+                try Rule.Application.Sweep.output(["whole=\(result.whole)", "full=\(full)", "skip=\(result.skip)"])
             } catch {
                 Console.Output.error("rule codes sweep skip: \(error)\n")
                 Process.Exit.normal(2)

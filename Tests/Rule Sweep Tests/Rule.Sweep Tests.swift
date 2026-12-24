@@ -450,8 +450,10 @@
                 error: ""
             )
             #expect(other.check.state == .notrun)
-            let hidden = Rule.Sweep.Choice.Count(heads: heads, names: ["a", "b", "c"], dependencies: dependencies, state: state, toolchain: "Xcode 27.2", under: "hidden")
-            #expect(hidden.owed == ["a", "b", "c"])
+            let both = Rule.Sweep.Choice.Count(heads: heads, names: ["a", "b", "c"], dependencies: dependencies, state: state, toolchain: "Xcode 27.2", under: ["hidden", "hops"])
+            #expect(both.owed == ["a", "b", "c"])
+            let settled = JSON.object(["hidden", "hops"].map { ($0, .object(first.keys.map { ($0.key, .string($0.value)) })) })
+            #expect(Rule.Sweep.Choice.Count(heads: heads, names: ["a", "b", "c"], dependencies: dependencies, state: settled, toolchain: "Xcode 27.2", under: ["hidden", "hops"]).owed.isEmpty)
         }
 
         @Test func `a hidden-dependency count keeps the package's counts and its entries`() {

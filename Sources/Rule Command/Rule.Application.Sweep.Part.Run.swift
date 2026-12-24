@@ -429,8 +429,15 @@
         }
 
         func record() throws(Rule::Rule.Error) {
-            let settings = [platform, command.configuration] + (command.defaults ? ["default-traits"] : [])
-            let check = Rule.Application.Sweep.Measuring.check(.tests, settings)
+            let check = Rule.Application.Sweep.Measuring.check(
+                .tests,
+                Rule.Application.Sweep.Measuring.settings(
+                    platform: platform,
+                    configuration: command.configuration,
+                    defaults: command.defaults,
+                    untraited: command.untraited
+                )
+            )
             let lines = results.map { result in
                 var result = result
                 result.measurement = measuring?.measurement(

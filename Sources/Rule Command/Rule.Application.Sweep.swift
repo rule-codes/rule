@@ -51,6 +51,8 @@
             case database(Database)
             case server(Server)
             case reader(Reader)
+            case reuse(Reuse)
+            case remember(Remember)
         }
     }
 
@@ -198,7 +200,7 @@
             .init(
                 name: "sweep",
                 abstract:
-                    "The steps of the fleet sweep: heads, fetch, graph, plan, groups, part, lint, checks, reports, choose, package, reason, harness, push, expectations, lint-id, claim, keep, probe, fixture, judge, alarm, moved, start, loosened, harness-record, last, going, devices, macos, credential, skip, expiry, checkout, build, within, failures, database, server and reader."
+                    "The steps of the fleet sweep: heads, fetch, graph, plan, groups, part, lint, checks, reports, choose, package, reason, harness, push, expectations, lint-id, claim, keep, probe, fixture, judge, alarm, moved, start, loosened, harness-record, last, going, devices, macos, credential, skip, expiry, checkout, build, within, failures, database, server, reader, reuse and remember."
             )
         }
 
@@ -445,6 +447,18 @@
                         initial: { .init() },
                         map: Self.reader
                     )
+                    Command::Command.Subcommand.Case(
+                        "reuse",
+                        help: .init(abstract: "Say which repositories need no run, since a stored result has their present measurement key."),
+                        initial: { .init() },
+                        map: Self.reuse
+                    )
+                    Command::Command.Subcommand.Case(
+                        "remember",
+                        help: .init(abstract: "Keep the results of a sweep for the reuse of a later one."),
+                        initial: { .init() },
+                        map: Self.remember
+                    )
                 }
             }
         }
@@ -610,6 +624,14 @@
             case .reader(var command):
                 try await command.run()
                 self = .reader(command)
+
+            case .reuse(var command):
+                try await command.run()
+                self = .reuse(command)
+
+            case .remember(var command):
+                try await command.run()
+                self = .remember(command)
             }
         }
     }
