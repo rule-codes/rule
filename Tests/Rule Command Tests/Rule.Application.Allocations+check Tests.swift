@@ -160,4 +160,23 @@
         #expect(!File(pins).stat.isFile)
         #expect(File(try Rule.Application.Compose.path("\(scratch)/Tests")).stat.isDirectory)
     }
+
+    @Test(.timeLimit(.minutes(1)))
+    func `a package outside rule-codes is taken from the repository its origin names`() async throws {
+        let root = "/tmp/rule-allocations-origin-\(Swift.UInt.random(in: 0...Swift.UInt.max))"
+        defer { Rule.Application.Sweep.remove(root) }
+        try Rule.Application.Allocations.create(root)
+        for step in [["init"], ["remote", "add", "origin", "https://github.com/rule-forks/maker-kit"]] {
+            let run = try await Rule.Application.Sweep.Lint.run(["git", "-C", root] + step)
+            #expect(run.code == 0, "\(step): \(run.err)")
+        }
+        var source = Rule.Application.Allocations.Source(package: "kit", traits: [], support: [], checkout: nil)
+        #expect(source.identity == "kit")
+        source.location = try await Rule.Application.Allocations.location(of: root)
+        #expect(source.identity == "maker-kit")
+        try Rule.Application.Allocations.place([], source: source, scratch: "\(root)/scratch")
+        let manifest = try Rule.Application.Rename.text(at: Rule.Application.Compose.path("\(root)/scratch/Package.swift"))
+        #expect(manifest.contains(".package(url: \"https://github.com/rule-forks/maker-kit\", branch: \"main\")"))
+        #expect(!manifest.contains("rule-codes/kit"))
+    }
 #endif

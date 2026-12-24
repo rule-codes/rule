@@ -78,7 +78,7 @@
                     Benchmark.consume(...) }`, and a call it names counts for that declaration. A record names a \
                     declaration by its labels, or by its signature, `Owner.name(label: Int)`, which an overload needs, \
                     with or without backticks; each overload is its own entry, named by its signature, and overloads whose signatures read the same are named with what their where clauses require, `Owner.name(label: E) where S == T`, as the list of declarations not counted prints it. The scratch package \
-                    names this one by its GitHub URL, so it counts the pushed head; with --path <checkout> it reads \
+                    names this one by the GitHub URL of its origin, so it counts the pushed head; with --path <checkout> it reads \
                     that checkout and builds it in edit mode from there, so it counts the checkout as it is, committed or not. \
                     It resolves with the package's SwiftPM mirrors (.swiftpm/configuration/mirrors.json), when it has them. \
                     It enables every trait the package declares, and each scratch test target takes the Swift settings of its library target \
@@ -284,6 +284,7 @@
     extension Rule.Application.Allocations {
         func counted() async throws(Rule::Rule.Error) -> Swift.Int32 {
             var (source, countings) = try gathered()
+            source.location = try await Self.location(of: source.checkout ?? ".")
             let package = source.package
             guard !Self.empty(countings) else {
                 if json {
@@ -406,6 +407,11 @@
             }
         }
 
+        static func location(of directory: Swift.String) async throws(Rule::Rule.Error) -> Swift.String? {
+            let remote = try await Rule.Application.Sweep.Lint.run(["git", "-C", directory, "remote", "get-url", "origin"])
+            return remote.code == 0 ? Rule::Rule.Counted.Scratch.location(ofRemote: remote.out) : nil
+        }
+
         static func revision(of source: Source, scratch: Swift.String) async throws(Rule::Rule.Error) -> Revision? {
             if let checkout = source.checkout {
                 let head = try await Rule.Application.Sweep.Lint.run(["git", "-C", checkout, "rev-parse", "HEAD"])
@@ -416,7 +422,7 @@
             }
             let resolved = try Rule.Application.Compose.path("\(scratch)/Package.resolved")
             guard File(resolved).stat.isFile else { return nil }
-            return Revision.pinned(try Rule.Application.Rename.text(at: resolved), identity: source.package)
+            return Revision.pinned(try Rule.Application.Rename.text(at: resolved), identity: source.identity)
         }
 
         static func empty(_ countings: [Counting]) -> Swift.Bool {
@@ -810,11 +816,6 @@
         }
 
         func settled(_ countings: inout [Counting], source: Source, scratch: Swift.String) async throws(Rule::Rule.Error) -> Settled {
-            var source = source
-            if let checkout = source.checkout {
-                let remote = try await Rule.Application.Sweep.Lint.run(["git", "-C", checkout, "remote", "get-url", "origin"])
-                source.location = remote.code == 0 ? Rule::Rule.Counted.Scratch.location(ofRemote: remote.out) : nil
-            }
             try Self.place(countings.filter(\.live), source: source, scratch: scratch)
             let mirrors = Rule.Application.Sweep.Pinned.file
             try Self.mirror(from: source.checkout.map { "\($0)/\(mirrors)" } ?? mirrors, to: "\(scratch)/\(mirrors)")
@@ -831,7 +832,7 @@
                     throw .configuration("cannot build \(source.package) from its checkout in the scratch package: \(edited.err)\(edited.out)")
                 }
             }
-            try Self.learn(&countings, from: "\(scratch)/.build/checkouts", package: source.package, locations: source.locations)
+            try Self.learn(&countings, from: "\(scratch)/.build/checkouts", package: source.identity, locations: source.locations)
             return try await settle(&countings, source: source, scratch: scratch)
         }
     }
