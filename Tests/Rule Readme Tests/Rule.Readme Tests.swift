@@ -95,6 +95,24 @@
         }
 
         @Test
+        func `the trait that names the most words of a library is the one it needs`() {
+            let manifest = Rule.Readme.Manifest(
+                """
+                let package = Package(
+                    name: "product",
+                    traits: [.trait(name: "HTTP"), .trait(name: "ClientHTTP"), .trait(name: "ClientProcess"), .trait(name: "RFC_5322")]
+                )
+                """
+            )
+
+            #expect(manifest.trait(of: "Product Server HTTP") == "HTTP")
+            #expect(manifest.trait(of: "Product Client HTTP") == "ClientHTTP")
+            #expect(manifest.trait(of: "Product Client Process") == "ClientProcess")
+            #expect(manifest.trait(of: "Product RFC 5322") == "RFC_5322")
+            #expect(manifest.trait(of: "HTTP") == nil)
+        }
+
+        @Test
         func `the interface record served by rule.codes groups its symbols by module`() throws {
             let interface = try Rule.Readme.Interface(
                 json: """

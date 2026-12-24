@@ -94,7 +94,9 @@
         }
 
         package func trait(of library: Swift.String) -> Swift.String? {
-            traits.filter { !enabled.contains($0) && library.hasSuffix(" " + Swift.String($0.map { $0 == "_" ? " " : $0 })) }
+            let words = library.split(separator: " ")
+            let suffixes = Swift.Set(words.indices.dropFirst().map { words[$0...].joined() })
+            return traits.filter { !enabled.contains($0) && suffixes.contains(Swift.String($0.filter { $0 != "_" })) }
                 .max { $0.count < $1.count }
         }
 
