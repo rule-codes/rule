@@ -225,6 +225,7 @@ let package = Package(
         .target(
             name: "Rule",
             dependencies: [
+                .product(name: "Product Macro", package: "product"),
                 .product(name: "Cardinal", package: "cardinal"),
                 .product(name: "Async Fanout", package: "async"),
                 .product(name: "JSON", package: "json"),
@@ -613,6 +614,7 @@ let package = Package(
         .target(
             name: "Rule Trap",
             dependencies: [
+                .product(name: "Product Macro", package: "product", condition: .when(traits: ["Command"])),
                 .product(name: "Source", package: "source", condition: .when(traits: ["Command"])),
                 .product(name: "Diagnostic", package: "diagnostic", condition: .when(traits: ["Command"])),
                 .product(name: "Text", package: "text", condition: .when(traits: ["Command"])),
@@ -797,6 +799,7 @@ let package = Package(
         .target(
             name: "Rule Command",
             dependencies: [
+                .product(name: "Product Macro", package: "product", condition: .when(traits: ["Command"])),
                 .product(name: "Plist", package: "plist", condition: .when(traits: ["Command"])),
                 .product(name: "Either", package: "either", condition: .when(traits: ["Command"])),
                 .product(name: "Diagnostic", package: "diagnostic", condition: .when(traits: ["Command"])),
@@ -956,6 +959,7 @@ let linterRuleTargets: [Target] = [
     .target(
         name: "Rule Linter Rule Naming",
         dependencies: [
+            .product(name: "Product Macro", package: "product", condition: .when(traits: ["Command"])),
             .target(name: "Rule Definitions"),
             .product(name: "Byte", package: "byte", condition: .when(traits: ["Command"])),
             .product(name: "Package", package: "package", condition: .when(traits: ["Command"])),
@@ -1635,6 +1639,7 @@ let linterRuleTargets: [Target] = [
     .target(
         name: "Rule Linter Catalog",
         dependencies: [
+            .product(name: "Product Macro", package: "product", condition: .when(traits: ["Command"])),
             .target(name: "Rule Definitions"),
             .target(name: "Rule"),
             .product(name: "Byte", package: "byte", condition: .when(traits: ["Command"])),

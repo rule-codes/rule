@@ -8,6 +8,7 @@
     import Package_Manager
     import Package_Manager_Model
     import Process
+    import Product_Macro
     package import Rule
     import Rule_Composition
     import Rule_Sweep
@@ -15,38 +16,17 @@
 
     extension Rule.Application.Sweep {
         // UNFROZEN: the command will gain options.
+        @Memberwise
         package struct Reports: Sendable, Command::Command.`Protocol` {
-            package var shard: Swift.Int
-            package var work: Swift.String
-            package var rule: Swift.String
-            package var census: Swift.String
-            package var run: Swift.String
-            package var deadline: Swift.Int
-            package var container: Swift.String
-            package var tests: Swift.String
-            package var seccomp: Swift.String
-
-            package init(
-                shard: Swift.Int = 1,
-                work: Swift.String = "work",
-                rule: Swift.String = "",
-                census: Swift.String = "",
-                run: Swift.String = "",
-                deadline: Swift.Int = 18000,
-                container: Swift.String = "",
-                tests: Swift.String = "",
-                seccomp: Swift.String = ""
-            ) {
-                self.shard = shard
-                self.work = work
-                self.rule = rule
-                self.census = census
-                self.run = run
-                self.deadline = deadline
-                self.container = container
-                self.tests = tests
-                self.seccomp = seccomp
-            }
+            package var shard: Swift.Int = 1
+            package var work: Swift.String = "work"
+            package var rule: Swift.String = ""
+            package var census: Swift.String = ""
+            package var run: Swift.String = ""
+            package var deadline: Swift.Int = 18000
+            package var container: Swift.String = ""
+            package var tests: Swift.String = ""
+            package var seccomp: Swift.String = ""
         }
     }
 

@@ -5,47 +5,25 @@
     import Git
     import JSON
     import Process
+    import Product_Macro
     package import Rule
     import Rule_Composition
     import Rule_Sweep
 
     extension Rule.Application.Sweep {
         // UNFROZEN: the command will gain options.
+        @Memberwise
         package struct Package: Sendable, Command::Command.`Protocol` {
-            package var platform: Swift.String
-            package var part: Swift.String
-            package var work: Swift.String
-            package var deadline: Swift.Int
-            package var started: Swift.Int
-            package var flags: [Swift.String]
-            package var scratch: Swift.String
-            package var image: Swift.String
-            package var container: Swift.String
-            package var seccomp: Swift.String
-
-            package init(
-                platform: Swift.String = "embedded",
-                part: Swift.String = "",
-                work: Swift.String = "work",
-                deadline: Swift.Int = 19200,
-                started: Swift.Int = 0,
-                flags: [Swift.String] = [],
-                scratch: Swift.String = "",
-                image: Swift.String = "",
-                container: Swift.String = "",
-                seccomp: Swift.String = ""
-            ) {
-                self.platform = platform
-                self.part = part
-                self.work = work
-                self.deadline = deadline
-                self.started = started
-                self.flags = flags
-                self.scratch = scratch
-                self.image = image
-                self.container = container
-                self.seccomp = seccomp
-            }
+            package var platform: Swift.String = "embedded"
+            package var part: Swift.String = ""
+            package var work: Swift.String = "work"
+            package var deadline: Swift.Int = 19200
+            package var started: Swift.Int = 0
+            package var flags: [Swift.String] = []
+            package var scratch: Swift.String = ""
+            package var image: Swift.String = ""
+            package var container: Swift.String = ""
+            package var seccomp: Swift.String = ""
         }
     }
 

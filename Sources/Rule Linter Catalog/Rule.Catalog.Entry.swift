@@ -3,41 +3,25 @@
     package import Lint
     package import Lint_Place
     internal import Path
+    import Product_Macro
     package import Rule
     internal import Rule_Definitions
     internal import SwiftParser
     internal import SwiftSyntax
 
     extension Rule.Catalog {
+        @Memberwise
         package struct Entry: Sendable, Equatable {
             package let id: Lint.Rule.ID
             package let severity: Diagnostic.Severity
             package let message: Swift::String?
+            @Default(nil)
             package let sees: Swift::String?
+            @Default(true)
             package let applies: Swift::Bool
             package let written: Swift::Set<Rule.Source.Kind>
             package let kinds: Swift::Set<Rule.Source.Kind>
             package let examples: [Example]
-
-            package init(
-                id: Lint.Rule.ID,
-                severity: Diagnostic.Severity,
-                message: Swift::String?,
-                sees: Swift::String? = nil,
-                applies: Swift::Bool = true,
-                written: Swift::Set<Rule.Source.Kind>,
-                kinds: Swift::Set<Rule.Source.Kind>,
-                examples: [Example]
-            ) {
-                self.applies = applies
-                self.written = written
-                self.id = id
-                self.severity = severity
-                self.message = message
-                self.sees = sees
-                self.kinds = kinds
-                self.examples = examples
-            }
         }
     }
 

@@ -5,34 +5,20 @@
     import File_System
     import JSON
     import Process
+    import Product_Macro
     package import Rule
     import Rule_Composition
     import Rule_Sweep
 
     extension Rule.Application.Sweep.Harness {
+        @Memberwise
         package struct Record: Sendable, Command::Command.`Protocol` {
-            package var work: Swift.String
-            package var tool: Swift.String
-            package var started: Swift.String
-            package var rule: Swift.String
-            package var run: Swift.String
-            package var into: Swift.String
-
-            package init(
-                work: Swift.String = "work",
-                tool: Swift.String = "",
-                started: Swift.String = "",
-                rule: Swift.String = "",
-                run: Swift.String = "",
-                into: Swift.String = "."
-            ) {
-                self.work = work
-                self.tool = tool
-                self.started = started
-                self.rule = rule
-                self.run = run
-                self.into = into
-            }
+            package var work: Swift.String = "work"
+            package var tool: Swift.String = ""
+            package var started: Swift.String = ""
+            package var rule: Swift.String = ""
+            package var run: Swift.String = ""
+            package var into: Swift.String = "."
         }
     }
 

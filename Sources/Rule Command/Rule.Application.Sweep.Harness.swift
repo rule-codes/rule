@@ -3,47 +3,23 @@
     import Console
     import Environment
     import Process
+    import Product_Macro
     package import Rule
 
     extension Rule.Application.Sweep {
+        @Memberwise
         package struct Harness: Sendable, Command::Command.`Protocol` {
-            package var part: Swift.String
-            package var tool: Swift.String
-            package var work: Swift.String
-            package var rule: Swift.String
-            package var platform: Swift.String
-            package var configuration: Swift.String
-            package var untested: [Swift.String]
-            package var untraited: [Swift.String]
-            package var defaults: Swift.Bool
-            package var map: Swift.String
-            package var uses: [Swift.String]
-
-            package init(
-                part: Swift.String = "",
-                tool: Swift.String = "fix",
-                work: Swift.String = "work",
-                rule: Swift.String = "",
-                platform: Swift.String = "",
-                configuration: Swift.String = "debug",
-                untested: [Swift.String] = [],
-                untraited: [Swift.String] = [],
-                defaults: Swift.Bool = false,
-                map: Swift.String = "",
-                uses: [Swift.String] = []
-            ) {
-                self.part = part
-                self.tool = tool
-                self.work = work
-                self.rule = rule
-                self.platform = platform
-                self.configuration = configuration
-                self.untested = untested
-                self.untraited = untraited
-                self.defaults = defaults
-                self.map = map
-                self.uses = uses
-            }
+            package var part: Swift.String = ""
+            package var tool: Swift.String = "fix"
+            package var work: Swift.String = "work"
+            package var rule: Swift.String = ""
+            package var platform: Swift.String = ""
+            package var configuration: Swift.String = "debug"
+            package var untested: [Swift.String] = []
+            package var untraited: [Swift.String] = []
+            package var defaults: Swift.Bool = false
+            package var map: Swift.String = ""
+            package var uses: [Swift.String] = []
         }
     }
 

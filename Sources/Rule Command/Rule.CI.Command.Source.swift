@@ -5,6 +5,7 @@
     import File_System
     import JSON
     import Process
+    import Product_Macro
     package import Rule
     import Rule_Source
     import Rule_Source_Policy
@@ -12,35 +13,16 @@
     import Source_Report
 
     extension Rule.CI.Command {
+        @Memberwise
         package struct Source: Sendable, Command::Command.`Protocol` {
-            package var repository: Swift.String
-            package var revision: Swift.String
-            package var root: Swift.String
-            package var xcodeApplication: Swift.String
+            package var repository: Swift.String = ""
+            package var revision: Swift.String = ""
+            package var root: Swift.String = ""
+            package var xcodeApplication: Swift.String = ""
             package var jobs: Swift.Int?
-            package var exitPolicy: Swift.String
-            package var inventory: Swift.String
-            package var roles: Swift.String
-
-            package init(
-                repository: Swift.String = "",
-                revision: Swift.String = "",
-                root: Swift.String = "",
-                xcodeApplication: Swift.String = "",
-                jobs: Swift.Int? = nil,
-                exitPolicy: Swift.String = Policy.strict.rawValue,
-                inventory: Swift.String = "",
-                roles: Swift.String = ""
-            ) {
-                self.inventory = inventory
-                self.roles = roles
-                self.repository = repository
-                self.revision = revision
-                self.root = root
-                self.xcodeApplication = xcodeApplication
-                self.jobs = jobs
-                self.exitPolicy = exitPolicy
-            }
+            package var exitPolicy: Swift.String = Policy.strict.rawValue
+            package var inventory: Swift.String = ""
+            package var roles: Swift.String = ""
         }
 
         static func source(_ arguments: [Swift.String]) async {

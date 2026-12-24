@@ -4,32 +4,18 @@
     import File_System
     import JSON
     import Process
+    import Product_Macro
     package import Rule
 
     extension Rule.Application.Sweep {
+        @Memberwise
         package struct Start: Sendable, Command::Command.`Protocol` {
-            package var repository: Swift.String
-            package var ref: Swift.String
-            package var workflows: Swift.String
-            package var moved: Swift.String
-            package var pins: Swift.String
-            package var server: Swift.String
-
-            package init(
-                repository: Swift.String = "rule-codes/.github",
-                ref: Swift.String = "main",
-                workflows: Swift.String = "",
-                moved: Swift.String = "[]",
-                pins: Swift.String = "",
-                server: Swift.String = ""
-            ) {
-                self.repository = repository
-                self.ref = ref
-                self.workflows = workflows
-                self.moved = moved
-                self.pins = pins
-                self.server = server
-            }
+            package var repository: Swift.String = "rule-codes/.github"
+            package var ref: Swift.String = "main"
+            package var workflows: Swift.String = ""
+            package var moved: Swift.String = "[]"
+            package var pins: Swift.String = ""
+            package var server: Swift.String = ""
         }
     }
 

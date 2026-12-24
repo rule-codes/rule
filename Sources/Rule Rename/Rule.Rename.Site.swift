@@ -1,34 +1,21 @@
 #if Command
     package import Cardinal
     package import File_System
+    import Product_Macro
     package import Rule
     import Standard_Library_Extensions
     package import Text
 
     extension Rule.Rename {
+        @Memberwise
         package struct Site: Sendable, Hashable {
             package let path: File.Path
             package let line: Text.Line.Number
             package let column: Text.Line.Column
             package let old: Swift.String
             package let new: Swift.String
+            @Default(false)
             package let rewrite: Swift.Bool
-
-            package init(
-                path: File.Path,
-                line: Text.Line.Number,
-                column: Text.Line.Column,
-                old: Swift.String,
-                new: Swift.String,
-                rewrite: Swift.Bool = false
-            ) {
-                self.rewrite = rewrite
-                self.path = path
-                self.line = line
-                self.column = column
-                self.old = old
-                self.new = new
-            }
         }
     }
 

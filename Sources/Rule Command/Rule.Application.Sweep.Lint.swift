@@ -7,35 +7,21 @@
     import Package_Manager
     import Package_Manager_Model
     import Process
+    import Product_Macro
     package import Rule
     import Rule_Composition
     import Rule_Sweep
     import Sweep
 
     extension Rule.Application.Sweep {
+        @Memberwise
         package struct Lint: Sendable, Command::Command.`Protocol` {
-            package var shard: Swift.Int
-            package var work: Swift.String
-            package var rule: Swift.String
-            package var inventory: Swift.String
-            package var roles: Swift.String
-            package var deadline: Swift.Int
-
-            package init(
-                shard: Swift.Int = 1,
-                work: Swift.String = "work",
-                rule: Swift.String = "",
-                inventory: Swift.String = "",
-                roles: Swift.String = "",
-                deadline: Swift.Int = 18000
-            ) {
-                self.shard = shard
-                self.work = work
-                self.rule = rule
-                self.inventory = inventory
-                self.roles = roles
-                self.deadline = deadline
-            }
+            package var shard: Swift.Int = 1
+            package var work: Swift.String = "work"
+            package var rule: Swift.String = ""
+            package var inventory: Swift.String = ""
+            package var roles: Swift.String = ""
+            package var deadline: Swift.Int = 18000
         }
     }
 

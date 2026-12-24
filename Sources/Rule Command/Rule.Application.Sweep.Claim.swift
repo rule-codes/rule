@@ -7,33 +7,19 @@
     import ISO_8601
     import JSON
     import Process
+    import Product_Macro
     package import Rule
     internal import Plist
 
     extension Rule.Application.Sweep {
+        @Memberwise
         package struct Claim: Sendable, Command::Command.`Protocol` {
-            package var kind: Swift.String
-            package var platform: Swift.String
-            package var repository: Swift.String
-            package var branch: Swift.String
-            package var name: Swift.String
-            package var email: Swift.String
-
-            package init(
-                kind: Swift.String = "",
-                platform: Swift.String = "",
-                repository: Swift.String = "",
-                branch: Swift.String = "sweeps",
-                name: Swift.String = "Coen ten Thije Boonkkamp",
-                email: Swift.String = "coen@coenttb.com"
-            ) {
-                self.kind = kind
-                self.platform = platform
-                self.repository = repository
-                self.branch = branch
-                self.name = name
-                self.email = email
-            }
+            package var kind: Swift.String = ""
+            package var platform: Swift.String = ""
+            package var repository: Swift.String = ""
+            package var branch: Swift.String = "sweeps"
+            package var name: Swift.String = "Coen ten Thije Boonkkamp"
+            package var email: Swift.String = "coen@coenttb.com"
         }
     }
 

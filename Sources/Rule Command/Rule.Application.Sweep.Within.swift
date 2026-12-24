@@ -2,29 +2,17 @@
     package import Command
     import Console
     import Process
+    import Product_Macro
     package import Rule
 
     extension Rule.Application.Sweep {
+        @Memberwise
         package struct Within: Sendable, Command::Command.`Protocol` {
-            package var image: Swift.String
-            package var packages: [Swift.String]
-            package var environment: [Swift.String]
-            package var mounts: [Swift.String]
-            package var program: [Swift.String]
-
-            package init(
-                image: Swift.String = "",
-                packages: [Swift.String] = [],
-                environment: [Swift.String] = [],
-                mounts: [Swift.String] = [],
-                program: [Swift.String] = []
-            ) {
-                self.image = image
-                self.packages = packages
-                self.environment = environment
-                self.mounts = mounts
-                self.program = program
-            }
+            package var image: Swift.String = ""
+            package var packages: [Swift.String] = []
+            package var environment: [Swift.String] = []
+            package var mounts: [Swift.String] = []
+            package var program: [Swift.String] = []
         }
     }
 
