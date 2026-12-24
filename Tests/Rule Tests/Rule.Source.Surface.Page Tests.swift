@@ -140,6 +140,107 @@
             #expect(!Self.passes("try optional", at: "try", in: text))
         }
 
+        static let original = Rule.Source.Surface.upstream(
+            of: [
+                (
+                    path: "Sources/Metrics/Metrics.swift",
+                    text: """
+                    public enum System {
+                        static func bootstrap(_ factory: Factory, validate: Bool) {}
+                        init(stream: TextOutputStream & Sendable, next: [Factory]?, last: Factory?) {}
+                    }
+                    open class Text: Node {
+                        public override func copy(clone: Node) -> Node { super.copy(clone: clone) }
+                        public func each(_ body: (Int) -> ()) {}
+                        override func hidden() { super.hidden() }
+                    }
+                    """
+                )
+            ],
+            beside: ["Tests/Metrics Tests/Metrics.swift"]
+        )
+
+        static func passes(
+            original rule: Swift.String,
+            at word: Swift.String,
+            in text: Swift.String,
+            path: Swift.String = "Sources/Metrics/Elsewhere.swift"
+        ) -> Swift.Bool {
+            guard let found = text.firstRange(of: word) else { return false }
+            let before = text[..<found.lowerBound]
+            let line = before.count { $0 == "\n" } + 1
+            let start = before.lastIndex(of: "\n").map { before.index(after: $0) } ?? before.startIndex
+            return Rule.Source.Surface.Page(path: path, text: text).passes(
+                rule: rule,
+                line: line,
+                column: before[start...].utf8.count + 1,
+                in: original
+            )
+        }
+
+        @Test func `the name of a file the upstream has passes, and the name of the fork's own file is found`() {
+            for rule in ["extension file naming", "file name nested path", "bare file name", "test file suffix"] {
+                for path in ["Sources/Metrics/Metrics.swift", "Tests/Metrics Tests/Metrics.swift"] {
+                    #expect(Self.passes(original: rule, at: "extension", in: "extension Timer {}\n", path: path))
+                }
+                #expect(!Self.passes(original: rule, at: "extension", in: "extension Timer {}\n", path: "Sources/Metrics/Own.swift"))
+            }
+            #expect(
+                !Self.passes(original: "single type per file", at: "struct", in: "struct Timer {}\n", path: "Sources/Metrics/Metrics.swift")
+            )
+        }
+
+        @Test func `an existential parameter the upstream declares without any passes`() {
+            let text = """
+                extension System {
+                    static func bootstrap(_ factory: any Factory, validate: Bool) {}
+                    init(stream: any (TextOutputStream & Sendable), next: [any Factory]?, last: (any Factory)?) {}
+                }
+                """
+            for word in ["any Factory, validate", "any (TextOutputStream", "any Factory]?", "any Factory)?"] {
+                #expect(Self.passes(original: "existential parameter", at: word, in: text), "\(word)")
+            }
+        }
+
+        @Test func `an existential parameter the fork adds is found`() {
+            for member in [
+                "static func bootstrap(_ factory: any Factory) {}",
+                "static func bootstrap(_ factory: any Handler, validate: Bool) {}",
+                "static func bootstrap(_ factory: Factory, validate: any Factory) {}",
+                "static func own(_ factory: any Factory, validate: Bool) {}",
+            ] {
+                #expect(!Self.passes(original: "existential parameter", at: "any", in: "extension System {\n    \(member)\n}\n"), "\(member)")
+            }
+            let elsewhere = "extension Own {\n    static func bootstrap(_ factory: any Factory, validate: Bool) {}\n}\n"
+            #expect(!Self.passes(original: "existential parameter", at: "any", in: elsewhere))
+        }
+
+        @Test func `an override the upstream declares passes, and one of the fork's own is found`() {
+            let text = """
+                open class Text: Node {
+                    public override func copy(clone: Node) -> Node { super.copy(clone: clone) }
+                    open override func own() { super.own() }
+                    override func hidden() { super.hidden() }
+                }
+                """
+            #expect(Self.passes(original: "unneeded_override", at: "public override", in: text))
+            #expect(!Self.passes(original: "unneeded_override", at: "open override", in: text))
+            #expect(!Self.passes(original: "unneeded_override", at: "override func hidden", in: text))
+        }
+
+        @Test func `the spelling of Void in the upstream's declaration passes, and in the fork's own is found`() {
+            let text = """
+                open class Text: Node {
+                    public func each(_ body: (Int) -> ()) {}
+                    public func all(_ block: (Int) -> ()) {}
+                }
+                """
+            for rule in ["void_return", "ReturnVoidInsteadOfEmptyTuple"] {
+                #expect(Self.passes(original: rule, at: "()) {}\n    public func all", in: text))
+                #expect(!Self.passes(original: rule, at: "()) {}\n}", in: text))
+            }
+        }
+
         @Test func `an old name the upstream deprecates passes, and a rewrite of rule.codes is found`() {
             let kept = """
                 @available(*, deprecated, renamed: "Demand")

@@ -7,6 +7,37 @@
 
     extension Rule.Application.Sweep.Macos {
         @Suite struct Test {
+            @Test(.timeLimit(.minutes(1)))
+            func `fork-surface compares the checkouts as cloned, then lints copies, and exits with the comparison`() async throws {
+                let anchor = try File.Path.Temporary.deterministic(prefix: "rule-sweep-macos-tests", key: "", suffix: "")
+                let root = File.Directory(try File.Path.Temporary.sibling(of: anchor, prefix: "rule-sweep-macos-tests-"))
+                defer { Rule.Application.Sweep.remove("\(root)") }
+                for (surface, lint) in [(Swift.Int32(0), Swift.Int32(1)), (1, 0)] {
+                    var log = Rule.Application.Sweep.Macos.Log(work: "\(root)")
+                    var ran: [(program: [Swift.String], directory: Swift.String?)] = []
+                    let code = try await Rule.Application.Sweep.Macos.surface(
+                        of: [("rule-forks/a@main", "/src/a"), ("rule-forks/b", "/src/b")],
+                        rule: "rule",
+                        work: "\(root)",
+                        found: "\(root)",
+                        &log
+                    ) { program, directory in
+                        ran.append((program, directory))
+                        if program.contains("surface") { return (surface, "", "") }
+                        return (program.contains("lint") ? lint : 0, "", "")
+                    }
+
+                    #expect(code == surface)
+                    let compared = try #require(ran.firstIndex { $0.program.contains("surface") })
+                    #expect(ran[compared].program.suffix(2) == ["/src/a", "/src/b"])
+                    let linted = ran.indices.filter { ran[$0].program.contains("--fix") }
+                    #expect(linted.count == 2)
+                    #expect(linted.allSatisfy { $0 > compared })
+                    #expect(linted.compactMap { ran[$0].directory } == ["\(root)/lint/a", "\(root)/lint/b"])
+                    #expect(log.text.contains("lint --fix on rule-forks/a@main: exit \(lint)"))
+                }
+            }
+
             @Test
             func `the repositories of only are the words that are owner and name`() {
                 #expect(Rule.Application.Sweep.Macos.repositories("rule-codes/postgresql@main --traits PostgresNIO a/b") == ["rule-codes/postgresql", "a/b"])

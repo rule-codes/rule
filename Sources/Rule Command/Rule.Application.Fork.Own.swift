@@ -117,6 +117,18 @@
             of checkout: Swift.String,
             under directory: Swift.String = "Sources"
         ) throws(Rule::Rule.Error) -> [(path: Swift.String, text: Swift.String)] {
+            var files: [(path: Swift.String, text: Swift.String)] = []
+            for path in try paths(of: checkout, under: directory) {
+                let text = try Rule::Rule.Composition.text(at: try Rule.Application.Compose.path("\(checkout)/\(path)"))
+                files.append((path: path, text: text))
+            }
+            return files
+        }
+
+        static func paths(
+            of checkout: Swift.String,
+            under directory: Swift.String
+        ) throws(Rule::Rule.Error) -> [Swift.String] {
             let root = try Rule.Application.Compose.path(directory.isEmpty ? checkout : "\(checkout)/\(directory)")
             guard File(root).stat.isDirectory else { return [] }
             var paths: [Swift.String] = []
@@ -130,13 +142,9 @@
                 throw .filesystem("cannot list \(root): \(error)")
             }
             let prefix = "\(root)/"
-            var files: [(path: Swift.String, text: Swift.String)] = []
-            for path in paths.sorted() {
-                let text = try Rule::Rule.Composition.text(at: try Rule.Application.Compose.path(path))
-                let relative = path.hasPrefix(prefix) ? (directory.isEmpty ? "" : directory + "/") + path.dropFirst(prefix.count) : path
-                files.append((path: relative, text: text))
+            return paths.sorted().map { path in
+                path.hasPrefix(prefix) ? (directory.isEmpty ? "" : directory + "/") + path.dropFirst(prefix.count) : path
             }
-            return files
         }
     }
 #endif

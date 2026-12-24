@@ -256,7 +256,8 @@
                 try fetch(upstream, commit: baseline, to: directory)
                 defer { Rule.Application.Sweep.remove(directory) }
                 let files = try Rule.Application.Fork.Own.sources(of: directory)
-                return (standing.with(upstream: Rule::Rule.Source.Surface.upstream(of: files)), nil)
+                let paths = try Rule.Application.Fork.Own.paths(of: directory, under: "")
+                return (standing.with(upstream: Rule::Rule.Source.Surface.upstream(of: files, beside: paths)), nil)
             } catch {
                 let line = "rule codes lint: cannot read \(upstream) at \(baseline), so findings on its API count: \(error)"
                 return (standing, line)

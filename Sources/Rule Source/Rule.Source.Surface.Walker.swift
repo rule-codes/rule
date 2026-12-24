@@ -175,6 +175,16 @@
             decl.asProtocol((any NamedDeclSyntax).self)?.name.text ?? ""
         }
 
+        private static func groups(_ token: TokenSyntax) -> Swift.Bool {
+            guard token.tokenKind == .leftParen || token.tokenKind == .rightParen,
+                let tuple = token.parent?.as(TupleTypeSyntax.self), tuple.elements.count == 1, let only = tuple.elements.first,
+                only.firstName == nil, only.ellipsis == nil
+            else { return false }
+            var type = only.type
+            while let attributed = type.as(AttributedTypeSyntax.self) { type = attributed.baseType }
+            return !type.is(FunctionTypeSyntax.self)
+        }
+
         static func normalized(_ node: some SyntaxProtocol) -> Swift.String {
             var text = ""
             var glued = true
@@ -199,7 +209,7 @@
                 {
                     continue
                 }
-                if word == "any" || word == "sending" { continue }
+                if word == "any" || word == "sending" || Self.groups(token) { continue }
                 let glue = word == "." || word == "::"
                 if !glued, !glue { text += " " }
                 text += word

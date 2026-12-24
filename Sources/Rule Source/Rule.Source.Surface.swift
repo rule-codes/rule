@@ -9,9 +9,10 @@
 
     extension Rule.Source.Surface {
         package static func upstream(
-            of files: [(path: Swift.String, text: Swift.String)]
+            of files: [(path: Swift.String, text: Swift.String)],
+            beside paths: [Swift.String] = []
         ) -> Rule.Repository.Standing.Upstream {
-            var upstream = Rule.Repository.Standing.Upstream()
+            var upstream = Rule.Repository.Standing.Upstream(files: Swift.Set(files.map(\.path) + paths))
             var conformances = Conformances()
             for file in files {
                 let tree = Parser.parse(source: file.text)
@@ -20,6 +21,7 @@
                 conformances.read(Syntax(tree))
                 upstream.locks.formUnion(Locks(of: Syntax(tree)).owners)
                 upstream.requirements.formUnion(walker.requirements)
+                upstream.parameters.formUnion(Parameters(of: Syntax(tree)).keys)
                 for declaration in walker.declarations {
                     upstream.declarations.insert(declaration.key)
                     if !declaration.renames.isEmpty { upstream.renamed.insert(declaration.key) }
@@ -30,6 +32,24 @@
             }
             upstream.inherits = conformances.inherits
             return upstream
+        }
+
+        static func lost(
+            from before: [Swift.String],
+            to after: [Swift.String],
+            in upstream: Rule.Repository.Standing.Upstream
+        ) -> Swift.Set<Swift.String> {
+            func declared(_ texts: [Swift.String]) -> Swift.Set<Swift.String> {
+                var keys: Swift.Set<Swift.String> = []
+                for text in texts {
+                    var walker = Walker()
+                    walker.walk(Parser.parse(source: text).statements, in: .file)
+                    keys.formUnion(walker.declarations.map(\.key))
+                }
+                return keys
+            }
+            let kept = declared(before).intersection(upstream.declarations)
+            return kept.isEmpty ? [] : kept.subtracting(declared(after))
         }
 
         static func target(of path: Swift.String) -> Swift.String? {

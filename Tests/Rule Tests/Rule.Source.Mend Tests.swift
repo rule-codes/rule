@@ -89,9 +89,10 @@
         func mend(
             only: Swift.Set<Git.Path>? = nil,
             rules: Swift.Set<Swift.String> = [],
-            rounds: Swift.Int = 24
+            rounds: Swift.Int = 24,
+            standing: Rule.Repository.Standing? = nil
         ) async throws(Rule.Error) -> Rule.Source.Repaired {
-            try await Rule.Source.Application(process: process, linter: linter).mend(
+            try await Rule.Source.Application(process: process, standing: standing, linter: linter).mend(
                 subject: subject,
                 bundle: .rule,
                 paths: paths.compactMap(Git.Path.init(rawValue:)),
@@ -102,9 +103,20 @@
             )
         }
 
+        static let override = "    public override func copy(clone: Node) -> Node { super.copy(clone: clone) }\n"
+
         var process: Rule.Source.Engine.Process {
             .init { [self] executable, arguments, _, _ in
-                guard executable == preparation.lint.executable, arguments.contains("--fix") else {
+                func overriding(_ file: Swift.String) -> Swift.Bool {
+                    Fixture.readBytesIfPresent(file).map { Swift.String(decoding: $0, as: Swift.UTF8.self) }?.contains(Self.override) == true
+                }
+                if executable == preparation.lint.executable, !arguments.contains("--fix") {
+                    let found = arguments.filter { $0.hasSuffix(".swift") && overriding($0) }.flatMap { file in
+                        ["trailing_whitespace", "unneeded_override"].map { "{\"rule_id\": \"\($0)\", \"file\": \"\(file)\", \"line\": 1}" }
+                    }
+                    return .init(status: 0, output: "[\(found.joined(separator: ", "))]", diagnostics: "")
+                }
+                guard executable == preparation.lint.executable else {
                     return .init(status: 64, output: "", diagnostics: "unexpected command")
                 }
                 runs.corrected.withLock { rules in
@@ -115,8 +127,10 @@
                 for file in arguments where file.hasSuffix(".swift") {
                     guard let bytes = Fixture.readBytesIfPresent(file) else { continue }
                     let text = Swift.String(decoding: bytes, as: Swift.UTF8.self)
-                    guard text.contains("LOOSE") else { continue }
-                    let fixed = Fixture.replacingAll("LOOSE", with: "TIGHT", in: text)
+                    guard text.contains("LOOSE") || text.contains(Self.override) else { continue }
+                    var fixed = text
+                    if arguments.contains("trailing_whitespace") { fixed = Fixture.replacingAll("LOOSE", with: "TIGHT", in: fixed) }
+                    if arguments.contains("unneeded_override") { fixed = Fixture.replacingAll(Self.override, with: "", in: fixed) }
                     #expect(Fixture.createFile(file, contents: Swift.Array(fixed.utf8)))
                 }
                 return .init(status: 0, output: "", diagnostics: "")
@@ -316,6 +330,53 @@
         #expect(package.text("Sources/Clean.swift") == "let clean = 1\n")
         #expect(package.text("README.md") == "# Example\n")
         #expect(!Fixture.exists(Fixture.join(package.root, ".source/repair")))
+        package.remove()
+    }
+
+    private func fork(of files: [(path: Swift.String, text: Swift.String)]) -> Rule.Repository.Standing {
+        .init(kind: "fork", upstream: Rule.Source.Surface.upstream(of: files))
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func `mend renames no file of a fork's upstream, and renames the fork's own`() async throws {
+        let standing = fork(of: [(path: "Sources/Core/Wrong.swift", text: "public struct Wrong {}\n")])
+        let package = try Mended(files: [
+            "Sources/Core/Wrong.swift": "public struct Wrong {}\n",
+            "Sources/Own/Wrong.swift": "let own = 1\n",
+        ])
+
+        let repaired = try await package.mend(standing: standing)
+
+        #expect(repaired.moved == [.init(from: "Sources/Own/Wrong.swift", to: "Sources/Own/Right.swift")])
+        #expect(package.text("Sources/Core/Wrong.swift") == "public struct Wrong {}\n")
+        #expect(repaired.declined.map(\.file) == ["Sources/Core/Wrong.swift"])
+        package.remove()
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func `mend keeps an override of a fork's upstream, applies the other corrections, and removes the fork's own override`() async throws {
+        let kept = "public class Text: Node {\n\(Mended.override)}\n"
+        let own = "public class Own: Node {\n\(Mended.override)}\n"
+        let package = try Mended(files: ["Sources/Core/Text.swift": kept + "let l = \"LOOSE\"\n", "Sources/Core/Own.swift": own])
+
+        let repaired = try await package.mend(standing: fork(of: [(path: "Sources/Core/Text.swift", text: kept)]))
+
+        #expect(package.text("Sources/Core/Text.swift") == kept + "let l = \"TIGHT\"\n")
+        #expect(package.text("Sources/Core/Own.swift") == "public class Own: Node {\n}\n")
+        #expect(repaired.declined.map(\.file) == ["Sources/Core/Text.swift"])
+        #expect(repaired.declined.first?.reason.contains("'unneeded_override'") == true)
+        package.remove()
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func `mend removes an unneeded override in a repository of another class`() async throws {
+        let text = "public class Text: Node {\n\(Mended.override)}\n"
+        let package = try Mended(files: ["Sources/Core/Text.swift": text])
+        let upstream = Rule.Source.Surface.upstream(of: [(path: "Sources/Core/Text.swift", text: text)])
+
+        _ = try await package.mend(standing: .init(kind: "atom", upstream: upstream))
+
+        #expect(package.text("Sources/Core/Text.swift") == "public class Text: Node {\n}\n")
         package.remove()
     }
 

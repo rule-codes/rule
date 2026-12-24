@@ -37,7 +37,8 @@
                     built tests run N times in all, and each test that failed is named with its count; without it, \
                     a run whose exact inputs an earlier one beside --into measured takes that result), rule-source \
                     (rule codes ci -- source, strict, on --only) and fork-surface (rule codes fork surface on the forks \
-                    in --only, each given rule codes lint --fix first; nothing is pushed). Without --only, it reads \
+                    in --only, as pushed: its exit status is the task's. rule codes lint --fix then runs on a copy of each, \
+                    with a line of its own; nothing is pushed). Without --only, it reads \
                     inputs.only from the event file GITHUB_EVENT_PATH. A repository that git cannot read without a token \
                     is private: its name is masked in the log, PRIVATE=1 goes to GITHUB_ENV, only the counts are printed \
                     and nothing is written to --into. Otherwise --into gets summary.txt, the log (log-tail.txt for pkg, \
@@ -372,23 +373,56 @@
                     log.say("fork-surface needs only=owner/repo [owner/repo ...]")
                     return 2
                 }
-                var folders: [Swift.String] = []
+                var forks: [(value: Swift.String, folder: Swift.String)] = []
                 for value in values {
                     let name = Swift.String(value.prefix { $0 != "@" }.drop { $0 != "/" }.dropFirst())
                     let folder = "\(work)/src/\(name)"
                     guard try await clone(value, into: folder, &log) else { return 2 }
-                    let lint = await Self.spawn([rule, "codes", "lint", "--fix"], in: folder)
-                    try Rule.Application.Compose.write(lint.out + lint.err, at: "\(found)/lint-\(name).txt")
-                    let changed = await Self.spawn(["/usr/bin/env", "git", "-C", folder, "status", "--short"]).out.split(separator: "\n").count
-                    log.say("lint --fix on \(value): exit \(lint.code), \(changed) files changed")
-                    folders.append(folder)
+                    forks.append((value, folder))
                 }
-                let surface = await Self.spawn([rule, "codes", "fork", "surface", "--work", "\(work)/surface", "--output", "\(found)/surface.jsonl"] + folders)
-                try Rule.Application.Compose.write(surface.out + surface.err, at: "\(found)/surface.txt")
-                log.say(surface.out + surface.err)
-                log.say("rule codes fork surface exit \(surface.code)")
-                return surface.code
+                return try await Self.surface(of: forks, rule: rule, work: work, found: found, &log) { await Self.spawn($0, in: $1) }
             }
+        }
+
+        static func surface(
+            of forks: [(value: Swift.String, folder: Swift.String)],
+            rule: Swift.String,
+            work: Swift.String,
+            found: Swift.String,
+            _ log: inout Log,
+            spawn: ([Swift.String], Swift.String?) async -> (code: Swift.Int32, out: Swift.String, err: Swift.String)
+        ) async throws(Rule::Rule.Error) -> Swift.Int32 {
+            try Rule.Application.Compose.make("\(work)/lint")
+            var copies: [(value: Swift.String, name: Swift.String, folder: Swift.String)] = []
+            for fork in forks {
+                let name = Swift.String(fork.folder.split(separator: "/").last ?? "")
+                let copy = "\(work)/lint/\(name)"
+                Rule.Application.Sweep.remove(copy)
+                let copied = await spawn(["/bin/cp", "-R", fork.folder, copy], nil)
+                if copied.code == 0 {
+                    copies.append((fork.value, name, copy))
+                } else {
+                    log.say("lint --fix on \(fork.value): not run, the checkout could not be copied: \(copied.err)")
+                }
+            }
+            let surface = await spawn(
+                [rule, "codes", "fork", "surface", "--work", "\(work)/surface", "--output", "\(found)/surface.jsonl"] + forks.map(\.folder),
+                nil
+            )
+            try Rule.Application.Compose.write(surface.out + surface.err, at: "\(found)/surface.txt")
+            log.say(surface.out + surface.err)
+            log.say("rule codes fork surface exit \(surface.code)")
+            for copy in copies {
+                let lint = await spawn([rule, "codes", "lint", "--fix"], copy.folder)
+                let changed = await spawn(["/usr/bin/env", "git", "-C", copy.folder, "status", "--short"], nil).out.split(separator: "\n").count
+                log.say("lint --fix on \(copy.value): exit \(lint.code), \(changed) files changed in a copy")
+                do throws(Rule::Rule.Error) {
+                    try Rule.Application.Compose.write(lint.out + lint.err, at: "\(found)/lint-\(copy.name).txt")
+                } catch {
+                    log.say("lint --fix on \(copy.value): its output was not kept: \(error)")
+                }
+            }
+            return surface.code
         }
 
         private func clone(_ value: Swift.String, into folder: Swift.String, _ log: inout Log) async throws(Rule::Rule.Error) -> Swift.Bool {

@@ -164,7 +164,7 @@
                     throw .process("swift-linter returned no measurement of the staged repair")
                 }
                 let findings: [Rule::Rule.Source.Finding]
-                switch measurement.verdict {
+                switch passing([measurement], root: prefix).first?.verdict ?? measurement.verdict {
                 case .clean, .notRequested: findings = []
                 case .findings(let found): findings = found
 
@@ -274,6 +274,11 @@
                         declined[file] = Self.unparsed(rule: evidence.rule.token, file: broken)
                         continue
                     }
+                    if let reason = refusal(of: changes, in: state, rule: evidence.rule.token) {
+                        refused.insert(identity)
+                        declined[file] = reason
+                        continue
+                    }
                     guard touched.isDisjoint(with: changes.keys) else { continue }
                     touched.formUnion(changes.keys)
                     var snapshot: [Swift.String: [Swift.UInt8]?] = [:]
@@ -314,23 +319,28 @@
                     engine.environment
                 )
                 let correcting = Self.rules(in: found.output, prefix: prefix)
-                let corrected = await process.run(
-                    engine.executable,
-                    [
-                        "lint", "--fix", "--quiet", "--no-cache", "--silence-deprecation-warnings",
-                        "--config", engine.configuration.path.description,
-                    ]
-                        + correctable.flatMap { ["--only-rule", $0.token] }
-                        + governed.map { prefix + $0 },
-                    scratch.description,
-                    engine.environment
-                )
+                let corrected = await correct(correctable.map(\.token), in: governed.map { prefix + $0 }, under: scratch, with: engine)
                 if corrected.status == 0 {
                     for path in governed {
-                        guard case .success(let contents) = staged.read(path), state[path] != contents else {
+                        guard case .success(var contents) = staged.read(path), state[path] != contents else {
                             continue
                         }
-                        let tokens = correcting[path] ?? []
+                        var tokens = correcting[path] ?? []
+                        if changes(state[path], to: contents) {
+                            let single = try await correct(
+                                tokens,
+                                from: state[path] ?? [],
+                                at: try Self.tracked(path),
+                                staged: staged,
+                                prefix: prefix,
+                                under: scratch,
+                                with: engine
+                            )
+                            declined[path] = Self.kept(rule: tokens.filter { !single.tokens.contains($0) }.joined(separator: ", "))
+                            contents = single.contents
+                            tokens = single.tokens
+                            guard state[path] != contents else { continue }
+                        }
                         if !Self.parses(contents), state[path].map(Self.parses) ?? true {
                             try Self.stage(state[path], at: path, in: staged)
                             declined[path] = Self.unparsed(
@@ -450,6 +460,69 @@
                 declined: refusals,
                 repairs: repairs.filter { written.contains($0.file.description) }
             )
+        }
+    }
+
+    extension Rule.Source.Application {
+        private func correct(
+            _ rules: [Swift.String],
+            in files: [Swift.String],
+            under scratch: File.Directory,
+            with engine: Rule::Rule.Source.Profile.Engine
+        ) async -> Rule::Rule.Source.Engine.Process.Result {
+            await process.run(
+                engine.executable,
+                [
+                    "lint", "--fix", "--quiet", "--no-cache", "--silence-deprecation-warnings",
+                    "--config", engine.configuration.path.description,
+                ]
+                    + rules.flatMap { ["--only-rule", $0] }
+                    + files,
+                scratch.description,
+                engine.environment
+            )
+        }
+
+        private func correct(
+            _ rules: [Swift.String],
+            from original: [Swift.UInt8],
+            at path: Git.Path,
+            staged: Rule::Rule.Source.Repair.Disk,
+            prefix: Swift.String,
+            under scratch: File.Directory,
+            with engine: Rule::Rule.Source.Profile.Engine
+        ) async throws(Rule.Error) -> (contents: [Swift.UInt8], tokens: [Swift.String]) {
+            var kept = original
+            var tokens: [Swift.String] = []
+            try Self.stage(kept, at: path.description, in: staged)
+            for rule in rules {
+                let corrected = await correct([rule], in: [prefix + path.description], under: scratch, with: engine)
+                guard corrected.status == 0, case .success(let contents) = staged.read(path.description), !changes(original, to: contents) else {
+                    try Self.stage(kept, at: path.description, in: staged)
+                    continue
+                }
+                kept = contents
+                tokens.append(rule)
+            }
+            return (kept, tokens)
+        }
+
+        private func refusal(
+            of changes: [Swift.String: [Swift.UInt8]?],
+            in state: [Swift.String: [Swift.UInt8]],
+            rule: Swift.String
+        ) -> Swift.String? {
+            guard let upstream else { return nil }
+            if let gone = changes.filter({ $0.value == nil }).keys.sorted().first(where: upstream.files.contains) {
+                return "the repair of '\(rule)' would take \(gone) away, a file of the fork's upstream, and was not applied"
+            }
+            func text(_ bytes: [Swift.UInt8]) -> Swift.String { Swift.String(decoding: bytes, as: Swift.UTF8.self) }
+            let lost = Rule.Source.Surface.lost(
+                from: changes.keys.compactMap { state[$0].map(text) },
+                to: changes.values.compactMap { $0.map(text) },
+                in: upstream
+            )
+            return lost.isEmpty ? nil : Self.kept(rule: rule)
         }
     }
 

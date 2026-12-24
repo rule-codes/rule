@@ -28,10 +28,16 @@
     extension Rule.Source.Surface.Page {
         static let importing: Swift.Set<Swift.String> = ["foundation import", "platform framework import"]
         static let inheriting: Swift.Set<Swift.String> = ["foundation import"]
-        static let filing: Swift.Set<Swift.String> = ["extension file naming"]
+        static let filing: Swift.Set<Swift.String> = [
+            "bare file name", "extension file naming", "file name nested path", "test file suffix",
+        ]
         static let witnessing: Swift.Set<Swift.String> = ["existential parameter"]
         static let locking: Swift.Set<Swift.String> = ["legacy lock", "nonstandard lock"]
         static let yielding: Swift.Set<Swift.String> = ["task sleep"]
+        static let overriding: Swift.Set<Swift.String> = ["unneeded_override"]
+        static let spelling: Swift.Set<Swift.String> = [
+            "NoVoidReturnOnFunctionSignature", "ReturnVoidInsteadOfEmptyTuple", "redundant_void_return", "syntactic_sugar", "void_return",
+        ]
 
         package func passes(
             rule: Swift.String,
@@ -39,16 +45,18 @@
             column: Swift.Int,
             in upstream: Rule.Repository.Standing.Upstream
         ) -> Swift.Bool {
-            guard line > 0, column > 0, !Self.filing.contains(rule) else { return false }
+            if Self.filing.contains(rule) { return upstream.files.contains(converter.location(for: tree.position).file) }
+            guard line > 0, column > 0 else { return false }
             if rule == "empty target" { return target.map(upstream.targets.contains) ?? false }
             let position = converter.position(ofLine: line, column: column)
             if Self.locking.contains(rule), let owner = locks.site(at: position) {
                 return owner.map(upstream.locks.contains) ?? false
             }
+            if Self.overriding.contains(rule) { return overrides(at: position, in: upstream) }
             guard Self.importing.contains(rule) else {
                 if walker.declarations.contains(where: { $0.passes(at: position, in: upstream) }) { return true }
                 if Self.yielding.contains(rule) { return yields(at: position, in: upstream) }
-                return Self.witnessing.contains(rule) && witnesses(at: position, in: upstream)
+                return Self.witnessing.contains(rule) && (declares(at: position, in: upstream) || witnesses(at: position, in: upstream))
             }
             let imported = walker.imports.first { Rule.Source.Surface.Declaration.holds($0.node, position) }
             guard let imported, imported.exposed || Self.inheriting.contains(rule), let target else { return false }
@@ -67,6 +75,22 @@
             else { return false }
             let signature = Syntax(function.signature)
             return walker.declarations.contains { $0.parts.contains(signature) && upstream.declarations.contains($0.key) }
+        }
+
+        private func overrides(at position: AbsolutePosition, in upstream: Rule.Repository.Standing.Upstream) -> Swift.Bool {
+            guard let token = tree.token(at: position),
+                let function = sequence(first: Syntax(token), next: \.parent).lazy.compactMap({ $0.as(FunctionDeclSyntax.self) }).first
+            else { return false }
+            let signature = Syntax(function.signature)
+            return walker.declarations.contains { $0.parts.contains(signature) && upstream.declarations.contains($0.key) }
+        }
+
+        private func declares(at position: AbsolutePosition, in upstream: Rule.Repository.Standing.Upstream) -> Swift.Bool {
+            guard let token = tree.token(at: position),
+                let parameter = sequence(first: Syntax(token), next: \.parent).lazy.compactMap({ $0.as(FunctionParameterSyntax.self) }).first,
+                let key = Rule.Source.Surface.Parameters.key(of: parameter)
+            else { return false }
+            return upstream.parameters.contains(key)
         }
 
         private func witnesses(at position: AbsolutePosition, in upstream: Rule.Repository.Standing.Upstream) -> Swift.Bool {

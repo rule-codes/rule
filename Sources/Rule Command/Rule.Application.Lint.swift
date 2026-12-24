@@ -105,9 +105,14 @@
                     In a fork a finding is not counted when only the upstream's public API causes it: it sits on the \
                     parameters, types, generics, conformances or deprecated old name of a public declaration that the \
                     upstream has too at the baseline the inventory states, on a public import that the upstream's target \
-                    has too, on any import of a Foundation module that the upstream's target has too, it is a \
+                    has too, on any import of a Foundation module that the upstream's target has too, it is on the name of a \
+                    file that the upstream has at the same path, on an existential parameter that the upstream declares with \
+                    the same protocol, with or without `any`, on an override that only calls super and that the upstream \
+                    declares, or on the spelling of `Void` or a shorthand type in the upstream's public declaration, it is a \
                     `Task.yield` in the body of a public function of that kind whose name says that it yields, or it is \
-                    an empty target that the upstream has. \
+                    an empty target that the upstream has. There --fix takes no file of the upstream away and neither \
+                    removes nor changes a public declaration of the upstream; a repair that would is not applied, and a line \
+                    names it. \
                     Target growth is judged too, with --changed and without: the non-blank lines of Swift in each \
                     target under `Sources`, test support aside, against where the branch left origin/main. A target \
                     that grew by more than \(Growth.Allowance.push.lines) lines is an error in rule-works and in \

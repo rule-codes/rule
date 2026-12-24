@@ -177,6 +177,10 @@
                 proposed[path] = nil
                 declined[path.description] = Self.unparsed(rule: "swift-format", file: path.description)
             }
+            for (path, replacement) in proposed where changes(originals[path], to: replacement) {
+                proposed[path] = nil
+                declined[path.description] = Self.kept(rule: "swift-format")
+            }
             guard !proposed.isEmpty else {
                 return .init(rewritten: [], declined: declined.map { .init(file: $0.key, reason: $0.value) })
             }
@@ -1127,22 +1131,43 @@
     }
 
     extension Rule.Source.Application {
+        var upstream: Rule.Repository.Standing.Upstream? {
+            guard let standing, standing.fork else { return nil }
+            return standing.upstream
+        }
+
+        func changes(_ before: [Swift.UInt8]?, to after: [Swift.UInt8]) -> Swift.Bool {
+            guard let upstream, let before else { return false }
+            return !Rule.Source.Surface.lost(
+                from: [Swift.String(decoding: before, as: Swift.UTF8.self)],
+                to: [Swift.String(decoding: after, as: Swift.UTF8.self)],
+                in: upstream
+            ).isEmpty
+        }
+
+        static func kept(rule: Swift.String) -> Swift.String {
+            "the repair of '\(rule)' would remove or change a public declaration of the fork's upstream and was not applied"
+        }
+
         package func passing(
             _ measurements: [Rule.Source.Measurement],
             root: Swift.String
         ) -> [Rule.Source.Measurement] {
-            guard let standing, standing.fork, let upstream = standing.upstream else { return measurements }
+            guard let upstream else { return measurements }
             var pages: [Swift.String: Rule.Source.Surface.Page] = [:]
             return measurements.map { measurement in
-                guard measurement.engine.token == "swift-linter" else { return measurement }
+                let own = measurement.engine.token == "swift-linter"
                 return measurement.suppressing { finding in
+                    let rule = measurement.engine.token == "swift-format" ? finding.diagnostic.identifier : finding.rule.token
+                    guard own || Rule.Source.Surface.Page.overriding.contains(rule) || Rule.Source.Surface.Page.spelling.contains(rule)
+                    else { return false }
                     let location = finding.diagnostic.location
                     let path = location.file.path?.string ?? location.file.id
                     let relative = path.hasPrefix(root) ? Swift.String(path.dropFirst(root.count)) : path
                     guard let page = pages[relative] ?? Rule.Source.Surface.Page.read(relative, at: root) else { return false }
                     pages[relative] = page
                     return page.passes(
-                        rule: finding.rule.token,
+                        rule: rule,
                         line: Swift.Int(location.line.underlying),
                         column: Swift.Int(clamping: location.column.underlying),
                         in: upstream
