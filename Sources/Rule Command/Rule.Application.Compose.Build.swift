@@ -28,6 +28,7 @@
             if weighed { _ = try await weights(in: directory) }
             for round in 1...rounds {
                 let kept = build.kept(members)
+                guard !kept.isEmpty else { return build }
                 let composition = try Rule::Rule.Composition(
                     kept,
                     traits: defaults ? .defaults : .declared,
