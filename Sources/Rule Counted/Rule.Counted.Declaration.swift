@@ -20,6 +20,7 @@
             package let unpacked: Swift.Bool
             package var condition: Swift.String?
             package var module: Swift.String?
+            package var isGated = false
 
             package init(
                 kind: Kind,
@@ -58,6 +59,30 @@
     }
 
     extension Rule.Counted.Declaration {
+        func taking(_ parameters: [Rule.Counted.Parameter]) -> Self {
+            var copy = Self(
+                kind: kind,
+                owner: owner,
+                name: name,
+                parameters: parameters,
+                result: result,
+                isOfClass: isOfClass,
+                stored: stored,
+                throwing: throwing,
+                failable: failable,
+                generics: generics,
+                requirements: requirements,
+                refusal: refusal,
+                isMutating: isMutating,
+                isAsync: isAsync,
+                unpacked: unpacked
+            )
+            copy.condition = condition
+            copy.module = module
+            copy.isGated = isGated
+            return copy
+        }
+
         package static func isPlatform(_ condition: Swift.String) -> Swift.Bool {
             isPlatform(condition, literals: false)
         }

@@ -84,8 +84,10 @@
 
         package static func known(in text: Swift.String, module: Swift.String, traits: Swift.Set<Swift.String> = []) -> Self {
             var types = Rule.Counted.types(in: text)
+            let ungated = Swift.Set(Rule.Counted.declarations(in: text))
             types.declarations = Rule.Counted.declarations(in: text, traits: traits).map { declaration in
                 var declaration = declaration
+                declaration.isGated = !ungated.contains(declaration)
                 declaration.module = module
                 return declaration
             }

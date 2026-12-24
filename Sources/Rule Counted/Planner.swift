@@ -318,7 +318,7 @@
 
         mutating func call(for declaration: Rule.Counted.Declaration) -> Swift.Result<Written, Rule.Counted.Refusal> {
             let binding: Binding
-            let opened = opened(declaration)
+            let opened = opened(distinguished(closed(declaration)))
             switch bind(opened) {
             case .success(let bound): binding = bound
             case .failure(let reason): return .failure(.init(declaration: entry(declaration), reason: reason.text))
@@ -405,7 +405,7 @@
             var uses: [Swift.String] = []
             var arguments: [Swift.String] = []
             var setup: [Swift.String] = []
-            for parameter in parameters where !parameter.defaulted {
+            for (position, parameter) in parameters.enumerated() where !parameter.defaulted || Self.isPassed(at: position, of: parameters) {
                 let label = labeled ? parameter.label.map { "\($0): " } ?? "" : ""
                 if let closure = parameter.closure {
                     let result = rewrite(closure.result)
@@ -447,6 +447,44 @@
             return (arguments, uses, setup)
         }
 
+        static func isPassed(at position: Swift.Int, of parameters: [Rule.Counted.Parameter]) -> Swift.Bool {
+            guard parameters[position].label == nil else { return false }
+            let next = parameters[(position + 1)...].first { !$0.defaulted }
+            return next.map { $0.label == nil } ?? false
+        }
+
+        func closed(_ declaration: Rule.Counted.Declaration) -> Rule.Counted.Declaration {
+            let generics = declaration.generics + (declaration.owner.map { frame(of: $0).components.flatMap(\.parameters) } ?? [])
+            let parameters = declaration.parameters.map { parameter in
+                guard parameter.defaulted, let result = parameter.closure?.result, result.hasSuffix("?"),
+                    generics.contains(Swift.String(result.dropLast()))
+                else { return parameter }
+                return .init(label: parameter.label, type: parameter.type, defaulted: false, closure: parameter.closure, isInout: parameter.isInout)
+            }
+            return parameters == declaration.parameters ? declaration : declaration.taking(parameters)
+        }
+
+        func distinguished(_ declaration: Rule.Counted.Declaration) -> Rule.Counted.Declaration {
+            guard [.initializer, .staticFunction, .instanceFunction, .freeFunction].contains(declaration.kind) else { return declaration }
+            let owner = declaration.owner.map { types.canonical(Planner.key(of: $0)) } ?? ""
+            let labels = declaration.parameters.map { $0.label ?? "_" }
+            let required = declaration.parameters.filter { !$0.defaulted }.map { $0.label ?? "_" }
+            let rivals = (sources[owner] ?? []).filter { other in
+                other.kind == declaration.kind && other.name == declaration.name
+                    && other.parameters.filter { !$0.defaulted }.map { $0.label ?? "_" } == required
+                    && other.parameters.map { $0.label ?? "_" } != labels
+            }
+            var unsettled = rivals.map { Swift.Set($0.parameters.map { $0.label ?? "_" }) }
+            var parameters = declaration.parameters
+            for position in parameters.indices where parameters[position].defaulted {
+                let parameter = parameters[position]
+                guard let label = parameter.label, unsettled.contains(where: { !$0.contains(label) }) else { continue }
+                unsettled.removeAll { !$0.contains(label) }
+                parameters[position] = .init(label: label, type: parameter.type, defaulted: false, isInout: parameter.isInout)
+            }
+            return parameters == declaration.parameters ? declaration : declaration.taking(parameters)
+        }
+
         mutating func value(probing type: Swift.String) -> Swift.String? {
             let saved = (values, made)
             defer { (values, made) = saved }
@@ -466,6 +504,11 @@
             let standard = owner.hasPrefix("Swift::") || owner.hasPrefix("Swift.") || shapes[normalized] == nil
             if Rule.Counted.Standard.protocols.contains(normalized), standard {
                 return (components: [], requirements: [.init(subject: "Self", protocols: [normalized])], protocolName: normalized)
+            }
+            let (base, arguments) = Planner.stripped(normalized)
+            if let primaries = Rule.Counted.Standard.primaries[base], primaries.count == arguments.count, shapes[base] == nil {
+                let same = Swift.zip(primaries, arguments).map { Rule.Counted.Requirement(subject: "Self.\($0)", same: $1.trimmed) }
+                return (components: [], requirements: [.init(subject: "Self", protocols: [base])] + same, protocolName: base)
             }
             if let own = resolve(protocol: owner, from: nil), types.protocols[own] != nil {
                 return (components: [], requirements: [.init(subject: "Self", protocols: [own])], protocolName: own)
@@ -1079,7 +1122,7 @@
                 enclosing.removeLast()
             }
             return substitute(type, bases: true) { path in
-                guard !path.contains("::"), let first = path.split(separator: ".").first.map(Swift.String.init) else { return nil }
+                guard !path.contains("::"), let first = path.split(separator: ".").first.map(Swift.String.init), first != "Swift" else { return nil }
                 for candidate in candidates {
                     if aliases[Rule.Counted.plain("\(candidate.plain).\(first)")] != nil { return "\(candidate.plain).\(path)" }
                     if declared.contains(Rule.Counted.plain("\(candidate.plain).\(path)")), Planner.ambiguous(path, among: declared) {
@@ -1145,7 +1188,9 @@
                 + usable.filter { $0.kind == .initializer }
                 + usable.filter { $0.kind == .staticFunction && $0.result.map { own(Planner.key(of: $0)) == full } == true }
             let foreign = known.contains(full) || renamed.contains(full)
-            for declaration in ordered {
+            let shared = inherited
+            let preferred = ordered.partitioned { $0.kind != .enumCase || !$0.parameters.isEmpty || !shared.contains($0.name) }
+            for declaration in preferred.partitioned(first: { !$0.isGated }) {
                 let rewrite = rewriting(declaration, binding: binding)
                 guard let (list, uses, _) = self.arguments(for: declaration.parameters, rewrite: rewrite, depth: depth + 1, avoiding: full) else { continue }
                 let joined = list.joined(separator: ", ")
@@ -1218,6 +1263,13 @@
                 holds(declaration.requirements.flatMap { resolved($0, from: owner) }, binding: binding)
             else { return nil }
             return binding
+        }
+
+        var inherited: Swift.Set<Swift.String> {
+            Swift.Set(
+                sources.filter { types.protocols[$0.key] != nil }.values.joined()
+                    .filter { $0.kind == .staticProperty }.map(\.name)
+            )
         }
 
         var lenders: [Swift.String: [Rule.Counted.Declaration]] {

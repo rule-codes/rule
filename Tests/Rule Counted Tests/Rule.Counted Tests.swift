@@ -681,6 +681,125 @@
         }
 
         @Test
+        func `a type written in the Swift module is not taken for one the package nests`() {
+            let calls = Self.calls(
+                """
+                public enum Web { public struct String { public init() {} } }
+                public enum Sheet { public struct String {} }
+                extension Web {
+                    public struct Ident {
+                        public init(_ value: Swift.String) {}
+                        public static func make(_ value: Swift.String) -> Int { 0 }
+                    }
+                }
+                """
+            )
+            #expect(calls["Web.Ident.make(_:)"]?.contains("Web.Swift") == false)
+            #expect(calls["Web.Ident.init(_:)"]?.contains("Web.Swift") == false)
+        }
+
+        @Test
+        func `a case whose name a protocol's static property also has is not used to make a value`() {
+            let source = """
+                public protocol Global {}
+                extension Global { public static var initial: Self { fatalError() } }
+                public enum Flex: Global {
+                    case initial
+                    case auto
+                }
+                public func read(_ value: Flex) -> Int { 0 }
+                """
+            let plan = Rule.Counted.plan(Rule.Counted.declarations(in: source), types: Rule.Counted.types(in: source))
+            #expect(plan.values.contains { $0.expression == "Flex.auto" })
+            #expect(!plan.values.contains { $0.expression == "Flex.initial" })
+        }
+
+        @Test
+        func `a defaulted argument without a label is passed when an unlabeled one follows`() {
+            let calls = Self.calls(
+                """
+                public enum Sheet {
+                    public static func layer(_ name: Int = 0, _ rules: () -> Int) -> Int { 0 }
+                }
+                """
+            )
+            #expect(calls["Sheet.layer(_:_:)"]?.contains("layer(Self.") == true)
+        }
+
+        @Test
+        func `an overload whose required arguments read as another's passes a defaulted one of its own`() {
+            let calls = Self.calls(
+                """
+                public struct Frame {
+                    public init() {}
+                    public func margin(block: Int? = nil, inline: Int? = nil) -> Int { 0 }
+                    public func margin(start: Int? = nil, end: Int? = nil) -> Int { 0 }
+                }
+                """
+            )
+            #expect(calls["Frame.margin(block:inline:)"]?.contains("margin(block: ") == true)
+            #expect(calls["Frame.margin(start:end:)"]?.contains("margin(start: ") == true)
+        }
+
+        @Test
+        func `an overload with no label of its own passes the defaulted ones that tell it from each rival`() {
+            let calls = Self.calls(
+                """
+                public struct Frame {
+                    public init() {}
+                    public func inset(top: Int? = nil, horizontal: Int? = nil) -> Int { 0 }
+                    public func inset(top: Int? = nil, leading: Int? = nil) -> Int { 0 }
+                    public func inset(vertical: Int? = nil, horizontal: Int? = nil) -> Int { 0 }
+                }
+                """
+            )
+            let call = calls["Frame.inset(top:horizontal:)"]
+            #expect(call?.contains("inset(top: ") == true)
+            #expect(call?.contains(", horizontal: ") == true)
+        }
+
+        @Test
+        func `a member of a standard protocol extended for one element is called on a collection of it`() {
+            let calls = Self.calls(
+                """
+                extension RangeReplaceableCollection<UInt8> {
+                    public init(flag: Bool) { self.init() }
+                }
+                """
+            )
+            #expect(calls["RangeReplaceableCollection<UInt8>.init(flag:)"]?.contains("Array<UInt8>(flag: ") == true)
+        }
+
+        @Test
+        func `a defaulted closure that answers an optional of a generic parameter is passed`() {
+            let calls = Self.calls(
+                """
+                public struct Box<Content> {
+                    public init(tag: Int, content: () -> Content? = { Never?.none }) {}
+                }
+                """
+            )
+            #expect(calls.values.contains { $0.contains("content: {") })
+        }
+
+        @Test
+        func `a value of a dependency's type is made by an initializer no trait gates`() {
+            let dependency = """
+                public struct Address {
+                    #if Coder
+                        public init(scheme: Int) {}
+                    #endif
+                    public init(unchecked value: String) {}
+                }
+                """
+            var types = Rule.Counted.types(in: "")
+            types.merge(.known(in: dependency, module: "Web", traits: ["Coder"]))
+            let plan = Rule.Counted.plan(Rule.Counted.declarations(in: "public func read(_ address: Address) -> Int { 0 }"), types: types)
+            #expect(plan.values.contains { $0.expression.hasPrefix("Address(unchecked: ") })
+            #expect(!plan.values.contains { $0.expression.hasPrefix("Address(scheme: ") })
+        }
+
+        @Test
         func `a protocol written with its primary associated types is matched with them`() {
             let calls = Self.calls(
                 """
