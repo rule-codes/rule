@@ -18,6 +18,7 @@
                 var walker = Walker()
                 walker.walk(tree.statements, in: .file)
                 conformances.read(Syntax(tree))
+                upstream.locks.formUnion(Locks(of: Syntax(tree)).owners)
                 upstream.requirements.formUnion(walker.requirements)
                 for declaration in walker.declarations {
                     upstream.declarations.insert(declaration.key)

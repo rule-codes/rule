@@ -6,8 +6,7 @@
             Self(
                 "nonstandard lock",
                 statement: "a kept lock that owns its value is the standard library's `Mutex`.",
-                reason: "Store `Mutex<Value>` here; write `Lock<Value>` only in a package that must build on Embedded. An "
-                    + "`NSRecursiveLock` is passed over: its holder takes it again, which `Mutex` cannot.",
+                reason: "Store `Mutex<Value>` here; write `Lock<Value>` only in a package that must build on Embedded.",
                 basis: .judgement(nil),
                 fix: nil,
                 cases: [
@@ -18,6 +17,11 @@
                             + "that."
                     ),
                     .init(
+                        "recursive lock",
+                        "this lock is recursive, so its holder can take it again and a nested write is lost. `Mutex` cannot be taken twice by "
+                            + "its holder: take the lock once and pass the value on, or make the value with no lock held."
+                    ),
+                    .init(
                         "box",
                         "this generic class only boxes a lock. A lock that several owners share sits inside the class they share: "
                             + "store `Mutex<Value>` in that class and remove this one."
@@ -25,8 +29,9 @@
                 ],
                 applies: .always,
                 check: .detector(
-                    sees: "a kept async mutex, Foundation lock or one-permit dispatch semaphore, and a generic class that only boxes a "
-                        + "lock; `Mutex`, `Lock`, `NSRecursiveLock` and locals are passed over",
+                    sees: "a kept async mutex, Foundation lock, recursive lock or one-permit dispatch semaphore, and a generic class that "
+                        + "only boxes a lock; `Mutex`, `Lock`, locals and, in a fork, a recursive lock of a type whose upstream type "
+                        + "stores one are passed over",
                     repair: .cheap
                 ),
                 examples: [
@@ -45,7 +50,7 @@
                         at: "Sources/Concurrency Consumer/Cache.swift",
                         "final class Cache { let gate = DispatchSemaphore(value: 1) }"
                     ),
-                    .passes(
+                    .breach(
                         "recursive lock",
                         at: "Sources/Concurrency Consumer/Cache.swift",
                         "final class Cache { let lock = NSRecursiveLock() }"

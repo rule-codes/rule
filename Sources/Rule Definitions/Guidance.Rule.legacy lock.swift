@@ -12,15 +12,21 @@
                 fix: nil,
                 cases: [
                     .init(
+                        "recursive lock",
+                        "this lock is recursive, so its holder can take it again and a nested write is lost. `Mutex` cannot be taken twice by "
+                            + "its holder: take the lock once and pass the value on, or make the value with no lock held."
+                    ),
+                    .init(
                         "void lock",
                         "a `Mutex<Void>` or `Lock<Void>` beside a stored `var` is a bare lock: it guards code, not data. Move the "
                             + "`var` into the lock's value (`Lock<State>`, `Mutex<State>`), or make the type an actor."
-                    )
+                    ),
                 ],
                 applies: .always,
                 check: .detector(
                     sees: "in `Sources/`, a Foundation or C lock made or typed, a one-permit dispatch semaphore, a `Mutex<Void>` or "
-                        + "`Lock<Void>` beside a stored `var`, and a serial queue used with `sync`; a test support folder is passed over",
+                        + "`Lock<Void>` beside a stored `var`, and a serial queue used with `sync`; a test support folder and, in a fork, "
+                        + "a recursive lock of a type whose upstream type stores one are passed over",
                     repair: .cheap
                 ),
                 examples: [
@@ -28,6 +34,11 @@
                         "NSLock",
                         at: "Sources/Concurrency Consumer/Cache.swift",
                         "final class Cache { let lock = NSLock() }"
+                    ),
+                    .breach(
+                        "recursive lock",
+                        at: "Sources/Concurrency Consumer/Recursive.swift",
+                        "final class Cache { let lock = NSRecursiveLock() }"
                     ),
                     .breach(
                         "unfair lock",

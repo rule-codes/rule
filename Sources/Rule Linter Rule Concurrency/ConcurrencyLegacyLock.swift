@@ -9,7 +9,9 @@
         public static let `legacy lock` = Lint.Rule(.`legacy lock`, suppression: .next) { source in
             guard concurrencyIsSourceFile(source.file.name.id) else { return [] }
             return ConcurrencyLegacyLock.findings(in: source.tree).map { finding in
-                finding.voidLock ? Lint.Rule.Site(at: finding.position, case: "void lock") : Lint.Rule.Site(at: finding.position)
+                if finding.voidLock { return Lint.Rule.Site(at: finding.position, case: "void lock") }
+                if finding.recursive { return Lint.Rule.Site(at: finding.position, case: "recursive lock") }
+                return Lint.Rule.Site(at: finding.position)
             }
         }
     }
@@ -17,7 +19,8 @@
     internal enum ConcurrencyLegacyLock {
         struct Finding {
             let position: AbsolutePosition
-            let voidLock: Swift::Bool
+            var voidLock: Swift::Bool = false
+            var recursive: Swift::Bool = false
         }
 
         static func findings(in tree: SourceFileSyntax) -> [Finding] {
@@ -41,7 +44,7 @@
 
         private static func findings(_ node: FunctionCallExprSyntax) -> [Finding] {
             guard Self.isLegacy(node) else { return [] }
-            return [Finding(position: node.positionAfterSkippingLeadingTrivia, voidLock: false)]
+            return [Finding(position: node.positionAfterSkippingLeadingTrivia, recursive: calleeName(node) == "NSRecursiveLock")]
         }
 
         private static func findings(_ node: PatternBindingSyntax) -> [Finding] {
@@ -51,7 +54,8 @@
             if let call = node.initializer?.value.as(FunctionCallExprSyntax.self), Self.isLegacy(call) {
                 return []
             }
-            return [Finding(position: node.positionAfterSkippingLeadingTrivia, voidLock: false)]
+            let recursive = type.tokens(viewMode: .sourceAccurate).contains { $0.text == "NSRecursiveLock" }
+            return [Finding(position: node.positionAfterSkippingLeadingTrivia, recursive: recursive)]
         }
 
         private static func findings(_ node: MemberBlockSyntax) -> [Finding] {
@@ -79,7 +83,7 @@
                     Self.calleeName(call) == "DispatchQueue",
                     !call.arguments.contains(where: { $0.expression.trimmedDescription.contains("concurrent") })
                 else { continue }
-                findings.append(Finding(position: binding.positionAfterSkippingLeadingTrivia, voidLock: false))
+                findings.append(Finding(position: binding.positionAfterSkippingLeadingTrivia))
             }
             return findings
         }

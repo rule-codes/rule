@@ -6,6 +6,7 @@ extension Rule.Repository.Standing {
         public var targets: Swift.Set<Swift.String>
         public var requirements: Swift.Set<Swift.String>
         public var inherits: [Swift.String: Swift.Set<Swift.String>]
+        public var locks: Swift.Set<Swift.String>
 
         public init(
             declarations: Swift.Set<Swift.String> = [],
@@ -13,7 +14,8 @@ extension Rule.Repository.Standing {
             imports: [Swift.String: Swift.Set<Swift.String>] = [:],
             targets: Swift.Set<Swift.String> = [],
             requirements: Swift.Set<Swift.String> = [],
-            inherits: [Swift.String: Swift.Set<Swift.String>] = [:]
+            inherits: [Swift.String: Swift.Set<Swift.String>] = [:],
+            locks: Swift.Set<Swift.String> = []
         ) {
             self.declarations = declarations
             self.renamed = renamed
@@ -21,6 +23,7 @@ extension Rule.Repository.Standing {
             self.targets = targets
             self.requirements = requirements
             self.inherits = inherits
+            self.locks = locks
         }
     }
 }
