@@ -63,10 +63,39 @@
             #expect(tally.verdict(.ran) == "empty")
             tally.counted = 3
             #expect(tally.verdict(.ran) == "green")
-            #expect(tally.verdict(.stopped("the hand-written counted call \"a\" stopped the run")) == "notrun")
+            #expect(tally.verdict(.stopped("the hand-written counted call \"a\" stopped the run")) == "red")
             tally.over = 1
             #expect(tally.verdict(.ran) == "red")
             #expect(tally.verdict(.stopped("the hand-written counted call \"a\" stopped the run")) == "red")
+        }
+
+        @Test
+        func `a hand-written file that does not compile makes the count red and names the error`() {
+            var counting = Self.counting("public enum Kit { public static func size() -> Int { 0 } }", recorded: ["Kit.size()"])
+            counting.broken = "Tests/Allocations/Kit/Size.swift:5:12: error: cannot find 'sise' in scope"
+            #expect(counting.uncounted.map(\.reason) == ["its hand-written file does not compile"])
+            var tally = Rule.Application.Allocations.Tally()
+            tally.counted = 3
+            tally.unwritten = counting.failures
+            #expect(tally.verdict(.ran) == "red")
+            #expect(tally.unwritten.first?.contains("Size.swift:5:12: error: cannot find 'sise'") == true)
+        }
+
+        @Test
+        func `a hand-written call that prints no count makes the count red and names the call`() {
+            let counting = Self.counting("public enum Kit { public static func size() -> Int { 0 } }", recorded: ["Kit.size()"])
+            #expect(counting.uncounted.map(\.reason) == ["its hand-written call printed no count"])
+            #expect(counting.failures == ["the hand-written counted call for Kit.size() printed no count"])
+            var tally = Rule.Application.Allocations.Tally()
+            tally.unwritten = counting.failures
+            #expect(tally.verdict(.ran) == "red")
+        }
+
+        @Test
+        func `a declaration without a hand-written call is no failure`() {
+            let counting = Self.counting("public enum Kit { public static func run(_ value: inout Int) {} }", recorded: [])
+            #expect(counting.failures.isEmpty)
+            #expect(counting.uncounted.allSatisfy { Rule::Rule.Counted.Refusal.Cause(reason: $0.reason) != .written })
         }
 
         @Test

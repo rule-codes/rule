@@ -9,6 +9,8 @@
             var hand = 0
             var failed: [Swift.String: Swift.Int] = [:]
             var absent = 0
+            var written = 0
+            var unwritten: [Swift.String] = []
         }
     }
 
@@ -18,9 +20,9 @@
         func verdict(_ settled: Rule.Application.Allocations.Settled) -> Swift.String {
             switch settled {
             case .failed: "notrun"
-            case .stopped: over > 0 ? "red" : "notrun"
+            case .stopped: "red"
             case .notbuilt: "notbuilt"
-            case .ran: "\(Rule::Rule.Counted.State(counted: counted, over: over, failed: toolFailed))"
+            case .ran: unwritten.isEmpty ? "\(Rule::Rule.Counted.State(counted: counted, over: over, failed: toolFailed))" : "red"
             }
         }
 
@@ -53,7 +55,8 @@
                     line = "notrun: the tool failed on \(toolFailed) public declarations (\(reasons)); \(counted) calls counted, none over"
 
                 default:
-                    line = "red: \(counted) calls counted, \(over) over, \(hand) public declarations to count by hand, \(toolFailed) the tool failed on"
+                    let lost = unwritten.isEmpty ? "" : ", \(written) with a hand-written call and no count (\(unwritten[0]))"
+                    line = "red: \(counted) calls counted, \(over) over, \(hand) public declarations to count by hand, \(toolFailed) the tool failed on\(lost)"
                 }
             }
             return revision.map { "\(line); \(package) \($0.text)" } ?? line

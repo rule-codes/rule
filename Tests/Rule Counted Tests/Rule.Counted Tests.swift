@@ -931,7 +931,10 @@
                 /x/allocations/Tests/Kit Allocations/Written/Written Allocations+Codable Tests.swift:5:12: error: no such module 'Kit_Other'
                 /x/allocations/Tests/Kit Allocations/Kit Allocations.swift:40:12: warning: unused
                 """
-            #expect(Rule.Counted.Outcome.written(output, test: "Kit Allocations") == "no such module 'Kit_Other'")
+            #expect(
+                Rule.Counted.Outcome.written(output, test: "Kit Allocations")
+                    == "Tests/Allocations/Kit/Allocations+Codable Tests.swift:5:12: error: no such module 'Kit_Other'"
+            )
             #expect(Rule.Counted.Outcome.written(output, test: "Kit Core Allocations") == nil)
         }
 
@@ -1513,7 +1516,8 @@
             #expect(Rule.Counted.Refusal.Cause(reason: "its call printed no count") == .tool)
             #expect(Rule.Counted.Refusal.Cause(reason: "the compiler refused its call") == .tool)
             #expect(Rule.Counted.Refusal.Cause(reason: "its call stopped the run") == .tool)
-            #expect(Rule.Counted.Refusal.Cause(reason: "its hand-written call printed no count") == .hand)
+            #expect(Rule.Counted.Refusal.Cause(reason: "its hand-written call printed no count") == .written)
+            #expect(Rule.Counted.Refusal.Cause(reason: "its hand-written file does not compile") == .written)
             #expect(Rule.Counted.Refusal.Cause(reason: "no value for a parameter of type Kit.Handle") == .hand)
         }
 
