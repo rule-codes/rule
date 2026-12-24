@@ -38,7 +38,8 @@
                 abstract: "Say whether a sweep that census's run started goes on: only when no earlier run of it is still going.",
                 discussion: """
                     When --census is true, it asks GitHub for the runs of --workflow in --repository that are \
-                    requested, queued, pending, waiting or in progress, and names those with an id below --before. \
+                    requested, queued, pending, waiting or in progress, and names those with an id below --before. A \
+                    run whose title ends in "of named repositories" measures those alone and holds up no sweep. \
                     The sweep goes on when there is none; a sweep started without --census true always goes on. It \
                     adds the line start=true or start=false to --output (GitHub's step outputs), or prints it without \
                     --output. A state whose runs cannot be read holds no run. It reads through gh, with GH_TOKEN. The \
@@ -62,9 +63,12 @@
             }
         }
 
-        package static func earlier(_ answer: JSON, before: Swift.Int) -> [Swift.String] {
+        package static let named = " of named repositories"
+
+        package static func earlier(_ answer: JSON, before: Swift.Int = .max) -> [Swift.String] {
             (answer["workflow_runs"].array ?? []).compactMap { run in
                 guard let id = Swift.Int(run["id"]), id < before else { return nil }
+                guard !Swift.String(run["display_title"]).hasSuffix(named) else { return nil }
                 return Swift.String(run["html_url"])
             }
         }

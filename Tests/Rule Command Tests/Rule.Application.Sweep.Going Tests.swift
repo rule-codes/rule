@@ -13,6 +13,14 @@
                 #expect(Rule.Application.Sweep.Going.earlier(answer, before: 20) == ["u10"])
                 #expect(Rule.Application.Sweep.Going.earlier(try JSON.parse("{}"), before: 20).isEmpty)
             }
+
+            @Test
+            func `a run of named repositories holds up no sweep of the fleet`() throws {
+                let answer = try JSON.parse(
+                    #"{"workflow_runs":[{"id":3,"html_url":"u3","display_title":"sweep-linux of named repositories"},{"id":2,"html_url":"u2","display_title":"sweep-linux"}]}"#
+                )
+                #expect(Rule.Application.Sweep.Going.earlier(answer) == ["u2"])
+            }
         }
     }
 #endif

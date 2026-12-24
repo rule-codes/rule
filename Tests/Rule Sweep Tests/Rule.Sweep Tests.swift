@@ -52,6 +52,13 @@
                     ),
                 ]
             )
+            let fork = Rule.Sweep.Groups(
+                nodes: [.init(name: "g", kind: .init(name: "fork"), files: 5, dependencies: [])],
+                platform: "embedded",
+                budget: 1000,
+                most: 1
+            )
+            #expect(fork.excepted.map(\.name) == ["g"])
             let atoms = Rule.Sweep.Groups(nodes: nodes, platform: "embedded", budget: 1000, most: 1, tested: ["a", "c"])
             #expect(
                 atoms.json.serialize()
