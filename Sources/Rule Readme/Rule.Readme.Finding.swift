@@ -1,11 +1,11 @@
 #if Command
-    internal import Rule
+    package import Rule
 
     extension Rule.Readme {
         package enum Finding: Sendable, Hashable {
             case differs
             case interfaceStale
-            case noticeLost
+            case lost(Rule.Readme.Kept)
         }
     }
 
@@ -14,7 +14,8 @@
             switch self {
             case .differs: "README-GENERATED"
             case .interfaceStale: "README-INTERFACE-STALE"
-            case .noticeLost: "README-NOTICE"
+            case .lost(.leftOut): "README-LEFT-OUT"
+            case .lost(.notice): "README-NOTICE"
             }
         }
 
@@ -27,8 +28,8 @@
                 "rule.codes' interface record is of a commit with other sources, so the README is not compared with it; "
                     + "the next sweep records the interface of this one."
 
-            case .noticeLost:
-                "README.md has no `## Notice` section, but an earlier version held one; a third-party licence notice stays. "
+            case .lost(let kept):
+                "README.md has no `\(kept.rawValue)` section, but an earlier version held one; \(kept.reason). "
                     + "`rule codes readme --write` puts it back word for word."
             }
         }

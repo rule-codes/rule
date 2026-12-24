@@ -622,7 +622,7 @@
                 laws: laws,
                 existing: existing
             )
-            #expect(Rule.Readme.notice(in: readme) == Self.notice)
+            #expect(Rule.Readme.Kept.notice.section(in: readme) == Self.notice)
             #expect(readme.hasSuffix("\n" + Self.notice + "\n"))
             let again = Rule.Readme.render(
                 repository: "rule-codes/clock",
@@ -641,9 +641,9 @@
             let laws = Rule.Readme.Laws(sources: [])
             let earlier = "# clock\n\n" + Self.notice + "\n"
             let present = Rule.Readme.render(repository: "rule-codes/clock", row: nil, manifest: .init(), interface: nil, laws: laws)
-            #expect(Rule.Readme.notice(in: present) == nil)
+            #expect(Rule.Readme.Kept.notice.section(in: present) == nil)
             let findings = Rule.Readme.findings(existing: present, generated: present, earlier: earlier)
-            #expect(findings == [.noticeLost])
+            #expect(findings == [.lost(.notice)])
             #expect(findings.map(\.code) == ["README-NOTICE"])
             let restored = Rule.Readme.render(
                 repository: "rule-codes/clock",
@@ -654,7 +654,75 @@
                 existing: present,
                 earlier: earlier
             )
-            #expect(Rule.Readme.notice(in: restored) == Self.notice)
+            #expect(Rule.Readme.Kept.notice.section(in: restored) == Self.notice)
+        }
+
+        static let leftOut = """
+            ## Left out
+
+            - Section 9: no sender writes it.
+
+            ```text
+            ## no heading
+            ```
+            """
+
+        @Test
+        func `rendering keeps a Left out section word for word before the notice`() {
+            let existing = "# clock\n\n" + Self.notice + "\n\n## Stale\n\nOld prose.\n\n" + Self.leftOut + "\n"
+            let readme = Rule.Readme.render(
+                repository: "rule-codes/clock",
+                row: nil,
+                manifest: .init(),
+                interface: nil,
+                laws: .init(sources: []),
+                existing: existing
+            )
+            #expect(readme.hasSuffix("\n\n" + Self.leftOut + "\n\n" + Self.notice + "\n"))
+            #expect(!readme.contains("Stale"))
+            let again = Rule.Readme.render(
+                repository: "rule-codes/clock",
+                row: nil,
+                manifest: .init(),
+                interface: nil,
+                laws: .init(sources: []),
+                existing: readme
+            )
+            #expect(again == readme)
+            #expect(Rule.Readme.findings(existing: readme, generated: again).isEmpty)
+        }
+
+        @Test
+        func `a Left out section a README lost comes back and is reported`() {
+            let laws = Rule.Readme.Laws(sources: [])
+            let present = Rule.Readme.render(repository: "rule-codes/clock", row: nil, manifest: .init(), interface: nil, laws: laws)
+            let earlier = "# clock\n\n" + Self.leftOut + "\n"
+            let findings = Rule.Readme.findings(existing: present, generated: present, earlier: earlier)
+            #expect(findings == [.lost(.leftOut)])
+            #expect(findings.map(\.code) == ["README-LEFT-OUT"])
+            let restored = Rule.Readme.render(
+                repository: "rule-codes/clock",
+                row: nil,
+                manifest: .init(),
+                interface: nil,
+                laws: laws,
+                existing: present,
+                earlier: earlier
+            )
+            #expect(Rule.Readme.Kept.leftOut.section(in: restored) == Self.leftOut)
+        }
+
+        @Test
+        func `a package without a Left out section gets none`() {
+            let readme = Rule.Readme.render(
+                repository: "rule-codes/clock",
+                row: nil,
+                manifest: .init(),
+                interface: nil,
+                laws: .init(sources: []),
+                existing: "# clock\n"
+            )
+            #expect(readme == "# clock\n\n" + Rule.Readme.licence(nil) + "\n")
         }
 
         static let fenced = """
@@ -677,7 +745,7 @@
         @Test
         func `a line inside a fenced block is no heading`() {
             let text = "# iso-8824\n\n" + Self.fenced + "\n\n## Laws\n\n```\n- no law\n## Notice\n```\n\n- `a law`\n"
-            #expect(Rule.Readme.notice(in: text) == Self.fenced)
+            #expect(Rule.Readme.Kept.notice.section(in: text) == Self.fenced)
             #expect(Rule.Readme.bullets(in: text) == ["`a law`"])
         }
 
