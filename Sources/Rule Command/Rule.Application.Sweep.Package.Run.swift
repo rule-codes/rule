@@ -31,6 +31,7 @@
             var linking: [Swift.String] = []
             var measuring: Rule.Application.Sweep.Measuring? = nil
             var attempts: [Sweep::Sweep.Attempt] = []
+            var unpassed: [Sweep::Sweep.Unpassed] = []
             var step: (began: Swift.ContinuousClock.Instant, allowed: Swift.Duration)? = nil
             let check: Swift.String
 
@@ -113,8 +114,14 @@
                 }
                 let manifest = try Rule::Rule.Composition.text(at: try Rule.Application.Compose.path("\(root)/Package.swift"))
                 guard manifest.contains("testTarget") else { return ("", .undeclared, nil) }
-                let tested = heads[name]?.owner == Rule::Rule.forks ? [] : traits
+                let xunit = "\(logs)/\(name).xunit.xml"
+                let tested = heads[name]?.owner == Rule::Rule.forks ? ["--xunit-output", xunit] : traits
                 let test = try await swiftpm(["test"] + tested + command.flags + scratch, in: directory, log: "\(logs)/\(name).test.log", seconds: 1500)
+                var reports: [Swift.String] = []
+                for file in [xunit.replacing(".xml", with: "-swift-testing.xml"), xunit] {
+                    do { reports.append(try Rule::Rule.Composition.text(at: try Rule.Application.Compose.path(file))) } catch {}
+                }
+                unpassed += Rule::Rule.Sweep.Unpassed.tests(log: test.text, reports: reports)
                 guard test.status == .exited(code: 0) else {
                     judge(name, step: "test", run: test, since: t0)
                     return nil
@@ -444,7 +451,7 @@
                     checkouts: "\(scratch)/checkouts"
                 ),
                 attempts: attempts.isEmpty ? nil : attempts
-            ).proved(by: proof)
+            ).proved(by: proof).naming(unpassed)
             results.append(result)
             print("\(result.state) \(name) \(result.detail.prefix(200))")
         }
@@ -511,6 +518,7 @@
         }
 
         mutating func once(_ name: Swift.String, fleet: Swift.String, logs: Swift.String, since t0: Swift.ContinuousClock.Instant) async throws(Rule::Rule.Error) {
+            unpassed = []
             guard var green = try await measure(name, root: "\(fleet)/\(name)", logs: logs, since: t0) else { return }
             if ["windows", Rule::Rule.Sweep.defaults].contains(command.platform),
                 File.System.Stat.exists(at: try Rule.Application.Compose.path("\(fleet)/\(name)/Tests/Package.swift"))

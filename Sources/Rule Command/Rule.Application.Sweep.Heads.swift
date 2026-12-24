@@ -148,10 +148,10 @@
             var asked: [Swift.String: Swift.String] = [:]
             for pair in at.split(separator: " ") {
                 guard let sign = pair.firstIndex(of: "@") else { continue }
-                asked[Swift.String(pair[..<sign])] = Swift.String(pair[pair.index(after: sign)...])
+                asked[pair[..<sign].lowercased()] = Swift.String(pair[pair.index(after: sign)...])
             }
             return entries.map { entry in
-                asked[entry.name].map { Entry(name: entry.name, owner: entry.owner, sha: $0, description: entry.description) } ?? entry
+                asked[entry.name.lowercased()].map { Entry(name: entry.name, owner: entry.owner, sha: $0, description: entry.description) } ?? entry
             }
         }
 

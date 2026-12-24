@@ -159,10 +159,39 @@
             typealias Failure = Rule.Sweep.XUnit.Failure
             let record = Failure(suite: "RecordTests", name: "testRecordNever", message: "No reference was found on disk.")
             let own = Failure(suite: "SnapshotTests", name: "testImage", message: "Snapshot does not match reference.")
-            let split = Oracle.gaps(failures: [record, own], upstream: [Failure(suite: "RecordTests", name: "testRecordNever", message: "other")])
+            let split = Oracle.gaps(failures: [record, own], failing: ["RecordTests.testRecordNever"])
             #expect(split.fork == [.init(kind: .test, symbol: "SnapshotTests.testImage", message: "Snapshot does not match reference.")])
             #expect(split.upstream == [.init(kind: .test, symbol: "RecordTests.testRecordNever", message: "No reference was found on disk.")])
-            #expect(Oracle.gaps(failures: [record], upstream: []).fork.count == 1)
+            #expect(Oracle.gaps(failures: [record], failing: []).fork.count == 1)
+        }
+
+        static let comparison = #"""
+            {"repository":"rule-forks/coreoffice-xmlcoder","baseline":"42f62383dbcd074440cb1f6a750b9c02df9e7325","builds":[
+            {"platform":"linux","before":{"state":"red","unpassed":[{"test":"XMLCoderTests.URLBoxTests/testInvalidValues","outcome":"failed","reason":"no"},{"test":"XMLCoderTests.DateTests/testZone","outcome":"skipped"}]},"after":{"state":"red","unpassed":[{"test":"XMLCoderTests.MineTests/testMine","outcome":"failed"}]}},
+            {"platform":"macos","before":{"state":"red","unpassed":[{"test":"XMLCoderTests.MacTests/testMac","outcome":"failed"}]},"after":null},
+            {"platform":"windows","before":{"state":"red","unpassed":null},"after":null},
+            {"platform":"embedded","before":{"state":"notrun","unpassed":[]},"after":null}]}
+            """#
+
+        @Test func `a failed test on census's list for the platform is no gap; one of the fork alone, of another platform or that the original skips stays a gap`() throws {
+            let json = try JSON.parse(Self.comparison)
+            let failures = ["URLBoxTests.testInvalidValues", "MacTests.testMac", "MineTests.testMine", "DateTests.testZone"].map { test in
+                let parts = test.split(separator: ".").map(Swift.String.init)
+                return Rule.Sweep.XUnit.Failure(suite: "XMLCoderTests.\(parts[0])", name: parts[1], message: "")
+            }
+            let linux = try #require(Oracle.Original(comparison: json, on: "linux"))
+            let split = Oracle.gaps(failures: failures, failing: linux.failing)
+            #expect(split.upstream.map(\.symbol) == ["XMLCoderTests.URLBoxTests.testInvalidValues"])
+            #expect(split.fork.map(\.symbol) == ["XMLCoderTests.MacTests.testMac", "XMLCoderTests.MineTests.testMine", "XMLCoderTests.DateTests.testZone"])
+            let macos = try #require(Oracle.Original(comparison: json, on: "macos"))
+            #expect(Oracle.gaps(failures: failures, failing: macos.failing).upstream.map(\.symbol) == ["XMLCoderTests.MacTests.testMac"])
+        }
+
+        @Test func `a platform the original was not measured on, or without names, has no list`() throws {
+            let json = try JSON.parse(Self.comparison)
+            #expect(Oracle.Original(comparison: json, on: "windows") == nil)
+            #expect(Oracle.Original(comparison: json, on: "embedded") == nil)
+            #expect(Oracle.Original(comparison: json, on: "ios") == nil)
         }
     }
 #endif

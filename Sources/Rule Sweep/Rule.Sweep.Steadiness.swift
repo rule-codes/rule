@@ -66,6 +66,13 @@
             return result
         }
 
+        package func naming(_ unpassed: [Sweep::Sweep.Unpassed]) -> Self {
+            guard owner == Rule.forks, [.green, .red].contains(state) else { return self }
+            var result = self
+            result.unpassed = unpassed
+            return result
+        }
+
         package var failedFirst: Swift.Bool {
             guard origin == nil, let attempts, attempts.count > 1 else { return false }
             return attempts.dropLast().contains { [.failed, .limit, .memory, .crashed].contains($0.kind) }
