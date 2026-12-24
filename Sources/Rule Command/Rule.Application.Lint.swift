@@ -105,8 +105,9 @@
                     In a fork a finding is not counted when only the upstream's public API causes it: it sits on the \
                     parameters, types, generics, conformances or deprecated old name of a public declaration that the \
                     upstream has too at the baseline the inventory states, on a public import that the upstream's target \
-                    has too, on any import of a Foundation module that the upstream's target has too, or it is an \
-                    empty target that the upstream has. \
+                    has too, on any import of a Foundation module that the upstream's target has too, it is a \
+                    `Task.yield` in the body of a public function of that kind whose name says that it yields, or it is \
+                    an empty target that the upstream has. \
                     Target growth is judged too, with --changed and without: the non-blank lines of Swift in each \
                     target under `Sources`, test support aside, against where the branch left origin/main. A target \
                     that grew by more than \(Growth.Allowance.push.lines) lines is an error in rule-works and in \
