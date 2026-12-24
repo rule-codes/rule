@@ -14,7 +14,8 @@
 
             init(_ graphs: [Compiler.Symbol.Graph]) {
                 for graph in graphs {
-                    for symbol in graph.symbols where !symbol.isSynthesized && symbols[symbol.identifier] == nil {
+                    for symbol in graph.symbols where !symbol.isSynthesized {
+                        if let known = symbols[symbol.identifier]?.symbol, !known.location.isEmpty || symbol.location.isEmpty { continue }
                         symbols[symbol.identifier] = (module: graph.module, symbol: symbol)
                     }
                     for relationship in graph.relationships where !relationship.source.contains("::SYNTHESIZED::") {
