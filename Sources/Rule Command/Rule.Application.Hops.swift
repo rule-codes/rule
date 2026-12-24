@@ -128,12 +128,14 @@
             } catch {
                 throw .filesystem("cannot read the object files: \(error)")
             }
+            let built = try Rule.Application.Allocations.built(at: root, objects: objects.map(\.label))
             let verdicts = `Object Code`.Hop.verdicts(of: graph)
             var counts: [Swift.String: Count] = [:]
             var listed: [(name: Swift.String, lines: [Swift.String])] = []
             for (function, verdict) in zip(graph.functions, verdicts)
             where Rule.Application.Allocations.isOwnSwift(function.name) {
-                let owner = Rule.Application.Allocations.package(of: function.object)
+                let folder = Rule.Application.Allocations.package(of: function.object)
+                let owner = folder == built ? package : folder
                 var count = counts[owner] ?? Count()
                 count.functions += 1
                 switch verdict {
