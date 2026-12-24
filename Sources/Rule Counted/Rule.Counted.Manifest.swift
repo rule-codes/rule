@@ -36,6 +36,15 @@
             return names
         }
 
+        package var locations: [Swift.String: Swift.String] {
+            var locations: [Swift.String: Swift.String] = [:]
+            for call in Self.calls(in: Parser.parse(source: text)) where Self.member(call) == "package" {
+                guard let url = Self.argument(call, "url").flatMap(Self.literal) else { continue }
+                locations[Rule.Counted.Scratch.identity(of: url)] = url
+            }
+            return locations
+        }
+
         package var support: [Swift.String] {
             var products: [Swift.String] = []
             for call in Self.calls(in: Parser.parse(source: text)) where Self.member(call) == "library" {

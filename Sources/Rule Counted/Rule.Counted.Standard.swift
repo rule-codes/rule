@@ -88,6 +88,16 @@
                 associated: [:]
             ),
             .init(
+                spelled: "ContinuousClock",
+                protocols: ["Copyable", "Escapable", "Sendable", "SendableMetatype", "Clock", "BitwiseCopyable"],
+                associated: ["Duration": "Duration"]
+            ),
+            .init(
+                spelled: "AsyncStream<E>",
+                protocols: ["Copyable", "Escapable", "Sendable", "SendableMetatype", "AsyncSequence"],
+                associated: ["Element": "E", "Failure": "Never"]
+            ),
+            .init(
                 spelled: "Never",
                 protocols: [
                     "Copyable", "Escapable", "Sendable", "SendableMetatype", "Error", "Equatable", "Hashable", "Comparable",
@@ -97,10 +107,19 @@
             ),
         ]
 
+        static let failing = "Counted_Sequence"
+
+        static let sequence = Candidate(
+            spelled: failing,
+            protocols: ["Copyable", "Escapable", "Sendable", "SendableMetatype", "AsyncSequence"],
+            associated: [:]
+        )
+
         static let primaries: [Swift.String: [Swift.String]] = [
             "Sequence": ["Element"], "Collection": ["Element"], "BidirectionalCollection": ["Element"],
             "RandomAccessCollection": ["Element"], "RangeReplaceableCollection": ["Element"],
-            "MutableCollection": ["Element"], "SetAlgebra": ["Element"],
+            "MutableCollection": ["Element"], "SetAlgebra": ["Element"], "Clock": ["Duration"],
+            "AsyncSequence": ["Element", "Failure"],
         ]
 
         static let protocols: Swift.Set<Swift.String> = candidates.reduce(into: []) { $0.formUnion($1.protocols) }
@@ -124,6 +143,7 @@
             "Double": "1.5", "Float": "1.5", "Bool": "true", "Void": "()", "()": "()",
             "String": "\"a\"", "Substring": "\"a\"", "Character": "\"a\"", "StaticString": "\"a\"", "Unicode.Scalar": "\"a\"", "UnicodeScalar": "\"a\"", "IntegerLiteralType": "1",
             "FloatLiteralType": "1.5", "CancellationError": "Swift.CancellationError()", "Hasher": "Swift.Hasher()",
+            "ContinuousClock": "Swift.ContinuousClock()",
             "SystemRandomNumberGenerator": "Swift.SystemRandomNumberGenerator()",
             "Substring.UTF8View": "Swift.Substring(\"a\").utf8", "String.UTF8View": "Swift.String(\"a\").utf8",
             "[UInt8]": "[1, 2, 3]", "[Int]": "[1, 2, 3]", "[String]": "[\"a\", \"b\"]",

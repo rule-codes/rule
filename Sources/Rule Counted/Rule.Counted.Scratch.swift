@@ -22,13 +22,18 @@
             support: [Swift.String] = [],
             location: Swift.String? = nil,
             checkout: Swift.String? = nil,
-            products: [Swift.String: [Swift.String]] = [:]
+            products: [Swift.String: [Swift.String]] = [:],
+            foreign: [Swift.String: [(product: Swift.String, location: Swift.String)]] = [:]
         ) -> Swift.String {
             let identity = Self.identity(of: location ?? checkout ?? package)
             let supported = support.map { "\n                .product(name: \"\($0)\", package: \"\(identity)\")," }.joined()
             let targets = libraries.map { library in
                 let taken = (products[library.target] ?? []).filter { $0 != library.product && !support.contains($0) }
-                let others = taken.map { "\n                .product(name: \"\($0)\", package: \"\(identity)\")," }.joined()
+                let others =
+                    taken.map { "\n                .product(name: \"\($0)\", package: \"\(identity)\")," }.joined()
+                    + (foreign[library.target] ?? []).map {
+                        "\n                .product(name: \"\($0.product)\", package: \"\(Self.identity(of: $0.location))\"),"
+                    }.joined()
                 let settings =
                     library.settings.isEmpty
                     ? ""
@@ -58,7 +63,11 @@
                     ".package(url: \"https://github.com/rule-codes/\(package)\", branch: \"main\"\(enabled))"
                 }
             let counted = Self.measuring.filter { $0 != identity }.map { ($0, ".package(url: \"https://github.com/rule-codes/\($0)\", branch: \"main\")") } + [(identity, named)]
-            let dependencies = counted.sorted { $0.0 < $1.0 }.map { "        \($0.1)," }
+            var declared: Swift.Set<Swift.String> = Swift.Set(counted.map(\.0))
+            let others = foreign.values.joined().map(\.location).sorted().compactMap { url in
+                declared.insert(Self.identity(of: url)).inserted ? (Self.identity(of: url), ".package(url: \"\(url)\", branch: \"main\")") : nil
+            }
+            let dependencies = (counted + others).sorted { $0.0 < $1.0 }.map { "        \($0.1)," }
             return """
                 // swift-tools-version: 6.4
 
@@ -94,7 +103,8 @@
         }
 
         package static func identity(of location: Swift.String) -> Swift.String {
-            (location.split(separator: "/").last.map(Swift.String.init) ?? location).lowercased()
+            let name = (location.split(separator: "/").last.map(Swift.String.init) ?? location).lowercased()
+            return name.hasSuffix(".git") ? Swift.String(name.dropLast(4)) : name
         }
 
         package static func location(ofRemote remote: Swift.String) -> Swift.String? {

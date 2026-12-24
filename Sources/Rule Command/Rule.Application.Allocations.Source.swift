@@ -6,6 +6,7 @@
             let package: Swift.String
             let traits: [Swift.String]
             let support: [Swift.String]
+            var locations: [Swift.String: Swift.String] = [:]
             let checkout: Swift.String?
             var location: Swift.String?
         }
