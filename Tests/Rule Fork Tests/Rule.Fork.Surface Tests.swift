@@ -169,6 +169,16 @@
             #expect(Surface.gaps(upstream: check("#file"), fork: check("#fileID"), sides: (modes.fork, modes.fork)).isEmpty)
         }
 
+        @Test func `a function that another module re-exports is compared where it is declared`() {
+            func check(_ file: Swift.String) -> [Symbol.Graph] {
+                let text = "func check(file: StaticString = \(file), line: UInt = #line)"
+                return [Self.graph([Self.function(text, location: "")], module: "Again"), Self.graph([Self.function(text)])]
+            }
+            let modes = (upstream: Surface.Side(roots: ["/box"]), fork: Surface.Side(concise: true, roots: ["/box"]))
+            #expect(Surface.gaps(upstream: check("#file"), fork: check("#filePath"), sides: modes).isEmpty)
+            #expect(Surface.gaps(upstream: check("#file"), fork: check("#fileID"), sides: modes).map(\.module) == ["Box"])
+        }
+
         @Test func `a manifest's language modes, else its tools version, say what #file is`() {
             #expect(!Surface.Side.concise(manifest: "// swift-tools-version:6.0\nlet package = Package(name: \"Box\", swiftLanguageModes: [.v5])"))
             #expect(Surface.Side.concise(manifest: "// swift-tools-version: 6.4\nlet package = Package(name: \"Box\", swiftLanguageModes: [.v6])"))
