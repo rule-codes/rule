@@ -7,14 +7,19 @@
             let control = Lint.Place.Repository("swift-package", kind: "control")
             return Self(
                 "array of literal count",
-                statement: "an array of a size known when the code is written is an allocation each time it is made.",
-                reason: "Use an `InlineArray` of that size; a constant table becomes a static value.",
+                statement: "a small array of a size written in the code costs an allocation each time it is made, which an array that never "
+                    + "leaves its function can avoid.",
+                reason: "Use an `InlineArray` of that size, and pass it on as a `Span` (`values.span`): handed over by value, it can be "
+                    + "copied at every call. Keep the array above 128 elements or 1,024 bytes, where filling and reading it costs far more "
+                    + "than the allocation.",
                 basis: .judgement("rule-codes/Issues#106"),
                 fix: nil,
                 applies: .library,
                 check: .detector(
-                    sees: "an array made with `repeating:` and a `count:` written as an integer literal; test and macro targets are "
-                        + "passed over",
+                    sees: "an array made inside a function with `repeating:` and a literal `count:` of at most 128, and at most 1,024 bytes "
+                        + "where the element type shows its size, that the function only reads and writes by index, loops over, or lends "
+                        + "as a span or buffer; an array that is returned, stored or handed to a function as an array, a static or global "
+                        + "value, and test and macro targets are passed over",
                     repair: .cheap
                 ),
                 examples: [
@@ -24,9 +29,29 @@
                         "func f() -> UInt32 { var w = [UInt32](repeating: 0, count: 80); w[0] = 1; return w[0] }"
                     ),
                     .breach(
-                        "named",
+                        "lent as a buffer",
                         at: Lint.Place("/workspace/swift-package/Sources/Kernel/Table.swift", in: library),
-                        "let table = Array(repeating: UInt8(0xFF), count: 256)"
+                        "func f() { let row = Array(repeating: UInt8(0xFF), count: 16); row.withUnsafeBufferPointer { send($0) } }"
+                    ),
+                    .passes(
+                        "made once",
+                        at: Lint.Place("/workspace/swift-package/Sources/Kernel/Table.swift", in: library),
+                        "let table = Array(repeating: UInt8(0xFF), count: 128)"
+                    ),
+                    .passes(
+                        "returned",
+                        at: Lint.Place("/workspace/swift-package/Sources/Kernel/Matrix.swift", in: library),
+                        "func f() -> [Double] { var m = [Double](repeating: 0, count: 16); m[0] = 1; return m }"
+                    ),
+                    .passes(
+                        "handed to a function",
+                        at: Lint.Place("/workspace/swift-package/Sources/Kernel/Matrix.swift", in: library),
+                        "func f() -> Double { var m = [Double](repeating: 0, count: 16); m[0] = 1; return trace(m) }"
+                    ),
+                    .passes(
+                        "too large",
+                        at: Lint.Place("/workspace/swift-package/Sources/Kernel/Schedule.swift", in: library),
+                        "func f() -> UInt8 { var w = [UInt8](repeating: 0, count: 256); w[0] = 1; return w[0] }"
                     ),
                     .passes(
                         "variable",
