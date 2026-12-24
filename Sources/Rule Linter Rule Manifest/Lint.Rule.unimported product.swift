@@ -40,6 +40,7 @@
         var sites: [Lint.Rule.Site] = []
         for target in manifest.targets {
             var imported: Swift::Set<Swift::String> = []
+            var texts: [Swift::String] = []
             if onDisk {
                 let directory =
                     target.explicitPath.map { root + "/" + $0 }
@@ -47,8 +48,11 @@
                 guard Lint.Rule.Scope.File.isDirectory(directory), let folder = try? File.Directory(validating: directory) else {
                     continue
                 }
-                for path in Lint.Rule.Scope.File.sources(under: folder) {
+                let files = Lint.Rule.Scope.File.sources(under: folder)
+                guard !files.isEmpty else { continue }
+                for path in files {
                     guard let text = Lint.Rule.Scope.File.text(at: path) else { continue }
+                    texts.append(text)
                     let tree = Parser.parse(source: text)
                     let converter = SourceLocationConverter(fileName: path, tree: tree)
                     imported.formUnion(PackageTargetImportEdgeImportVisitor(tree: tree, converter: converter).imports.keys)
@@ -71,6 +75,7 @@
                 let modules = members[name] ?? [Rule::Rule.Module.name(of: name)]
                 let expands = !modules.isDisjoint(with: macros) || (members[name] == nil && (name.hasSuffix(" Macros") || name.hasSuffix(" Macro")))
                 guard !expands, modules.isDisjoint(with: imported) else { continue }
+                guard !texts.contains(where: { unimportedProductNamesLibrary(name, in: $0) }) else { continue }
                 let foundByName = modules.contains { module in
                     packages[module].map { unimportedProductFindsByName(module, root: $0.root, targets: $0.targets) } ?? false
                 }
@@ -85,6 +90,10 @@
             }
         }
         return sites
+    }
+
+    private func unimportedProductNamesLibrary(_ product: Swift::String, in text: Swift::String) -> Swift::Bool {
+        ["lib\(product).dylib", "lib\(product).so", "\(product).dll"].contains { text.contains($0) }
     }
 
     private func unimportedProductFindsByName(

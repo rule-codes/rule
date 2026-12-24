@@ -25,7 +25,8 @@
                 check: .detector(
                     sees: "the products each target of a manifest lists beside the imports of the target's source files; a product with "
                         + "a macro, a module that gives a function a fixed symbol name or whose package looks up a symbol "
-                        + "of it, and a target with no source to read are passed over",
+                        + "of it, a product whose library file a source names, and a target with no Swift source are "
+                        + "passed over",
                     repair: .cheap
                 ),
                 examples: [

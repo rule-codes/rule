@@ -66,6 +66,47 @@
         }
     }
 
+    extension `Lint.Rule Tests`.`unimported product Tests` {
+        static func findings(target file: Swift::String, text: Swift::String) throws -> Swift::Int {
+            let folder = try Lint.Source.Fixture.temporary(prefix: "unimported-product-tests-")
+            defer { Lint.Source.Fixture.remove(folder) }
+            let manifest =
+                "let package = Package(name: \"owner\", dependencies: ["
+                + ".package(url: \"https://github.com/rule-codes/clock\", branch: \"main\")], targets: ["
+                + ".target(name: \"Owner\", dependencies: [.product(name: \"Clock Hook\", package: \"clock\")])])"
+            try Lint.Source.Fixture.write(manifest, to: folder + "/Package.swift")
+            try Lint.Source.Fixture.write(text, to: folder + "/Sources/Owner/" + file)
+            let parsed = Lint.Source.parsed(
+                from: manifest,
+                file: Lint.Source.Name(folder + "/Package.swift"),
+                path: Path::Path(stringLiteral: "Package.swift")
+            )
+            return Lint.Rule.`unimported product`.observe(parsed, .warning).findings.count
+        }
+    }
+
+    extension `Lint.Rule Tests`.`unimported product Tests`.Unit {
+        @Test
+        func `a target with no Swift source takes its products by include`() throws {
+            let count = try `Lint.Rule Tests`.`unimported product Tests`.findings(target: "shims.c", text: "#include <hook.h>")
+            #expect(count == 0)
+        }
+
+        @Test
+        func `a product whose library file a source names is loaded at run time`() throws {
+            let loaded = try `Lint.Rule Tests`.`unimported product Tests`.findings(
+                target: "Owner.swift",
+                text: "let library = \"libClock Hook.dylib\""
+            )
+            #expect(loaded == 0)
+            let named = try `Lint.Rule Tests`.`unimported product Tests`.findings(
+                target: "Owner.swift",
+                text: "let title = \"Clock Hook\""
+            )
+            #expect(named == 1)
+        }
+    }
+
     extension `Lint.Rule Tests`.`unimported product Tests`.Unit {
         @Test
         func `a module whose target begins with a digit is imported under SwiftPM's name for it`() throws {
