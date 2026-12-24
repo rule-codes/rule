@@ -62,8 +62,8 @@
                     the build makes importable, and the SPI symbols a package declares are added. An upstream SPI \
                     declaration the fork lacks, declares otherwise or without a relationship is a gap of its own \
                     kind (spi), named with its SPI group, read from the `@_spi` attribute in the source; SPI is API \
-                    that the upstream's other packages use. The version that introduces a symbol and an attribute \
-                    the graph does not print are not compared. The gaps are \
+                    that the upstream's other packages use. The version that introduces a symbol, `@diagnose` and \
+                    an attribute the graph does not print are not compared. The gaps are \
                     written as JSON Lines to --output (default: surface.jsonl in the first fork's work directory), \
                     each with the version the fork matches and the tag it was compared with. \
                     Each fork gets one line: its counts, or why it was not compared, with the first compiler error \
