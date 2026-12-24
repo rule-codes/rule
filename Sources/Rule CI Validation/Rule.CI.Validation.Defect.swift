@@ -27,7 +27,5 @@
                 "required support file is missing: \(path)"
             }
         }
-
-        package static var exitCode: Int32 { 2 }
     }
 #endif
