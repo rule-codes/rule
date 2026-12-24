@@ -54,6 +54,10 @@
             differences.filter { $0.kind == nil }
         }
 
+        package var fallbacks: [Rule.Fork.Difference] {
+            differences.filter { $0.kind == .fallback }
+        }
+
         package func review(_ gaps: [Rule.Fork.Oracle.Gap]) -> Rule.Fork.Review<Rule.Fork.Oracle.Gap> {
             Rule.Fork.Review(
                 gaps: gaps,
@@ -66,7 +70,7 @@
         package func review(_ gaps: [Rule.Fork.Surface.Gap]) -> Rule.Fork.Review<Rule.Fork.Surface.Gap> {
             Rule.Fork.Review(
                 gaps: gaps,
-                differences: differences.filter { $0.kind?.oracle == false },
+                differences: differences.filter { $0.kind?.surface == true },
                 kind: { Rule.Fork.Difference.Kind($0.kind) },
                 subjects: Rule.Fork.Difference.subjects
             )

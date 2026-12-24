@@ -202,6 +202,76 @@
     }
 
     extension Rule.Application.Fork {
+        typealias Issue = Rule.Application.Lint.Growth.Issue
+
+        static func unfinished(
+            _ accepted: Rule::Rule.Fork.Accepted,
+            of subject: Rule::Rule.Fork.Oracle.Subject,
+            inventory: Swift.String,
+            tool: Swift.String
+        ) async throws(Rule::Rule.Error) -> (lines: Swift.String, failed: Swift.Bool) {
+            guard !accepted.fallbacks.isEmpty else { return ("", false) }
+            let packages = try await Rule.Inventory.obtain(inventory)
+            let fallbacks = await Self.fallbacks(of: accepted, packages: packages)
+            for fallback in fallbacks { print(fallback.message) }
+            if let summary = Rule::Rule.Fork.Fallback.summary(fallbacks, of: subject) {
+                print("rule codes fork \(tool): \(summary)")
+            }
+            return (fallbacks.map { $0.json(of: subject).serialize() + "\n" }.joined(), fallbacks.contains(where: \.standing.fails))
+        }
+
+        static func fallbacks(
+            of accepted: Rule::Rule.Fork.Accepted,
+            packages: Rule::Rule.Inventory,
+            state: @Sendable (Issue) async -> Issue.State = { await Self.state(of: $0) }
+        ) async -> [Rule::Rule.Fork.Fallback] {
+            var states: [Issue: Issue.State] = [:]
+            var fallbacks: [Rule::Rule.Fork.Fallback] = []
+            for difference in accepted.fallbacks {
+                var standings: [Rule::Rule.Fork.Fallback.Standing] = []
+                for issue in Issue.named(in: difference.text) + Issue.linked(in: difference.text) {
+                    let name = "\(issue.repository)#\(issue.number)"
+                    guard Self.isPackage(issue.repository, in: packages) else {
+                        standings.append(.foreign(name))
+                        continue
+                    }
+                    let found: Issue.State = if let known = states[issue] { known } else { await state(issue) }
+                    states[issue] = found
+                    switch found {
+                    case .open: standings.append(.open(name))
+                    case .closed: standings.append(.closed(name))
+                    case .unread: standings.append(.unread(name))
+                    }
+                }
+                fallbacks.append(.init(difference: difference, standing: .init(among: standings)))
+            }
+            return fallbacks
+        }
+
+        static func isPackage(_ repository: Swift.String, in packages: Rule::Rule.Inventory) -> Swift.Bool {
+            guard let row = packages[repository], !row.archived else { return false }
+            return row.repository.owner.lowercased() == "rule-codes" && row.kind != "control" && row.kind != "none"
+        }
+
+        static func state(of issue: Issue) async -> Issue.State {
+            let state = await Issue.state(of: issue)
+            guard state == .unread else { return state }
+            let address = "https://api.github.com/repos/\(issue.repository)/issues/\(issue.number)"
+            do throws(Rule::Rule.Error) {
+                let answer = try await Rule.Application.Compose.blocking { () throws(Rule::Rule.Error) in try Rule.Inventory.attempt(address) }
+                return Self.state(answer: answer.text, said: answer.said)
+            } catch {
+                return .unread
+            }
+        }
+
+        static func state(answer: Swift.String?, said: Swift.String) -> Issue.State {
+            guard let answer else { return said.contains("returned error: 404") ? .closed : .unread }
+            return Rule.Application.Sweep.Start.parsed(answer).flatMap { Issue.State(rawValue: Swift.String($0["state"])) } ?? .unread
+        }
+    }
+
+    extension Rule.Application.Fork {
         static func standing(
             _ standing: Rule::Rule.Repository.Standing,
             of row: Rule::Rule.Inventory.Row?
