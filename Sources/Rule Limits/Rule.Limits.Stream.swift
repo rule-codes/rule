@@ -6,11 +6,13 @@
         package struct Stream: Sendable {
             package let ended: [(test: Test, wall: Swift.Duration)]
             package let running: Test?
+            package let failed: Swift.Set<Test>
 
             package init(_ records: [JSON], root: Swift.String) {
                 var tests: [Swift.String: Test] = [:]
                 var started: [Swift.String: Swift.Double] = [:]
                 var last: Swift.String?
+                var failed: Swift.Set<Test> = []
                 var ended: [(test: Test, wall: Swift.Duration)] = []
                 for record in records {
                     let payload = record["payload"]
@@ -23,6 +25,7 @@
                         )
                         continue
                     }
+                    if Self.isFailure(payload), let test = Self.text(payload["testID"]).flatMap({ tests[$0] }) { failed.insert(test) }
                     guard let id = Self.text(payload["testID"]), let test = tests[id], let instant = Swift.Double(payload["instant"]["absolute"])
                     else { continue }
                     switch Self.text(payload["kind"]) {
@@ -39,12 +42,18 @@
                     }
                 }
                 self.ended = ended
+                self.failed = failed
                 self.running = last.flatMap { started[$0] == nil ? nil : tests[$0] }
             }
         }
     }
 
     extension Rule.Limits.Stream {
+        private static func isFailure(_ payload: JSON) -> Swift.Bool {
+            guard text(payload["kind"]) == "issueRecorded" else { return false }
+            return Swift.Bool(payload["issue"]["isKnown"]) != true && text(payload["issue"]["severity"]) != "warning"
+        }
+
         private static func text(_ json: JSON) -> Swift.String? { Swift.String(Optional(json)) }
 
         private static func place(_ location: JSON, root: Swift.String) -> Rule.Limits.Place? {

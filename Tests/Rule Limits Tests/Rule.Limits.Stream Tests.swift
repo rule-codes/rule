@@ -33,6 +33,17 @@
             #expect(stream.running?.name == "two()")
         }
 
+        @Test func `a test with an issue failed, and one with a known issue did not`() throws {
+            let issue = { (name: Swift.String, line: Swift.Int, isKnown: Swift.Bool) throws in
+                try JSON.parse(
+                    #"{"kind":"event","payload":{"kind":"issueRecorded","testID":"A.\#(name)()/A Tests.swift:\#(line):6","#
+                        + #""issue":{"isKnown":\#(isKnown)},"instant":{"absolute":1}},"version":0}"#
+                )
+            }
+            let records = [try Self.test("one", line: 3), try Self.test("two", line: 7), try issue("one", 3, false), try issue("two", 7, true)]
+            #expect(Rule.Limits.Stream(records, root: "/kit").failed.map(\.name) == ["one()"])
+        }
+
         @Test func `no test runs once the last one ended`() throws {
             let records = [
                 try Self.test("one", line: 3), try Self.event("testStarted", "one", line: 3, at: 1), try Self.event("testEnded", "one", line: 3, at: 2),
