@@ -1,39 +1,34 @@
 #if Command
-    import Byte
     import File_System
     import Git
     import Git_Client
-    import NIST_FIPS_180_4
     import Rule
     import Rule_Composition
+    import Sweep
 
     extension Rule.Application.Sweep {
         enum Form {}
     }
 
     extension Rule.Application.Sweep.Form {
-        static let version = "0.1.0"
+        static let version = Sweep::Sweep.Release.measured.version
 
         static func content(of commit: Git.Object.ID, in root: Swift.String) throws(Rule::Rule.Error) -> Swift.String {
             let path = try Rule.Application.Compose.path(root)
             let names = try manifests(in: root)
-            let release = try Rule.Application.Tag.Release(version)
-            var written = ""
+            var texts: [(name: Swift.String, text: Swift.String)] = []
             let tree: Swift.String
             do throws(Git.Client.Error) {
                 let client = Git.Client()
                 tree = try client.tree(of: commit, at: path).description
                 for name in names {
                     guard let file = Git.Path(rawValue: name), let bytes = try client.contents(of: file, at: commit, in: path) else { continue }
-                    let text = Swift.String(decoding: bytes, as: Swift.UTF8.self)
-                    let released = release.manifest(text)
-                    if released != text { written += "\(name)\n\(released)\n" }
+                    texts.append((name, Swift.String(decoding: bytes, as: Swift.UTF8.self)))
                 }
             } catch {
                 throw .repository("cannot read the content of \(root) at \(commit): \(error)")
             }
-            guard !written.isEmpty else { return tree }
-            return "\(tree):\(NIST.FIPS.`180-4`.SHA256.digest(written.utf8.map(Byte.init(_:))).hex)"
+            return Sweep::Sweep.Release.measured.content(tree: tree, manifests: texts)
         }
 
         @discardableResult

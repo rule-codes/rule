@@ -63,7 +63,7 @@
                 let pin = pins.lazy.compactMap { $0[slug] }.first
                 found[repository] = pin.map { "\($0.revision)" } ?? "unresolved"
                 guard let pin, let manifest = text(at: "\(checkouts)/\(pin.checkout)/Package.swift") else { continue }
-                next += Rule::Rule.Composition.repositories(namedIn: manifest).filter { name in
+                next += Sweep::Sweep.Manifests.repositories(namedIn: manifest).filter { name in
                     Rule::Rule.Repository.Slug(name).map { slug in pins.contains { $0[slug] != nil } } ?? false
                 }
             }

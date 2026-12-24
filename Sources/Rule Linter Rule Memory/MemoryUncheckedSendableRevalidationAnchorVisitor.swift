@@ -3,7 +3,6 @@
     internal import Lint_Place
     internal import Lint_Rule_Scope
     internal import SwiftSyntax
-    internal import Lint_Rule_Memory
 
     internal enum MemoryUncheckedSendableRevalidationAnchorVisitor {
     }
@@ -97,8 +96,8 @@
 
             var triggers: [InheritedTypeSyntax] = []
             for inherited in inheritanceClause.inheritedTypes {
-                guard MemoryUncheckedSendableCategorizedVisitor.isSendableInherited(inherited) else { continue }
-                guard MemoryUncheckedSendableCategorizedVisitor.hasUncheckedAttribute(inherited) else { continue }
+                guard Lint.Syntax.isSendable(inherited) else { continue }
+                guard Lint.Syntax.isUnchecked(inherited) else { continue }
                 triggers.append(inherited)
             }
             guard !triggers.isEmpty else { return [] }
