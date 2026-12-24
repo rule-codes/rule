@@ -77,7 +77,7 @@
         }
 
         static func decides(_ result: Sweep::Sweep.Result) -> Swift.Bool {
-            (result.state == .green || result.state == .red) && result.proves
+            (result.state == .green || result.state == .red) && result.proves && result.unstable?.isEmpty != false
         }
 
         package static func outside(_ text: Swift.String) -> [Swift.String: Swift.String] {

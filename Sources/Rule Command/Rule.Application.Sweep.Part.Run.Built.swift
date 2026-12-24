@@ -5,6 +5,7 @@
     import Process
     import Rule
     import Rule_Composition
+    import Rule_Sweep
     import Sweep
 
     extension Rule.Application.Sweep.Part.Run {
@@ -28,16 +29,31 @@
             let rule = command.rule.isEmpty ? (CommandLine.arguments.first ?? "rule") : command.rule
             let composed = "\(work)/composed"
             let log = "\(logs)/compose.log"
-            let run = try await tool.run(
-                [rule, "codes", "compose"] + arguments
-                    + ["--build", "--platform", platform, "--configuration", command.configuration, "--rounds", "\(command.rounds)", "--weigh", "--into", composed],
-                shown: "rule codes compose --build (\(plan.members.count - removed.count) repositories)",
-                in: File.Directory(try Rule.Application.Compose.path(work)),
-                log: log,
-                timeout: .seconds(remaining),
-                silence: .seconds(command.silence),
-                watching: "\(composed)/logs"
-            )
+            var run: (status: Process.Status, text: Swift.String)
+            var outages: [Sweep::Sweep.Attempt] = []
+            while true {
+                run = try await tool.run(
+                    [rule, "codes", "compose"] + arguments
+                        + ["--build", "--platform", platform, "--configuration", command.configuration, "--rounds", "\(command.rounds)", "--weigh", "--into", composed],
+                    shown: "rule codes compose --build (\(plan.members.count - removed.count) repositories)",
+                    in: File.Directory(try Rule.Application.Compose.path(work)),
+                    log: log,
+                    timeout: .seconds(remaining),
+                    silence: .seconds(command.silence),
+                    watching: "\(composed)/logs"
+                )
+                guard let outage = Self.outage(run, verdicts: try Rule.Application.Sweep.lines("\(composed)/results.jsonl")) else { break }
+                outages.append(outage)
+                guard outages.count < Rule::Rule.Sweep.Outage.most, remaining > 300 else { break }
+                print("the build failed by the \(outage.kind), not by a package; it runs again: \(outage.detail)")
+                Rule.Application.Sweep.remove("\(composed)/results.jsonl")
+            }
+            if !outages.isEmpty {
+                for name in plan.tested where !done.contains(name) { attempts[name, default: []] += outages }
+            }
+            for crash in try Rule.Application.Sweep.lines("\(composed)/crashes.jsonl") {
+                attempts[Swift.String(crash["name"]), default: []].append(.init(kind: .crashed, detail: Swift.String(Swift.String(crash["detail"]).prefix(300))))
+            }
             for line in run.text.split(separator: "\n")
             where ["round", "layer", "built in", "added", "left out"].contains(where: { line.hasPrefix($0) }) || line.contains("repositories build") {
                 print(line)
@@ -95,6 +111,18 @@
             if complete { try weigh(composed) }
             if !complete { notrun("the build did not end") }
             return .init(complete: complete, seconds: seconds, rounds: rounds)
+        }
+
+        static func outage(_ run: (status: Process.Status, text: Swift.String), verdicts: [JSON]) -> Sweep::Sweep.Attempt? {
+            var said = ""
+            if case .exited(let code) = run.status, code > 1 || verdicts.isEmpty {
+                said = run.text
+            } else if !verdicts.isEmpty, verdicts.allSatisfy({ Swift.String($0["state"]) == "notrun" }) {
+                said = Swift.String(verdicts[0]["detail"])
+            }
+            guard let kind = Rule::Rule.Sweep.Outage.kind(in: said) else { return nil }
+            let line = said.split(separator: "\n").first { Rule::Rule.Sweep.Outage.kind(in: Swift.String($0)) != nil }
+            return .init(kind: kind, detail: Swift.String((line ?? "").prefix(300)))
         }
 
         private func weigh(_ composed: Swift.String) throws(Rule::Rule.Error) {
