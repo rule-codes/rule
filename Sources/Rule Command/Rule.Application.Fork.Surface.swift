@@ -69,7 +69,8 @@
                     Each fork gets one line: its counts, or why it was not compared, with the first compiler error \
                     when a build failed; the other forks are still compared. The fork's README lists its accepted \
                     differences under a heading `## What differs from …`, one item each, that starts with the gap's \
-                    kind and the symbol in code, with or without its module: "- missing `Box.value`: reason". A \
+                    kind and the symbol in code, with or without its module: "- missing `Box.value`: reason". For a \
+                    module the fork leaves out, "- missing `Box.*`: reason" lists every gap of that kind in it. A \
                     gap that an item lists is written with `listed`; an item of these kinds without a gap is a \
                     finding of kind `listed`; an item of no gap kind is written as `unchecked`. The exit status is 0 \
                     when every gap that is missing, different, relationship or spi is listed and every listed item has a \
