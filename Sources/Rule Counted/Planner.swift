@@ -16,6 +16,8 @@
         let renamed: Swift.Set<Swift.String>
         var conforming: [Rule.Counted.Standard.Candidate]?
         var boxing: Swift.Set<Swift.String> = []
+        var making: Swift.Set<Swift.String> = []
+        var makers: [Swift.String: [Rule.Counted.Declaration]]?
         let given: [Swift.String: (type: Swift.String, expression: Swift.String)]
         let names: Rule.Counted.Names
         var size: Swift.Int?
@@ -638,9 +640,17 @@
         }
 
         mutating func conformance(of type: Swift.String) -> Rule.Counted.Standard.Candidate? {
-            if let standard = Planner.candidate(spelled: type) { return standard }
             if conforming == nil { conforming = conformers }
             let normalized = Rule.Counted.normalized(type)
+            if let standard = Planner.candidate(spelled: type) {
+                guard let extended = conforming?.first(where: { $0.spelled == normalized }) else { return standard }
+                return .init(
+                    spelled: normalized,
+                    protocols: standard.protocols.union(extended.protocols),
+                    associated: standard.associated.merging(extended.associated) { first, _ in first },
+                    needs: standard.needs
+                )
+            }
             if let exact = conforming?.first(where: { $0.spelled == normalized }) { return exact }
             guard let (base, arguments) = Planner.generic(normalized), arguments.count == 1,
                 let generic = conforming?.first(where: { $0.spelled == "\(base)<E>" })
@@ -1149,9 +1159,96 @@
                 if let module = declaration.module { imports.insert(module) }
                 return made(normalized, type: written, expression: expression, uses: uses)
             }
-            guard parameters.isEmpty, let literal = literal(of: full) else { return nil }
+            guard parameters.isEmpty, let literal = literal(of: full) else { return lent(of: full, as: normalized, written: written, depth: depth) }
             if foreign, let module = types.modules[Rule.Counted.plain(raw)] { imports.insert(module) }
             return made(normalized, type: written, expression: literal, uses: [])
+        }
+
+        mutating func lent(of full: Swift.String, as normalized: Swift.String, written: Swift.String, depth: Swift.Int) -> Swift.String? {
+            guard shapes[full]?.isHeldNowhere != true else { return nil }
+            if makers == nil { makers = lenders }
+            making.insert(full)
+            defer { making.remove(full) }
+            let wanted = Planner.stripped(Rule.Counted.unqualified(normalized)).1.map(Rule.Counted.normalized)
+            let outer = Planner.components(of: written).dropLast().joined(separator: ".")
+            for declaration in makers?[full] ?? [] {
+                guard var owner = declaration.owner, let result = declaration.result else { continue }
+                var binding = Binding(owner: owner)
+                if isGeneric(owner) {
+                    guard let bound = bound(outer, to: declaration) else { continue }
+                    (owner, binding) = (outer, bound)
+                } else {
+                    guard Planner.stripped(Rule.Counted.unqualified(result)).1.map(Rule.Counted.normalized) == wanted else { continue }
+                }
+                var uses: [Swift.String] = []
+                var base = owner
+                if declaration.kind == .instanceProperty || declaration.kind == .instanceFunction {
+                    guard !making.contains(types.canonical(Planner.key(of: owner))), let receiver = value(of: owner, depth: depth + 1) else { continue }
+                    uses.append(receiver)
+                    base = "Self.\(receiver)"
+                }
+                let rewrite = rewriting(declaration, binding: binding)
+                guard let (list, others, _) = arguments(for: declaration.parameters, rewrite: rewrite, depth: depth + 1, avoiding: full) else { continue }
+                uses += others
+                var expression = "\(base).\(declaration.name)"
+                if declaration.kind == .staticFunction || declaration.kind == .instanceFunction {
+                    expression += "(\(list.joined(separator: ", ")))"
+                }
+                if let module = declaration.module { imports.insert(module) }
+                return made(normalized, type: written, expression: expression, uses: uses)
+            }
+            return nil
+        }
+
+        func isGeneric(_ owner: Swift.String) -> Swift.Bool {
+            !frame(of: owner).components.allSatisfy { $0.parameters.isEmpty && $0.given.isEmpty }
+        }
+
+        mutating func bound(_ outer: Swift.String, to declaration: Rule.Counted.Declaration) -> Binding? {
+            guard let owner = declaration.owner, types.canonical(Planner.key(of: outer)) == types.canonical(Planner.key(of: owner)) else { return nil }
+            let parameters = frame(of: owner).components.flatMap(\.parameters)
+            let arguments = Planner.components(of: outer).flatMap { Planner.stripped($0).1 }
+            guard arguments.count == parameters.count else { return nil }
+            var binding = Binding(owner: outer)
+            for (parameter, argument) in zip(parameters, arguments) {
+                binding.types[parameter] = argument
+                binding.associated[parameter] = conformance(of: argument)?.associated ?? [:]
+            }
+            guard Planner.fits(owner, parameters: parameters, binding: binding),
+                holds(declaration.requirements.flatMap { resolved($0, from: owner) }, binding: binding)
+            else { return nil }
+            return binding
+        }
+
+        var lenders: [Swift.String: [Rule.Counted.Declaration]] {
+            var found: [Swift.String: [Rule.Counted.Declaration]] = [:]
+            for (owner, members) in sources.sorted(by: { $0.key < $1.key }) where !owner.isEmpty && types.protocols[owner] == nil {
+                let generic = isGeneric(owner)
+                for declaration in members {
+                    guard [.staticProperty, .staticFunction, .instanceProperty, .instanceFunction].contains(declaration.kind),
+                        let written = declaration.owner, let result = declaration.result,
+                        !declaration.throwing, !declaration.isAsync, !declaration.isMutating, declaration.refusal == nil,
+                        declaration.generics.isEmpty, let made = returned(result, within: written), made != owner,
+                        generic
+                            ? made.hasPrefix("\(owner).") && !made.dropFirst(owner.count + 1).contains(".") && !result.contains("<")
+                            : frame(of: written).requirements.isEmpty
+                    else { continue }
+                    found[made, default: []].append(declaration)
+                }
+            }
+            return found.mapValues { members in
+                members.partitioned { $0.kind == .staticProperty || $0.kind == .staticFunction }
+            }
+        }
+
+        func returned(_ result: Swift.String, within scope: Swift.String) -> Swift.String? {
+            let name = Planner.key(of: result)
+            var path = Planner.components(of: Planner.key(of: scope))
+            while true {
+                if let found = exact((path + [name]).joined(separator: ".")) { return found }
+                if path.isEmpty { return nil }
+                path.removeLast()
+            }
         }
 
         func stated(_ type: Swift.String) -> (type: Swift.String, expression: Swift.String)? {

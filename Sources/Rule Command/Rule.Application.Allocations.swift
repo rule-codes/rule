@@ -93,13 +93,14 @@
                     The summary line ends with the commit it counted, and with --path whether the checkout has \
                     uncommitted changes. --json prints instead one JSON object per line: one per call (target, call, \
                     count, expected, verdict held or over, written generated or by hand), one per declaration not counted (target, \
-                    declaration, reason, and cause: count by hand when no call could be built for it or its \
-                    hand-written call printed no count, tool failed when the compiler refused the tool's call, its run \
+                    declaration, reason, and cause: count by hand when no call could be built for it and none is written by \
+                    hand, written call failed when its hand-written call gave no count, tool failed when the compiler refused the tool's call, its run \
                     stopped or it printed no count; count by hand when its call timed out, as one that blocks until another thread stops it does), and last the package's state with its totals; each line names the \
                     counted commit, and with --path whether the checkout has uncommitted changes. The totals: calls over, \
-                    declarations to count by hand and declarations the tool failed on. The state judges only \
-                    the calls that were counted: red when a call is over, else notrun when the tool failed on declarations, its \
-                    scratch package does not build or a hand-written call stopped the run, else green when a call was \
+                    declarations to count by hand and declarations the tool failed on. The state is red when a call is over \
+                    or a hand-written call gave no count (its file does not compile, or it printed no count, timed out or \
+                    stopped the run; the compiler's first error or the call is named on standard error), else notrun when the tool failed on declarations, its \
+                    scratch package does not build, else green when a call was \
                     counted, and empty when none was. A declaration to count by hand is listed and changes no state. A declaration under `#if os(...)`, `#if canImport(...)` or a custom compilation condition, or under a trait's \
                     condition, which reads every trait as enabled, exists here when the compiler that builds the \
                     scratch package says its condition holds; the package's line counts the \
@@ -304,11 +305,13 @@
             for counting in countings {
                 tally.absent += counting.absent.count
                 let results = counting.results
+                if case .ran = settled { tally.unwritten += counting.failures }
                 let missing = counting.uncounted
                 tally.counted += results.count
                 for (_, reason, _) in missing where reason != Rule::Rule.Counted.Refusal.same {
                     switch Rule::Rule.Counted.Refusal.Cause(reason: reason) {
                     case .hand: tally.hand += 1
+                    case .written: tally.written += 1
                     case .tool: tally.failed[reason, default: 0] += 1
                     }
                 }
@@ -374,13 +377,14 @@
             case .ran:
                 break
             }
+            for failure in tally.unwritten { Console.Output.error(failure + "\n") }
             let verdict = tally.verdict(settled)
             if json {
                 print(
                     JSON.object(
                         [
                             ("package", .string(package)), ("state", .string(verdict)), ("counted", .number(tally.counted)),
-                            ("over", .number(tally.over)), ("not counted", .number(tally.hand + tally.toolFailed)),
+                            ("over", .number(tally.over)), ("not counted", .number(tally.hand + tally.toolFailed + tally.written)),
                             ("to count", .number(tally.hand)), ("failed", .number(tally.toolFailed)), ("absent", .number(tally.absent)),
                         ] + (revision?.fields ?? [])
                     ).serialize()
@@ -516,7 +520,7 @@
                             guard let message = Rule::Rule.Counted.Outcome.written(build.err + "\n" + build.out, test: test) else { continue }
                             removed = true
                             countings[index].written = []
-                            countings[index].broken = "its hand-written file does not compile: " + message
+                            countings[index].broken = message
                         }
                     }
                     guard removed else {

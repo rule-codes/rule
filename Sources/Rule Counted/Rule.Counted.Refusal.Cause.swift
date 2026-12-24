@@ -5,6 +5,7 @@
         package enum Cause: Swift.String, Sendable, Hashable {
             case hand = "count by hand"
             case tool = "tool failed"
+            case written = "written call failed"
         }
     }
 
@@ -13,7 +14,8 @@
             let tool: Swift.Set<Swift.String> = [
                 Rule.Counted.Refusal.unprinted, Rule.Counted.Refusal.refused, Rule.Counted.Refusal.stopped,
             ]
-            self = tool.contains(reason) ? .tool : .hand
+            let written: Swift.Set<Swift.String> = [Rule.Counted.Refusal.silent, Rule.Counted.Refusal.unbuilt]
+            self = tool.contains(reason) ? .tool : written.contains(reason) ? .written : .hand
         }
     }
 

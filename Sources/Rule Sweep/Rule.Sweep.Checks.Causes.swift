@@ -7,6 +7,7 @@
         struct Causes {
             var hand: [Swift.String] = []
             var reasons: [Swift.String: Swift.Int] = [:]
+            var written = 0
 
             init(_ lines: [Sweep::Sweep.Allocations.Line]) {
                 for case .uncounted(let line) in lines where line.reason != Rule.Counted.Refusal.same {
@@ -14,6 +15,7 @@
                     switch cause {
                     case .hand: hand.append(line.declaration)
                     case .tool: reasons[line.reason, default: 0] += 1
+                    case .written: written += 1
                     }
                 }
             }

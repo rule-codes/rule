@@ -89,9 +89,16 @@
 
         package static func written(_ output: Swift.String, test: Swift.String) -> Swift.String? {
             let folder = "/Tests/\(test)/Written/"
-            for line in plain(output).split(separator: "\n") where line.contains(folder) {
-                guard let range = line.firstRange(of: ": error: ") else { continue }
-                return Swift.String(line[range.upperBound...])
+            let target = test.hasSuffix(" Allocations") ? Swift.String(test.dropLast(12)) : test
+            for line in plain(output).split(separator: "\n") where line.contains(": error: ") {
+                guard let start = line.firstRange(of: folder) else { continue }
+                let rest = line[start.upperBound...]
+                guard let end = rest.firstRange(of: ".swift:") else { continue }
+                var parts = rest[..<end.lowerBound].split(separator: "/").map(Swift.String.init)
+                guard let copy = parts.popLast() else { continue }
+                let prefix = (["Written"] + parts).joined(separator: " ") + " "
+                parts.append(copy.hasPrefix(prefix) ? Swift.String(copy.dropFirst(prefix.count)) : copy)
+                return "Tests/Allocations/\(target)/\(parts.joined(separator: "/")).swift:\(rest[end.upperBound...])"
             }
             return nil
         }

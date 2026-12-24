@@ -210,7 +210,12 @@
             let outer = owner
             scopes.append(scope)
             if let owner {
-                shapes[Rule.Counted.unqualified(owner)] = .init(parameters: parameters, requirements: requirements, isClass: isClass || isActor)
+                shapes[Rule.Counted.unqualified(owner)] = .init(
+                    parameters: parameters,
+                    requirements: requirements,
+                    isClass: isClass || isActor,
+                    isHeldNowhere: scope.isNoncopyable || scope.isNonescapable
+                )
                 let protocols = inherited.flatMap(Self.protocols)
                 if !protocols.isEmpty { conformances.append(.init(type: Rule.Counted.unqualified(owner), protocols: protocols, scope: outer)) }
             }

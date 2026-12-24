@@ -126,17 +126,27 @@
             return everyUncounted.filter { !absent.contains($0.declaration) }
         }
 
+        var failures: [Swift.String] {
+            if let broken { return ["the hand-written file of \(library.target) does not compile: \(broken)"] }
+            return uncounted.filter { $0.reason == Rule::Rule.Counted.Refusal.silent }.map {
+                "the hand-written counted call for \($0.declaration) printed no count"
+            }
+        }
+
         private var everyUncounted: [(declaration: Swift.String, reason: Swift.String, message: Swift.String?)] {
             let named = Swift.Set(counts.keys)
+            let lost = Swift.Set(byHand).union(entries.values).subtracting(named)
+            let done = named.union(lost)
             var uncounted: [(declaration: Swift.String, reason: Swift.String, message: Swift.String?)] =
-                plan.refusals.filter { !named.contains($0.declaration) }.map { ($0.declaration, $0.reason, $0.detail) }
-            uncounted += refused.filter { !named.contains($0.declaration) }.map {
+                plan.refusals.filter { !done.contains($0.declaration) }.map { ($0.declaration, $0.reason, $0.detail) }
+            uncounted += refused.filter { !done.contains($0.declaration) }.map {
                 ($0.declaration, Rule::Rule.Counted.Refusal.reason(refused: $0.message), $0.message)
             }
-            uncounted += byHand.filter { !named.contains($0) }.map { ($0, Rule::Rule.Counted.Refusal.silent, broken) }
-            uncounted += timedOut.filter { !named.contains($0) }.map { ($0, Rule::Rule.Counted.Refusal.timedOut, nil) }
-            uncounted += stopped.filter { !named.contains($0) }.map { ($0, Rule::Rule.Counted.Refusal.stopped, nil) }
-            uncounted += plan.calls.filter { counts[$0.test] == nil && !named.contains($0.declaration) }.map {
+            let why = broken == nil ? Rule::Rule.Counted.Refusal.silent : Rule::Rule.Counted.Refusal.unbuilt
+            uncounted += lost.sorted().map { ($0, why, broken) }
+            uncounted += timedOut.filter { !done.contains($0) }.map { ($0, Rule::Rule.Counted.Refusal.timedOut, nil) }
+            uncounted += stopped.filter { !done.contains($0) }.map { ($0, Rule::Rule.Counted.Refusal.stopped, nil) }
+            uncounted += plan.calls.filter { counts[$0.test] == nil && !done.contains($0.declaration) }.map {
                 ($0.declaration, Rule::Rule.Counted.Refusal.unprinted, nil)
             }
             return uncounted
