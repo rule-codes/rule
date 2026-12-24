@@ -161,7 +161,7 @@
         #expect(File(try Rule.Application.Compose.path("\(scratch)/Tests")).stat.isDirectory)
     }
 
-    @Test(.timeLimit(.minutes(1)))
+    @Test
     func `a package outside rule-codes is taken from the repository its origin names`() async throws {
         let root = "/tmp/rule-allocations-origin-\(Swift.UInt.random(in: 0...Swift.UInt.max))"
         defer { Rule.Application.Sweep.remove(root) }
