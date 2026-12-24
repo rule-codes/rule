@@ -22,7 +22,7 @@
             .init(root: try Rule.Application.Test.Required.here(json: json).root, json: json, runaway: Rule::Rule.Limits.runaway)
         }
 
-        static let build = ["build", "--build-tests", "-c", "release", "--enable-all-traits", "-Xswiftc", "-enable-testing"]
+        static let build = Configuration.release.build
 
         static func script(shown: Swift.Bool) -> Swift.String {
             """
@@ -118,12 +118,12 @@
             }
         }
 
-        func runners(in directory: Swift.String) throws(Rule::Rule.Error) -> [Runner] {
+        func runners(in directory: Swift.String, _ configuration: Configuration = .release) throws(Rule::Rule.Error) -> [Runner] {
             let products = "\(root)/\(directory)/.build/out/Products"
             guard File.System.Stat.exists(at: try Rule.Application.Compose.path(products)) else { return [] }
             let suffix = "-test-runner"
             var runners: [Runner] = []
-            for kind in try Rule.Application.Sweep.Graph.entries(of: products).sorted() where kind.hasPrefix("Release") {
+            for kind in try Rule.Application.Sweep.Graph.entries(of: products).sorted() where kind.hasPrefix(configuration.folder) {
                 for name in try Rule.Application.Sweep.Graph.entries(of: "\(products)/\(kind)").sorted() where name.hasSuffix(suffix) {
                     runners.append((Swift.String(name.dropLast(suffix.count)), "\(products)/\(kind)/\(name)"))
                 }

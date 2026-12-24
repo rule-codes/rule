@@ -32,6 +32,36 @@
             node.tokens(viewMode: .sourceAccurate).map(\.text).joined(separator: " ")
         }
 
+        static func isSize(around node: some SyntaxProtocol, in uses: Rule.Break.Uses) -> Swift.Bool {
+            var current: Syntax? = Syntax(node)
+            while let node = current {
+                if let variable = node.as(VariableDeclSyntax.self), isSize(variable, in: uses) { return true }
+                current = node.parent
+            }
+            return false
+        }
+
+        private static func isSize(_ variable: VariableDeclSyntax, in uses: Rule.Break.Uses) -> Swift.Bool {
+            guard variable.bindings.count == 1, let name = variable.bindings.first?.pattern.as(IdentifierPatternSyntax.self)?.identifier.text else {
+                return false
+            }
+            if let block = variable.parent?.parent?.as(CodeBlockItemListSyntax.self), block.parent?.is(SourceFileSyntax.self) != true {
+                return Rule.Break.Uses(in: Syntax(block)).isSize(name)
+            }
+            return !isShared(variable) && uses.isSize(name)
+        }
+
+        private static func isShared(_ variable: VariableDeclSyntax) -> Swift.Bool {
+            let shared: [TokenKind] = [.keyword(.public), .keyword(.open), .keyword(.package)]
+            var current: Syntax? = Syntax(variable)
+            while let node = current {
+                let modifiers = node.as(ExtensionDeclSyntax.self)?.modifiers ?? node.as(VariableDeclSyntax.self)?.modifiers
+                if modifiers?.contains(where: { $0.detail == nil && shared.contains($0.name.tokenKind) }) == true { return true }
+                current = node.parent
+            }
+            return false
+        }
+
         private static func isExposed(_ member: Syntax, _ modifiers: DeclModifierListSyntax) -> Swift.Bool {
             if isOpen(modifiers) { return true }
             let closed: [TokenKind] = [.keyword(.private), .keyword(.fileprivate), .keyword(.internal), .keyword(.package)]

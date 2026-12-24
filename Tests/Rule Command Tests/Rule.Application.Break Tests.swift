@@ -59,6 +59,7 @@
                         if value < 0 { self = .left(value); return }
                         self = .right(value)
                     }
+                    public static func halved(_ value: Int) -> Int { value / 2 }
                 }
                 """
 
@@ -85,11 +86,14 @@
                     }
                     @Test func picked() { #expect(Side.picked(3) == 3) }
                     @Test func start() { #expect(Side.same(.init(-1), .left(-1)) && Side.same(.init(0), .right(0))) }
+                    #if DEBUG
+                        @Test func halved() { #expect(Side.halved(4) == 2) }
+                    #endif
                 }
                 """
 
             @Test(.timeLimit(.minutes(5)))
-            func `the gap and the tight spot are found, a tested refusal is not reported, and a break the compiler refuses is dropped`() async throws {
+            func `the gap and the tight spot are found, a tested refusal and what only a debug build tests are not reported, and a break the compiler refuses is dropped`() async throws {
                 let root = "\(try Rule.Application.Test.Required.here(json: false).root)/.build/break tests/shapes"
                 Rule.Application.Sweep.remove(root)
                 for directory in ["Sources/Shapes", "Tests/Shapes Tests"] { try Rule.Application.Compose.make("\(root)/\(directory)") }
@@ -105,7 +109,9 @@
                 #expect(outcome.unnoticed.map { "\($0.position.line) \($0.change)" } == ["11 `length > 10`: > became >="])
                 #expect(outcome.refused.map(\.change) == ["`stop(value)` deleted"])
                 #expect(outcome.builds == 2)
-                #expect(outcome.noticed == 9)
+                #expect(outcome.noticed == 10)
+                #expect(outcome.debug.noticed == 1)
+                #expect(outcome.debug.builds == 1)
             }
 
             @Test func `a run that a limit ended is stopped, and any other failure has noticed the break`() {

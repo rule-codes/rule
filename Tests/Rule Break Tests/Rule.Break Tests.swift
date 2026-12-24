@@ -25,6 +25,10 @@
 
         static func breaks(_ text: Swift.String) -> [Rule.Break] { Rule.Break.Source(text, file: "Side.swift").breaks }
 
+        static func lines(_ breaks: [Rule.Break]) -> [Swift.Int] {
+            breaks.filter { $0.kind != .body }.map(\.position.line).reduce(into: []) { if $0.last != $1 { $0.append($1) } }
+        }
+
         static func region(_ first: Swift.Int, _ last: Swift.Int, _ count: Swift.Int) -> Rule.Coverage.Region {
             .init(file: "Side.swift", start: .init(line: first, column: 1), end: .init(line: last, column: 200), count: count)
         }
@@ -211,6 +215,27 @@
                 }
                 """
             #expect(Self.breaks(text).filter { $0.kind != .body }.map(\.change) == ["`two()` deleted"])
+        }
+
+        @Test func `a value that only feeds reserveCapacity is not broken, and one that is read elsewhere or shared is`() {
+            let text = """
+                struct Box {
+                    static var room: Int { 192 }
+                    static var used: Int { 64 }
+                    public static var shown: Int { 32 }
+                    var size: Int { 16 }
+                    func a(_ n: Int) -> String {
+                        let extra = n == 3 ? 1 : 2
+                        let kept = n == 4 ? 1 : 2
+                        text.reserveCapacity(Self.room + Self.used + Self.shown + extra + kept + size)
+                        text.append(kept + Self.used)
+                        return text
+                    }
+                }
+                """
+            #expect(Self.lines(Self.breaks(text)) == [3, 4, 8, 10, 11])
+            let other = Rule.Break.Uses([text, "func b(_ box: Box) { if let size { log(Box.room) } }"])
+            #expect(Self.lines(Rule.Break.Source(text, file: "Side.swift", uses: other).breaks) == [2, 3, 4, 5, 8, 10, 11])
         }
 
         @Test func `an order is shifted only in a guard or a precondition, and against zero only in a precondition`() {
