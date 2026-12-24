@@ -44,7 +44,7 @@
                 abstract: "Open, update or close the issue that says a check of the sweep does not measure.",
                 discussion: """
                     One open issue per check, titled "The <check> check of the sweep does not measure", in \
-                    --repository (default: rule-codes/Issues). Without --measured it opens the issue, or updates the \
+                    --repository (default: rule-codes/.github). Without --measured it opens the issue, or updates the \
                     open one and keeps the time since when the check has not measured. With --measured it closes the \
                     open one, and does nothing when none is open. The issue carries no label: it asks nothing of the \
                     owner. It reads and writes through gh with GH_TOKEN. Without GH_TOKEN, or when gh fails, the \
@@ -64,7 +64,7 @@
                     \.repository,
                     name: .long(.literal("repository")),
                     placeholder: "owner/name",
-                    help: .init(abstract: "The repository of the issue (default: rule-codes/Issues).")
+                    help: .init(abstract: "The repository of the issue (default: rule-codes/.github).")
                 )
                 Command::Command.Option(\.summary, name: .long(.literal("summary")), placeholder: "file", help: .init(abstract: "Where the alarm goes when no issue can be written."))
                 Command::Command.Flag(\.measured, name: .long(.literal("measured")), help: .init(abstract: "The run measured: close the check's open issue."))
@@ -76,7 +76,7 @@
                 Console.Output.error("rule codes sweep alarm: --check and --run are needed\n")
                 Process.Exit.normal(2)
             }
-            let repository = self.repository.isEmpty ? "\(Rule.organization)/Issues" : self.repository
+            let repository = self.repository.isEmpty ? "\(Rule.organization)/.github" : self.repository
             let now = Rule.Application.Sweep.Claim.text(Swift.Int(Time.Instant.realtime().seconds)) ?? "an unknown time"
             let alarm = Rule::Rule.Sweep.Alarm(check: check, run: run, now: now)
             do throws(Rule::Rule.Error) {
