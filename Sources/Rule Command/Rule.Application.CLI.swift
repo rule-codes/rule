@@ -19,6 +19,7 @@
             case growth(Rule::Rule.Application.Growth)
             case hops(Rule::Rule.Application.Hops)
             case hidden(Rule::Rule.Application.Hidden)
+            case secrets(Rule::Rule.Application.Secrets)
             case sweep(Rule::Rule.Application.Sweep)
             case fork(Rule::Rule.Application.Fork)
             case words(Rule::Rule.Application.Words)
@@ -136,6 +137,12 @@
                         help: .init(abstract: "Say which Swift functions of a release build read state they are not given."),
                         initial: { .init() },
                         map: Self.hidden
+                    )
+                    Command::Command.Subcommand.Case(
+                        "secrets",
+                        help: .init(abstract: "Say where a release build takes a step that depends on a secret."),
+                        initial: { .init() },
+                        map: Self.secrets
                     )
                     Command::Command.Subcommand.Case(
                         "sweep",
@@ -280,6 +287,10 @@
             case .hidden(var command):
                 try await command.run()
                 self = .hidden(command)
+
+            case .secrets(var command):
+                try await command.run()
+                self = .secrets(command)
 
             case .sweep(var command):
                 try await command.run()

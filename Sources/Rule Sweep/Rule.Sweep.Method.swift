@@ -39,7 +39,7 @@
                 counting + [command + "Hops", command + "Allocations"]
 
             case .hidden:
-                counting + [command + "Hidden", command + "Allocations", command + "Coverage"]
+                counting + [command + "Hidden", command + "Secrets", command + "Allocations", command + "Coverage"]
             }
         }
 

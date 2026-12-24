@@ -382,9 +382,25 @@
                 let head = heads[name] ?? .init(sha: "")
                 let commit = try head.commit(of: name)
                 let root = "\(fleet)/\(name)"
-                func line(status: Swift.Int, output: Swift.String = "", error: Swift.String) -> JSON {
+                func line(
+                    status: Swift.Int,
+                    output: Swift.String = "",
+                    error: Swift.String,
+                    secrets: (status: Swift.Int, output: Swift.String, error: Swift.String)? = nil
+                ) -> JSON {
                     let measurement = measuring.measurement(of: name, check: check, roots: [root], checkouts: "\(build)/checkouts")
-                    return Self.line(kind, name: name, owner: head.owner, sha: commit, key: keys[name] ?? "", measurement: measurement, status: status, output: output, error: error)
+                    return Self.line(
+                        kind,
+                        name: name,
+                        owner: head.owner,
+                        sha: commit,
+                        key: keys[name] ?? "",
+                        measurement: measurement,
+                        status: status,
+                        output: output,
+                        error: error,
+                        secrets: secrets
+                    )
                 }
                 let said: JSON
                 if Swift.ContinuousClock.now >= end {
@@ -408,10 +424,20 @@
                     } else {
                         let counted = try await Rule.Application.Sweep.step([rule, "codes", kind, "--json", "--build", build], in: root, until: end)
                         try Rule.Application.Compose.write(counted.out + counted.err, at: "\(logs)/\(name).\(kind).txt")
-                        said =
-                            counted.late
-                            ? line(status: 2, error: Self.cut)
-                            : line(status: counted.code, output: counted.out, error: counted.err)
+                        if counted.late {
+                            said = line(status: 2, error: Self.cut)
+                        } else if kind == "hidden", counted.code == 0 {
+                            let secrets = try await Rule.Application.Sweep.step([rule, "codes", "secrets", "--json", "--build", build], in: root, until: end)
+                            try Rule.Application.Compose.write(secrets.out + secrets.err, at: "\(logs)/\(name).secrets.txt")
+                            said = line(
+                                status: counted.code,
+                                output: counted.out,
+                                error: counted.err,
+                                secrets: secrets.late ? (2, "", Self.cut) : (secrets.code, secrets.out, secrets.err)
+                            )
+                        } else {
+                            said = line(status: counted.code, output: counted.out, error: counted.err)
+                        }
                     }
                 } catch {
                     try Rule.Application.Compose.write("\(error)\n", at: "\(logs)/\(name).fetch.txt")
@@ -437,10 +463,20 @@
             measurement: Sweep::Sweep.Measurement?,
             status: Swift.Int,
             output: Swift.String,
-            error: Swift.String
+            error: Swift.String,
+            secrets: (status: Swift.Int, output: Swift.String, error: Swift.String)?
         ) -> JSON {
             if kind == "hidden" {
                 var counted = Rule::Rule.Sweep.Checks.hidden(name: name, owner: owner, sha: sha, key: key, status: status, output: output, error: error)
+                if let secrets {
+                    counted = Rule::Rule.Sweep.Checks.secrets(
+                        counted,
+                        name: name,
+                        status: secrets.status,
+                        output: secrets.output,
+                        error: secrets.error
+                    )
+                }
                 counted.check.measurement = measurement
                 return counted.json
             }
