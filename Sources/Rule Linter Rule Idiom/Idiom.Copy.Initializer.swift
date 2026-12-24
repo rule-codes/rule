@@ -95,7 +95,7 @@
             return properties
         }
 
-        private static func isStored(_ binding: PatternBindingSyntax) -> Swift::Bool {
+        static func isStored(_ binding: PatternBindingSyntax) -> Swift::Bool {
             guard let block = binding.accessorBlock else { return true }
             guard case .accessors(let accessors) = block.accessors else { return false }
             return accessors.allSatisfy { ["willSet", "didSet"].contains($0.accessorSpecifier.text) }
