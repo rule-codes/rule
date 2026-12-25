@@ -402,28 +402,28 @@
                 let addition = addition(to: member)
                 for manifest in member.manifests {
                     let own = try Self.text(at: try Self.path("\(member.checkout.path)/\(manifest)"))
-                    try Self.write(Self.raised(own, of: member) + addition, at: "\(package)/\(manifest)")
+                    try Self.write(Self.raised(own, of: member) + addition, at: try Self.path("\(package)/\(manifest)"))
                 }
                 guard !member.tests.isEmpty else { continue }
                 try Self.make(try Self.path("\(root)/Tests/\(member.name)"))
                 try Self.write(
                     Self.suite(of: member.name, cases: try cases(of: member)),
-                    at: "\(root)/Tests/\(member.name)/\(member.name).swift"
+                    at: try Self.path("\(root)/Tests/\(member.name)/\(member.name).swift")
                 )
             }
             try Self.make(try Self.path("\(root)/Sources/\(Self.sources)"))
             try Self.write(
                 "\(Self.mark)\n// The sources are in the products this target depends on.\n",
-                at: "\(root)/Sources/\(Self.sources)/\(Self.sources).swift"
+                at: try Self.path("\(root)/Sources/\(Self.sources)/\(Self.sources).swift")
             )
             if members.contains(where: { !$0.libraries.isEmpty }) {
                 try Self.make(try Self.path("\(root)/Sources/\(Self.libraries)"))
                 try Self.write(
                     "\(Self.mark)\n// This program links the members' dynamic libraries, so that a build puts them beside the tests.\n",
-                    at: "\(root)/Sources/\(Self.libraries)/main.swift"
+                    at: try Self.path("\(root)/Sources/\(Self.libraries)/main.swift")
                 )
             }
-            try Self.write(self.manifest(name: .init(_unchecked: name)), at: "\(root)/Package.swift")
+            try Self.write(self.manifest(name: .init(_unchecked: name)), at: try Self.path("\(root)/Package.swift"))
         }
     }
 
@@ -454,10 +454,9 @@
             }
         }
 
-        static func write(_ text: Swift.String, at file: Swift.String) throws(Rule.Error) {
-            let path = try path(file)
+        static func write(_ text: Swift.String, at file: File.Path) throws(Rule.Error) {
             do throws(File.System.Write.Atomic.Error) {
-                try File(path).write.atomic(text)
+                try File(file).write.atomic(text)
             } catch {
                 throw .filesystem("cannot write \(file): \(error)")
             }

@@ -42,7 +42,7 @@
                     case .test:
                         guard !uncompiled.contains("\(folder)/\(reference.name)") else { continue }
                         let tested = "\(root)/\(location)/\(target.path?.string ?? "Tests/\(target.name)")"
-                        if try !gate.isShut(tested) { tests.append(reference) }
+                        if try !gate.isShut(File.Directory(try Rule.Composition.path(tested))) { tests.append(reference) }
 
                     case .plugin, .binary, .system, .macro: continue
                     }

@@ -100,7 +100,7 @@
             let target = into.isEmpty ? "\(folder)" : into
             let derived = derived.isEmpty ? "\(Environment.read("HOME") ?? "")/Library/Developer/Xcode/DerivedData" : derived
             let (settings, groups) = try await Rule.Application.Compose.blocking { () throws(Rule::Rule.Error) in
-                let settings = try Rule::Rule.Composition.Workspace.Settings(at: "\(folder)/workspace.json")
+                let settings = try Rule::Rule.Composition.Workspace.Settings(at: try Rule.Application.Compose.path("\(folder)/workspace.json"))
                 return (settings, try Rule::Rule.Composition.Workspace.Group.groups(settings, only: only, root: root))
             }
             var outcome = Outcome()

@@ -12,14 +12,14 @@
     }
 
     extension Rule.Composition.Workspace.Gate {
-        func isShut(_ folder: Swift.String) throws(Rule.Error) -> Swift.Bool {
-            let path = try Rule.Composition.path(folder)
+        func isShut(_ folder: File.Directory) throws(Rule.Error) -> Swift.Bool {
+            let path = folder.path
             guard !declared.isSubset(of: on), File(path).stat.isDirectory else { return false }
             let entries: [File.Directory.Entry]
             do throws(File.Directory.Walk.Error) {
-                entries = try File.Directory(path).walk()
+                entries = try folder.walk()
             } catch {
-                throw .filesystem("cannot list \(folder): \(error)")
+                throw .filesystem("cannot list \(path): \(error)")
             }
             let visitor = Visitor(gate: self)
             for entry in entries where entry.type == .file && Swift.String(lossy: entry.name).hasSuffix(".swift") {
