@@ -197,6 +197,29 @@
         }
 
         @Test
+        func `a value type's initializer and a property expect what the made value itself allocates`() {
+            let source = """
+                extension [UInt8] {
+                    public init(zeros: Int) { self.init(repeating: 0, count: zeros) }
+                }
+                extension String {
+                    public init(stars: Int) { self.init(repeating: "*", count: stars) }
+                }
+                public struct Value {
+                    public init() {}
+                    public var customMirror: Swift.Mirror { Swift.Mirror(self, children: [:]) }
+                }
+                """
+            let plan = Rule.Counted.plan(Rule.Counted.declarations(in: source))
+            let expected = Dictionary(uniqueKeysWithValues: plan.calls.map { ($0.declaration, $0.expected) })
+            #expect(expected["[UInt8].init(zeros:)"] == 1)
+            #expect(expected["String.init(stars:)"] == 1)
+            #expect(expected["Value.init()"] == 0)
+            #expect(expected["Value.customMirror"] == 3)
+            #expect(plan.calls.contains { $0.test == "Value.customMirror makes at most 3 allocations" })
+        }
+
+        @Test
         func `a value the compiler refuses takes the calls that use it`() {
             let plan = Rule.Counted.plan(Rule.Counted.declarations(in: Self.source))
             let suite = Rule.Counted.Suite(module: "Kit", imports: [], plan: plan)

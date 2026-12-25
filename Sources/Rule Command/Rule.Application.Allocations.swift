@@ -69,7 +69,8 @@
                     (all but MemberImportVisibility and those that turn warnings into errors or pass flags); nothing \
                     is written into this package. A hand-written call may count an async declaration: `Self.record` also takes an async \
                     body, which it runs to its end on the counting thread. A call is expected to make no allocation, or at most one when it returns a string or \
-                    collection, or a class instance. It builds the scratch package in release, takes out each \
+                    collection, or a class instance, and at most three when it returns a `Mirror`, which the standard library allocates \
+                    three times. It builds the scratch package in release, takes out each \
                     generated call the compiler refuses or whose run stops the process, runs it, \
                     ends a run when a call takes longer than --limit seconds (default: 30), takes that call out as timed out and runs again, and prints each \
                     call's count as `held|over<TAB>call<TAB>count<TAB>expected`, then the public declarations not \

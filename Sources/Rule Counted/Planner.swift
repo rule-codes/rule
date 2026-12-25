@@ -78,15 +78,24 @@
         }
 
         static func expected(kind: Declaration.Kind, isOfClass: Swift.Bool, result: Swift.String?) -> Swift.Int {
-            if kind == .initializer { return isOfClass ? 1 : 0 }
+            if kind == .initializer, isOfClass { return 1 }
             guard let result = result.map(Self.normalized) else { return 0 }
             return made(result)
+        }
+
+        static func bound(_ expected: Swift.Int) -> Swift.String {
+            switch expected {
+            case 0: "no allocation"
+            case 1: "at most one allocation"
+            default: "at most \(expected) allocations"
+            }
         }
 
         static func made(_ type: Swift.String) -> Swift.Int {
             let type = type.trimmingPrefix(while: \.isWhitespace)
             let trimmed = Swift.String(type.reversed().drop(while: \.isWhitespace).reversed())
             if trimmed == "String" || trimmed.hasPrefix("[") { return 1 }
+            if trimmed == "Mirror" { return 3 }
             for prefix in ["Array<", "ContiguousArray<", "Set<", "Dictionary<"] where trimmed.hasPrefix(prefix) { return 1 }
             if trimmed.hasSuffix("?") { return made(Swift.String(trimmed.dropLast())) }
             for (open, close) in [("Optional<", ">"), ("Result<", ">"), ("(", ")")] {
@@ -221,7 +230,7 @@
                     expressions[written.key] = declaration
                     let base =
                         declaration.spelled.replacing("`", with: "")
-                        + (expected == 0 ? " makes no allocation" : " makes at most one allocation")
+                        + " makes \(Rule.Counted.bound(expected))"
                     var test = base
                     var index = 2
                     while !tests.insert(test).inserted {
