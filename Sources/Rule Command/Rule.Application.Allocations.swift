@@ -475,7 +475,7 @@
             while true {
                 let live = countings.filter(\.live)
                 guard !live.isEmpty else { return .ran }
-                try Self.place(live, source: source, scratch: scratch)
+                try Self.place(countings, source: source, scratch: scratch)
                 let build = try await Rule.Application.Sweep.Lint.run([
                     "swift", "build", "-c", "release", "--build-tests", "--package-path", scratch,
                 ])
@@ -559,15 +559,11 @@
             }
         }
 
-        static func place(
-            _ countings: [Counting],
-            source: Source,
-            scratch: Swift.String
-        ) throws(Rule::Rule.Error) {
-            let libraries = countings.map(\.library)
-            let manifest = Rule::Rule.Counted.Scratch.manifest(
+        static func manifest(of countings: [Counting], source: Source) -> Swift.String {
+            let live = countings.filter(\.live)
+            return Rule::Rule.Counted.Scratch.manifest(
                 package: source.package,
-                libraries: libraries,
+                libraries: live.map(\.library),
                 traits: source.traits,
                 support: source.support,
                 location: source.location,
@@ -575,17 +571,25 @@
                 products: Rule::Rule.Counted.Scratch.products(
                     countings.map(\.library),
                     imported: Swift.Dictionary(
-                        countings.map { ($0.library.target, $0.modules.union($0.plan.imports)) },
+                        live.map { ($0.library.target, $0.modules.union($0.plan.imports)) },
                         uniquingKeysWith: { $0.union($1) }
                     )
                 ),
-                foreign: Swift.Dictionary(countings.map { ($0.library.target, $0.foreign) }, uniquingKeysWith: { first, _ in first })
+                foreign: Swift.Dictionary(live.map { ($0.library.target, $0.foreign) }, uniquingKeysWith: { first, _ in first })
             )
+        }
+
+        static func place(
+            _ countings: [Counting],
+            source: Source,
+            scratch: Swift.String
+        ) throws(Rule::Rule.Error) {
+            let manifest = Self.manifest(of: countings, source: source)
             Rule.Application.Sweep.remove("\(scratch)/Tests")
             Rule.Application.Sweep.remove("\(scratch)/Package.resolved")
             try Self.create("\(scratch)/Tests")
             try Rule.Application.Rename.write(manifest, to: Rule.Application.Compose.path("\(scratch)/Package.swift"))
-            for counting in countings {
+            for counting in countings.filter(\.live) {
                 let directory = "\(scratch)/Tests/\(Rule::Rule.Counted.Scratch.test(counting.library.target))"
                 try Self.create(directory)
                 try Rule.Application.Rename.write(counting.suite.text, to: Rule.Application.Compose.path("\(scratch)/\(counting.file)"))
@@ -801,7 +805,7 @@
         }
 
         func settled(_ countings: inout [Counting], source: Source, scratch: Swift.String) async throws(Rule::Rule.Error) -> Settled {
-            try Self.place(countings.filter(\.live), source: source, scratch: scratch)
+            try Self.place(countings, source: source, scratch: scratch)
             let mirrors = Rule.Application.Sweep.Pinned.file
             try Self.mirror(from: source.checkout.map { "\($0)/\(mirrors)" } ?? mirrors, to: "\(scratch)/\(mirrors)")
             let edit = source.checkout.flatMap { checkout in

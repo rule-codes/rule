@@ -107,14 +107,21 @@
             var names: Swift.Set<Swift.String> = []
             var rest = Swift.Substring(text)
             while let start = rest.firstRange(of: "record(") {
+                let before = text[..<start.lowerBound]
                 rest = rest[start.upperBound...].drop { $0.isWhitespace }
-                guard rest.first == "\"" else { continue }
+                guard Self.counts(receiver: before), rest.first == "\"" else { continue }
                 rest = rest.dropFirst()
                 guard let end = rest.firstIndex(of: "\"") else { break }
                 names.insert(Swift.String(rest[..<end]))
                 rest = rest[end...]
             }
             return names
+        }
+
+        static func counts(receiver before: Swift.Substring) -> Swift.Bool {
+            guard before.last == "." else { return before.last.map { !$0.isLetter && !$0.isNumber && $0 != "_" } ?? true }
+            let receiver = before.dropLast().reversed().prefix { $0.isLetter || $0.isNumber || $0 == "_" }
+            return Swift.String(receiver.reversed()) == "Self" || Swift.String(receiver.reversed()) == "Allocations"
         }
 
         package static func entries(recorded: Swift.Set<Swift.String>, in declarations: [Declaration]) -> [Swift.String: Swift.String] {
