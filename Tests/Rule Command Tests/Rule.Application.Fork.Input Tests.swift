@@ -29,9 +29,9 @@
             """
         }
 
-        static func sides(_ work: Swift.String, original: Swift.String, fork: Swift.String) async throws -> (original: Side, fork: Side) {
+        static func sides(_ work: Swift.String, main: Swift.String = Self.main, original: Swift.String, fork: Swift.String) async throws -> (original: Side, fork: Side) {
             try Rule.Application.Compose.make("\(work)/folder")
-            try Rule.Application.Compose.write(Self.main, at: "\(work)/folder/main.swift")
+            try Rule.Application.Compose.write(main, at: "\(work)/folder/main.swift")
             var built: [Side] = []
             for (name, source) in [("original", original), ("fork", fork)] {
                 let package = "\(work)/\(name)/Box"
@@ -81,6 +81,31 @@
             #expect(!halved.contains { !$0.message.contains("half: the original gives 22; the fork ends") })
             let again = try await Input.gaps(sides, from: 0, count: 400)
             #expect(again == gaps)
+        }
+
+        @Test func `a program that imports Testing finds its library and answers`() async throws {
+            let work = try Rule.Application.Fork.work("", tool: "input-testing-test", for: "a/Box")
+            defer { Rule.Application.Sweep.remove(work) }
+            let main = """
+                import Box
+                import Testing
+
+                Same(
+                    make: { random in random.number(0...99) },
+                    show: { "\\($0)" },
+                    causes: [],
+                    operations: [("double", { "\\(double($0)) \\(Test.current == nil)" })]
+                ).run()
+                """
+            let sides = try await Self.sides(
+                work,
+                main: main,
+                original: Self.box("number * 2", "String(number / 2)"),
+                fork: Self.box("number + number", "String(number / 2)")
+            )
+            #expect(sides.fork.operations == ["double"])
+            let gaps = try await Input.gaps(sides, from: 0, count: 20)
+            #expect(gaps.isEmpty)
         }
 
         @Test func `a patch of the platform changes the original, and one that does not apply is refused`() async throws {

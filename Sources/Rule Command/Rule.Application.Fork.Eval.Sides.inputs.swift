@@ -50,7 +50,7 @@
         ) async -> Found.Outcome {
             do throws(Rule::Rule.Error) {
                 let program = [side.program, "--seed", "\(side.seed)", "--measure", operation] + cases
-                let counted = try await counter.count(program, as: "\(name) input \(operation)")
+                let counted = try await counter.count(program, as: "\(name) input \(operation)", variables: side.frameworks)
                 return .success(floor.map { counted.less($0) } ?? counted)
             } catch {
                 return .failure(error)

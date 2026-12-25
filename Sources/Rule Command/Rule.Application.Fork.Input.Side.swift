@@ -13,6 +13,7 @@
             let seed: Swift.Int
             let operations: [Swift.String]
             let causes: [Swift.String]
+            let frameworks: [Swift.String]
             let end: Swift.ContinuousClock.Instant
         }
     }
@@ -73,10 +74,13 @@
                 throw .process("swift build names no folder of products")
             }
             let program = "\(line)/\(Program.name)"
-            let names = try await Rule.Application.Sweep.step([program, "--names"], until: end).out
-            let operations = Program.names("operation", in: names)
-            guard !operations.isEmpty else { throw .process("the program names no operation: \(names.prefix(200))") }
-            self.init(program: program, seed: seed, operations: operations, causes: Program.names("cause", in: names), end: end)
+            let frameworks = try await Rule.Application.Fork.frameworks(until: end)
+            let named = try await Rule.Application.Sweep.step(frameworks + [program, "--names"], until: end)
+            let operations = Program.names("operation", in: named.out)
+            guard !operations.isEmpty else {
+                throw .process("the program names no operation and ended \(named.code): \((named.out + named.err).prefix(400))")
+            }
+            self.init(program: program, seed: seed, operations: operations, causes: Program.names("cause", in: named.out), frameworks: frameworks, end: end)
         }
 
         func answers(from first: Swift.Int, count: Swift.Int) async -> Swift.Result<Answers, Rule::Rule.Error> {
@@ -147,7 +151,7 @@
                     return try Process.Spawn.run(
                         .init(
                             executable: "/usr/bin/env",
-                            arguments: Self.environment + [program] + arguments,
+                            arguments: Self.environment + frameworks + [program] + arguments,
                             stdout: .pipe,
                             stderr: .pipe,
                             directory: nil,

@@ -25,17 +25,13 @@
                         Swift.String(try await counter.run(["xcrun"] + name.split(separator: " ").map(Swift.String.init)).prefix { !$0.isNewline })
                     }
                     let swift = try await found("-f swift")
-                    let platform = try await found("--sdk macosx --show-sdk-platform-path")
                     xctest = try await found("-f xctest")
                     testing = "\(swift.dropLast("/bin/swift".count))/libexec/swift/pm/swiftpm-testing-helper"
-                    frameworks = [
-                        "DYLD_FRAMEWORK_PATH=\(platform)/Developer/Library/Frameworks",
-                        "DYLD_LIBRARY_PATH=\(platform)/Developer/usr/lib",
-                    ]
                 #else
                     let suffix = "-test-runner"
-                    (xctest, testing, frameworks) = ("", "", [])
+                    (xctest, testing) = ("", "")
                 #endif
+                frameworks = try await Rule.Application.Fork.frameworks(until: counter.end)
                 for entry in Rule.Application.Fork.Surface.entries(of: folder) where entry.hasSuffix(suffix) {
                     programs[Package::Package.Module(of: Swift.String(entry.dropLast(suffix.count))).name] = "\(folder)/\(entry)"
                 }
