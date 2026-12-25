@@ -127,6 +127,10 @@
             return Self.leaves.contains { target.hasSuffix($0) }
         }
 
+        package static func isWords(_ filePath: Swift::String) -> Swift::Bool {
+            target(of: filePath)?.hasSuffix(" Words") == true
+        }
+
         package static func target(of filePath: Swift::String) -> Swift::String? {
             let directories = filePath.split(separator: "/", omittingEmptySubsequences: true).dropLast()
             guard let anchor = directories.lastIndex(of: "Sources"), anchor + 1 < directories.endIndex else { return nil }

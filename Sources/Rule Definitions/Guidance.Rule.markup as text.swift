@@ -12,7 +12,7 @@
                 applies: .shippedTarget,
                 check: .detector(
                     sees: "outside tests, `HTML.Raw`, a class name written as a literal attribute, and string literals that "
-                        + "hold markup or CSS",
+                        + "hold markup or CSS; what a call looks for in a text it reads is passed over",
                     repair: .cheap
                 ),
                 examples: [
@@ -41,6 +41,17 @@
                         "class attribute",
                         at: "Sources/Census HTML/Card.swift",
                         "let card = div { title }.attribute(\"class\", \"card\")"
+                    ),
+                    .passes(
+                        "what a reader looks for",
+                        at: "Sources/Census Import/Read.swift",
+                        "let end = page.firstRange(of: \"</style>\")\nlet parts = page.split(separator: \"</p>\")\n"
+                            + "let plain = page.replacing(\"<br/>\", with: \" \")"
+                    ),
+                    .breach(
+                        "what a replacement writes",
+                        at: "Sources/Census Import/Write.swift",
+                        "let marked = page.replacing(\"census\", with: \"<b>census</b>\")"
                     ),
                     .passes(
                         "dsl and plain text",

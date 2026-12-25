@@ -18,7 +18,9 @@
                     sites += rawConceptParameters(function.signature.parameterClause)
                 } else if let initializer = node.as(InitializerDeclSyntax.self) {
                     sites += rawConceptParameters(initializer.signature.parameterClause)
-                } else if let variable = node.as(VariableDeclSyntax.self), variable.parent?.is(MemberBlockItemSyntax.self) == true {
+                } else if let variable = node.as(VariableDeclSyntax.self), variable.parent?.is(MemberBlockItemSyntax.self) == true,
+                    !Rule::Rule.Concept.isWords(source.file.name.id)
+                {
                     for binding in variable.bindings {
                         guard let name = binding.pattern.as(IdentifierPatternSyntax.self)?.identifier.text,
                             let type = binding.typeAnnotation?.type

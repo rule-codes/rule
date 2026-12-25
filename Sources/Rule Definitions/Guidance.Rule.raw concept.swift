@@ -20,7 +20,7 @@
                 applies: .always,
                 check: .detector(
                     sees: "parameters and stored properties that hold a string or a number under a name that has an owner; "
-                        + "leaf targets, local variables and listed free text are passed over",
+                        + "leaf targets, local variables, listed free text and the stored properties of a `Words` target are passed over",
                     repair: .cheap
                 ),
                 examples: [
@@ -85,6 +85,16 @@
                         "leaf target",
                         at: "Sources/Ledger SQL/Row.swift",
                         "public struct Row {\n    public var path: String\n}"
+                    ),
+                    .passes(
+                        "a label in a words target",
+                        at: "Sources/Ledger Words/Form.swift",
+                        "public struct Form {\n    public let email: String\n    public let country: String\n}"
+                    ),
+                    .breach(
+                        "a parameter in a words target",
+                        at: "Sources/Ledger Words/Form.swift",
+                        "public func greeting(email: String) {}"
                     ),
                     .passes(
                         "test",

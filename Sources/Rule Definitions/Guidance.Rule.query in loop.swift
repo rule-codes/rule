@@ -9,7 +9,7 @@
                 reason: "The number of statements grows with the rows the loop runs over.",
                 basis: .judgement(nil),
                 fix: "write one statement for all of them: a `where … in`, a join, a `group`, or `newest(per:by:)`.",
-                applies: .not(.any([.tests, .path(containing: "Migration"), .target(ending: " Test Support")])),
+                applies: .not(.any([.tests, .path(containing: "Migration"), .target(ending: " Test Support"), .target(ending: " Schema")])),
                 check: .detector(
                     sees: "a statement in the body of a `for`, `while` or `repeat`, or in the closure of a `map`, "
                         + "`compactMap`, `flatMap` or `forEach`; a call to a function of the same module that sends one is "
@@ -62,6 +62,15 @@
                         """
                         func migrate(_ db: borrowing SQLite.Connection) throws {
                           for statement in statements { try db.execute(statement) }
+                        }
+                        """
+                    ),
+                    .outside(
+                        "a schema's backfill",
+                        at: "Sources/Controls Schema/Controls.Version2.swift",
+                        """
+                        func run(_ db: borrowing SQLite.Connection) throws {
+                          for id in ids { _ = try Item.where { $0.id.eq(id) }.fetch.one(db) }
                         }
                         """
                     ),

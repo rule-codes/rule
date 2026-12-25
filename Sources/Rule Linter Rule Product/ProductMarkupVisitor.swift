@@ -41,13 +41,26 @@
                     return .skipChildren
                 }
                 if let node = node.as(StringLiteralExprSyntax.self) {
-                    found += judge(plain(node), at: node.positionAfterSkippingLeadingTrivia)
+                    if !searched(node) { found += judge(plain(node), at: node.positionAfterSkippingLeadingTrivia) }
                     return .skipChildren
                 }
                 return .visitChildren
             }
             return found
         }
+
+        private static func searched(_ node: StringLiteralExprSyntax) -> Swift::Bool {
+            guard let argument = node.parent?.as(LabeledExprSyntax.self),
+                let arguments = argument.parent?.as(LabeledExprListSyntax.self), arguments.first?.id == argument.id,
+                let call = arguments.parent?.as(FunctionCallExprSyntax.self),
+                let member = call.calledExpression.as(MemberAccessExprSyntax.self)
+            else { return false }
+            return Self.searching.contains(member.declName.baseName.text)
+        }
+
+        private static let searching: Swift::Set<Swift::String> = [
+            "contains", "firstRange", "hasPrefix", "hasSuffix", "range", "ranges", "replacing", "split",
+        ]
 
         private static func judge(
             _ text: Swift::String,
