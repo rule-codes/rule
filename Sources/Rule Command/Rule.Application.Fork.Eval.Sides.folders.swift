@@ -18,6 +18,7 @@
                 Rule.Application.Sweep.remove("\(fork)/\(top)")
                 try await Rule.Application.Conformances.copy("\(original)/\(top)", to: "\(fork)/\(top)", build: ".build")
             }
+            for side in [original, fork] { try Self.raise(side) }
             return try await measured(folders, counter, reached: reached)
         }
 
@@ -49,6 +50,12 @@
         }
 
         static func folders(of original: Swift.String) -> [Swift.String] {
+            packages(of: original).filter { folder in
+                Rule.CI.Command.text(atPath: "\(original)\(folder.isEmpty ? "" : "/\(folder)")/Package.swift").flatMap(Harness.found) != nil
+            }
+        }
+
+        static func packages(of original: Swift.String) -> [Swift.String] {
             var folders = [""]
             var next = Rule.Application.Fork.Surface.entries(of: original).filter { $0.lowercased().contains("benchmark") }
             while !next.isEmpty {
@@ -58,8 +65,14 @@
                 guard folder.split(separator: "/").count < 3 else { continue }
                 next += Rule.Application.Fork.Surface.entries(of: path).filter { !$0.hasPrefix(".") && !$0.contains(".") }.map { "\(folder)/\($0)" }
             }
-            return folders.filter { folder in
-                Rule.CI.Command.text(atPath: "\(original)\(folder.isEmpty ? "" : "/\(folder)")/Package.swift").flatMap(Harness.found) != nil
+            return folders
+        }
+
+        static func raise(_ side: Swift.String) throws(Rule::Rule.Error) {
+            for folder in packages(of: side) where !folder.isEmpty {
+                let path = "\(side)/\(folder)/Package.swift"
+                guard let manifest = Rule.CI.Command.text(atPath: path) else { continue }
+                try Rule.Application.Compose.write(Harness.raised(manifest), at: path)
             }
         }
     }

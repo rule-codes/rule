@@ -132,6 +132,15 @@
             #expect(Harness.found(in: manifest("", ".target(name: \"Benchmark\"), .executableTarget(name: \"tool\")")) == nil)
         }
 
+        @Test(arguments: [
+            ("platforms: [.macOS(.v14)], x", "platforms: [.macOS(\"15.0\")], x"),
+            ("platforms: [.iOS(.v13), .macOS(\"13.3\")]", "platforms: [.iOS(.v13), .macOS(\"15.0\")]"),
+            ("name: \"a\"", "name: \"a\""),
+        ])
+        func `a benchmark package asks for the macOS that package-benchmark needs`(manifest: Swift.String, raised: Swift.String) {
+            #expect(Harness.raised(manifest) == raised)
+        }
+
         @Test
         func `only the tasks on a type that the original declares are measured`() {
             let listed = "Deque<Int> append\nstd::vector push_back\nArray<Int> append\nBitSet insert\n"
@@ -165,7 +174,7 @@
             #expect(suites == [.init(name: "A_Tests.Coding", library: .xctest), .init(name: "A_Tests.Suite", library: .testing), .init(name: "A_Tests", library: .testing)])
             #expect(suites.map(\.module) == ["A_Tests", "A_Tests", "A_Tests"])
             #expect(suites[1].pattern == "^A_Tests\\.Suite/")
-            #expect(suites[2].pattern == "^A_Tests\\.[^/]*$")
+            #expect(suites[2].pattern == "^A_Tests\\.[^/]+\\(")
         }
     }
 #endif

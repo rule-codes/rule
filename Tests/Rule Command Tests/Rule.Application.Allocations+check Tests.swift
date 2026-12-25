@@ -52,6 +52,23 @@
     }
 
     @Test
+    func `--count takes the product a hand-written file imports, of a library with no call of its own`() {
+        let manifest = """
+            let package = Package(name: "kit", products: [.library(name: "Kit", targets: ["Kit"]), .library(name: "Kit Answers", targets: ["Kit Answers"])], targets: [.target(name: "Kit"), .target(name: "Kit Answers")])
+            """
+        let libraries = Rule::Rule.Counted.Manifest(manifest).libraries
+        var countings = libraries.map {
+            Rule.Application.Allocations.Counting(library: $0, plan: .init(values: [], calls: [], refusals: []), declared: 1, written: [])
+        }
+        countings[0].written = ["/kit/Tests/Allocations/Kit/Kit.run.swift"]
+        countings[0].modules = ["Kit_Answers"]
+        let source = Rule.Application.Allocations.Source(package: "kit", traits: [], support: [], checkout: "/work/kit")
+        let placed = Rule.Application.Allocations.manifest(of: countings, source: source)
+        #expect(placed.contains(".product(name: \"Kit Answers\", package: \"kit\")"))
+        #expect(!placed.contains("Kit Answers Allocations"))
+    }
+
+    @Test
     func `--count excepts a package with no public call or only macros, and a hand-written call covers its declaration`() {
         let manifest = """
             let package = Package(name: "kit", products: [.library(name: "Kit", targets: ["Kit"])], targets: [.target(name: "Kit")])
