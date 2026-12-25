@@ -19,6 +19,7 @@
         package enum Fork: Sendable, Command::Command.`Protocol` {
             case closure(Closure)
             case eval(Eval)
+            case follow(Follow)
             case input(Input)
             case oracle(Oracle)
             case own(Own)
@@ -48,6 +49,12 @@
                         help: .init(abstract: "Build, test and time a fork at one revision, and print one JSON report."),
                         initial: { .init() },
                         map: Self.eval
+                    )
+                    Command::Command.Subcommand.Case(
+                        "follow",
+                        help: .init(abstract: "Take a new tag of the upstream into a fork: its tests, and the fork's sources."),
+                        initial: { .init() },
+                        map: Self.follow
                     )
                     Command::Command.Subcommand.Case(
                         "oracle",
@@ -104,6 +111,10 @@
             case .eval(var command):
                 try await command.run()
                 self = .eval(command)
+
+            case .follow(var command):
+                try await command.run()
+                self = .follow(command)
 
             case .oracle(var command):
                 try await command.run()
