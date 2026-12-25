@@ -108,6 +108,7 @@
         ) async throws(Rule::Rule.Error) {
             let sha = head.sha
             let address = "\(site)/\(head.owner)/\(name)"
+            guard let origin = Git.Remote.Location(rawValue: address) else { throw .repository("\(address) is no remote of \(name)") }
             let root = "\(directory)/\(name)"
             guard !File(try Rule.Application.Compose.path("\(root)/.git")).stat.isDirectory else { return }
             guard let object = Git.Object.ID(rawValue: sha) else { throw .repository("\(sha) is not the commit of \(name)") }
@@ -130,7 +131,7 @@
                             )
                             try client.checkout(detached: object, at: path)
                             try client.branch("main", at: object, in: path)
-                            try client.remote("origin", url: address, at: path)
+                            try client.remote("origin", url: origin, at: path)
                         } catch {
                             throw .repository("\(error)")
                         }
