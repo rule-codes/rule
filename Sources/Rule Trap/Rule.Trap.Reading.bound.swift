@@ -406,11 +406,14 @@
             return first.joined(second)
         }
 
-        mutating func closure(_ node: Rule.Trap.Node, _ facts: Rule.Trap.Facts) {
+        mutating func closure(_ node: Rule.Trap.Node, _ facts: Rule.Trap.Facts, _ parameters: [Swift.String]) {
             var inside = facts
             inside.forget(changing)
             if node.kind == "closure_expr", !once { inside.fresh = [] }
-            inside.shadow(.init(Rule.Trap.Index.parameters(node)))
+            inside.forget(Swift.Set(parameters).subtracting(spanned), fresh: true)
+            spanned = []
+            inside.shadow(.init(parameters))
+            start(parameters, &inside)
             depth += 1
             defer { depth -= 1 }
             if node.kind != "autoclosure_expr" { inside.path = nil }
@@ -474,9 +477,10 @@
 
         mutating func assign(_ node: Rule.Trap.Node, _ facts: inout Rule.Trap.Facts) {
             guard let source = node["src"], let target = node["dest"] else { return }
+            let untested = facts
             let values = values(source, &facts)
             store(target, values)
-            if nested == 0, Self.isSelf(target) || making && index.sole.contains(Self.bare(target).reference?.usr ?? "") { conclude(source, facts) }
+            if nested == 0, Self.isSelf(target) || making && index.sole.contains(Self.bare(target).reference?.usr ?? "") { conclude(source, facts, from: untested) }
             let before = found.count
             storing = true
             stored = source
@@ -490,6 +494,7 @@
             take(known, for: name, &facts)
             if Self.bare(target).kind == "declref_expr" { assigned.append((name, known.atMost.union(known.below))) }
             if ["declref_expr", "member_ref_expr"].contains(Self.bare(target).kind), let values { facts.ranges[name] = values }
+            kept(node, target, source, facts)
         }
     }
 #endif

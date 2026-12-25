@@ -12,6 +12,8 @@
     extension Rule.Trap.Reach {
         static var many: Swift.Int128 { 1 << 40 }
 
+        var exact: Swift.Bool { low != nil && low == high }
+
         func clipped(_ type: Rule.Trap.Interval) -> Self {
             var clipped = self
             if let low { clipped.low = low > type.high ? nil : Swift.max(low, type.low) }

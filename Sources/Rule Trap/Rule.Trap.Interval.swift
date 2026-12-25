@@ -50,6 +50,16 @@
             value == .min ? .max : -value
         }
 
+        func masked(_ sign: Swift.String, _ other: Self) -> Self? {
+            guard low == high, other.low == other.high else { return nil }
+            switch sign {
+            case "&": return .exactly(low & other.low)
+            case "|": return .exactly(low | other.low)
+            case "^": return .exactly(low ^ other.low)
+            default: return nil
+            }
+        }
+
         var width: Swift.UInt128 {
             low <= high ? Swift.UInt128(truncatingIfNeeded: high) &- Swift.UInt128(truncatingIfNeeded: low) : 0
         }

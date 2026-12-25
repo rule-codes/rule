@@ -20,7 +20,7 @@
                 return
             }
             if name == "subscript", let receiver, arguments.count == 1, reached(arguments[0], receiver, facts) { return }
-            let shown = on ? [] : strayed(name, arguments, receiver, facts)
+            let shown = on ? again ? opened(arguments.filter { !(reach($0, facts)?.exact ?? Self.constant($0)) }, facts) : [] : strayed(name, arguments, receiver, facts)
             let kind: Rule.Trap.Kind = Rule.Trap.Standard.arithmetic.contains(name) ? .arithmetic : name == "init" ? .conversion : .index
             add(kind, node, "a generic type may not accept the value", shown: shown)
             if !found.isEmpty { found[found.count - 1].carried = on }

@@ -32,6 +32,7 @@
             }
             call.needs = needs(callees, arguments, receiver, facts, stores: stores)
             call.entry = callees.count == 1 ? entry(callees[0], arguments, receiver, facts) : nil
+            if capturing, !stores, callees.count == 1, call.needs != [], index.bodied.contains(callees[0]) { call.values = values(callees[0], arguments, receiver, facts) }
             call.idle = arguments.allSatisfy { ["default_argument_expr", "type_expr", "dot_self_expr"].contains($0.kind) } && receiver.map { $0.kind == "type_expr" } ?? true
             call.handed = handsOn(arguments, receiver, facts)
             calls.append(call)
@@ -163,6 +164,9 @@
             guard let type, !keys.contains(where: { limit($0, facts).step }) else { return nil }
             let first = reach(left, facts)
             guard let first, let second else { return nil }
+            if first.covers(type), first.roots.isDisjoint(with: second.roots), sign == "+" || sign == "-", (second.high ?? 0) > 0 || (second.low ?? 0) < 0 {
+                return first.roots.union(second.roots)
+            }
             if sign != "-" || type.low < 0, first.covers(type), second.covers(type), first.roots.isDisjoint(with: second.roots) {
                 return first.roots.union(second.roots)
             }

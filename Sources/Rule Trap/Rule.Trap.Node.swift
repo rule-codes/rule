@@ -70,6 +70,21 @@
     }
 
     extension Rule.Trap.Node {
+        func replacing(_ type: (Swift.String) -> Swift.String?) -> Rule.Trap.Node {
+            let node = Rule.Trap.Node(kind: kind)
+            node.texts = texts
+            node.flags = flags
+            node.numbers = numbers
+            node.conforms = conforms
+            for key in ["type", "interface_type"] {
+                if let known = texts[key].flatMap(type) { node.texts[key] = known }
+            }
+            node.parts = parts.map { ($0.key, $0.key == "range" ? $0.node : $0.node.replacing(type)) }
+            return node
+        }
+    }
+
+    extension Rule.Trap.Node {
         package var path: Path::Path? {
             texts["filename"].flatMap { Path::Path(checking: $0) }
         }

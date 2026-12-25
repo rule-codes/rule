@@ -81,6 +81,10 @@
 
         func entry(_ usr: Swift.String, _ arguments: [Rule.Trap.Node], _ receiver: Rule.Trap.Node?, _ facts: Rule.Trap.Facts) -> Rule.Trap.Entry? {
             guard let names = index.closed[usr], names.count == arguments.count else { return nil }
+            return entry(names, arguments, receiver, facts)
+        }
+
+        func entry(_ names: [Swift.String], _ arguments: [Rule.Trap.Node], _ receiver: Rule.Trap.Node?, _ facts: Rule.Trap.Facts) -> Rule.Trap.Entry {
             var entry = Rule.Trap.Entry()
             var given: [(key: Swift.String, name: Swift.String)] = []
             for (name, argument) in zip(names, arguments) where argument.kind != "default_argument_expr" {

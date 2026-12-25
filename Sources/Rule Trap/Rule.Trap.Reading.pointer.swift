@@ -15,8 +15,8 @@
             _ receiver: Rule.Trap.Node?,
             _ facts: Rule.Trap.Facts
         ) -> Rule.Trap.Interval?? {
-            if ["seconds", "milliseconds", "microseconds", "nanoseconds"].contains(name), node.type == "$ss8DurationVD", arguments.count == 1 {
-                return scaled(node, name, arguments[0], facts)
+            if Self.scale(node) != nil {
+                return scaled(node, arguments[0], facts)
             }
             if name == "unsafeBitCast", arguments.count == 2 {
                 let words: Swift.Set<Swift.String> = ["$sSuD", "$sSiD", "$sScJD"]
@@ -58,20 +58,24 @@
             return .some(nil)
         }
 
-        private mutating func scaled(
-            _ node: Rule.Trap.Node,
-            _ name: Swift.String,
-            _ argument: Rule.Trap.Node,
-            _ facts: Rule.Trap.Facts
-        ) -> Rule.Trap.Interval?? {
+        static func scale(_ node: Rule.Trap.Node) -> Swift.Int128? {
             let scales: [Swift.String: Swift.Int128] = [
                 "seconds": 1_000_000_000_000_000_000, "milliseconds": 1_000_000_000_000_000, "microseconds": 1_000_000_000_000, "nanoseconds": 1_000_000_000,
             ]
+            guard node.type == "$ss8DurationVD", arguments(node).count == 1, let callee = callee(node)?.reference, Rule.Trap.Standard.declares(callee.usr) else { return nil }
+            return scales[callee.name]
+        }
+
+        private mutating func scaled(
+            _ node: Rule.Trap.Node,
+            _ argument: Rule.Trap.Node,
+            _ facts: Rule.Trap.Facts
+        ) -> Rule.Trap.Interval?? {
             guard Rule.Trap.Interval.of(type: argument.type) != nil else {
                 add(.conversion, node, "the number may not fit, or be no number", shown: number(argument, facts))
                 return .some(nil)
             }
-            guard let value = interval(argument, facts), let scale = scales[name], let range = value.applying("*", .exactly(scale)) else {
+            guard let value = interval(argument, facts), let scale = Self.scale(node), let range = value.applying("*", .exactly(scale)) else {
                 add(.arithmetic, node, "the result may not fit", shown: reach(argument, facts).flatMap { $0.high == .max || $0.low == .min ? $0.roots : nil })
                 return .some(nil)
             }

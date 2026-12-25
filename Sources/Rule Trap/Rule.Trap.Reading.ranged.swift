@@ -35,10 +35,16 @@
                 return first.joined(second)
             }
             guard let whole, let sign = Self.callee(bare)?.reference?.name else { return whole }
+            if let scale = Self.scale(bare), let count = interval(arguments[0], facts), let result = count.applying("*", .exactly(scale)) { return result }
             if sign == "init", arguments.count == 1, Self.labels(bare) == [""], Rule.Trap.Interval.of(type: arguments[0].type) != nil,
                 let inner = interval(arguments[0], facts), inner.within(whole)
             {
                 return inner
+            }
+            if arguments.count == 2, ["&", "|", "^"].contains(sign), let left = interval(arguments[0], facts), let right = interval(arguments[1], facts),
+                let result = left.masked(sign, right), result.within(whole)
+            {
+                return result
             }
             if Rule.Trap.Standard.arithmetic.contains(sign), arguments.count == 2, let left = interval(arguments[0], facts),
                 let right = interval(arguments[1], facts), let result = left.applying(sign, right), result.within(whole)
@@ -161,6 +167,7 @@
 
         func holds(_ node: Rule.Trap.Node, _ facts: Rule.Trap.Facts) -> Swift.Bool {
             let bare = Self.bare(node)
+            if bare.kind == "autoclosure_expr", let body = bare["single_expr_body"] ?? bare["body"] { return holds(body, facts) }
             if bare.kind == "boolean_literal_expr" { return bare.flags.contains("value") || bare.texts["value"] == "true" }
             if let needs = relations(bare, true, facts), needs.allSatisfy(facts.proves) { return true }
             guard let sign = Self.callee(bare)?.reference?.name else { return false }
@@ -174,6 +181,8 @@
             case "<": return x.high < y.low || (a.flatMap { a in b.map { facts.isBelow(a, $0) } } ?? false)
             case "<=": return x.high <= y.low || (a.flatMap { a in b.map { facts.isAtMost(a, $0) } } ?? false)
             case ">": return x.low > y.high || (a.flatMap { a in b.map { facts.isBelow($0, a) } } ?? false)
+            case "==": return x.low == x.high && x == y
+            case "!=": return x.high < y.low || y.high < x.low
             case ">=": return x.low >= y.high || (a.flatMap { a in b.map { facts.isAtMost($0, a) } } ?? false)
             default: return false
             }

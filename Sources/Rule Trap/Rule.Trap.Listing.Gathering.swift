@@ -37,6 +37,8 @@
                 if !changed { break }
                 again(&self)
             }
+            let traps = trapping(passed: false)
+            for number in bodies.indices.dropFirst(before.bodies) where !traps[number] { bodies[number].source = nil }
             index.caps = []
             index.entries = [:]
             index.closed = [:]
@@ -147,6 +149,7 @@
             var reading = Rule.Trap.Reading(index: index, parameters: .init(Self.parameters(node) + given))
             reading.making = node.kind == "constructor_decl"
             reading.hidden = node.kind == "destructor_decl" || Rule.Trap.Index.closed(node)
+            reading.capturing = module.own
             reading.read(body, usr: symbols.first ?? "")
             broken.formUnion(reading.broken)
             referred.formUnion(reading.referred)
@@ -165,6 +168,16 @@
             made.found = found
             made.calls = calls
             made.parameters = Self.parameters(node) + given
+            let owner = reading.making ? nil : index.owner(of: made.usr)
+            made.source = .init(
+                tree: body,
+                parameters: node["params"]?.all("params") ?? [],
+                making: reading.making,
+                hidden: reading.hidden,
+                entry: index.entries[made.usr],
+                state: .init(index.caps.filter { $0.owner == owner }.map(\.relation)),
+                own: Rule.Trap.Source.own(body)
+            )
             made.summary = .of(reading.outcomes, parameters: made.parameters, needs: Self.needs(reading))
             made.symbols = Self.symbols(node, symbols)
             for symbol in symbols { owners[symbol, default: []].append(bodies.count) }
@@ -242,14 +255,14 @@
             return shown
         }
 
-        private func reached(_ call: Rule.Trap.Found, _ shown: [[Swift.Set<Swift.String>]]) -> [Swift.Set<Swift.String>] {
+        func reached(_ call: Rule.Trap.Found, _ shown: [[Swift.Set<Swift.String>]]) -> [Swift.Set<Swift.String>] {
             guard call.shown != nil, call.needs != [] else { return [] }
             return call.callees.flatMap { owners[$0] ?? [] }.flatMap { callee in
                 shown[callee].compactMap { mapped($0, call, bodies[callee].parameters) }
             }
         }
 
-        private func mapped(
+        func mapped(
             _ roots: Swift.Set<Swift.String>,
             _ call: Rule.Trap.Found,
             _ parameters: [Swift.String]
@@ -320,6 +333,7 @@
             let carrying = carrying(trapping)
             let own = self.trapping(passed: false, carrying: carrying)
             let shown = shown()
+            var judge = Rule.Trap.Listing.Judge(self, traps: traps, shown: shown)
             let callers = callers()
             let agreed = reasons.filter { $0.unagreed == nil }
             let safe = Swift.Set(agreed.filter { $0.claim == .safe }.map(\.place))
@@ -349,8 +363,10 @@
                         let needs = callees.contains { bodies[$0].own && !call.vague ? stated[$0] || carrying[$0] : trapping[$0] }
                         let holds = callees.contains { !bodies[$0].own && !trapping[$0] && traps[$0] }
                         guard needs || holds else { continue }
+                        let verdict = judge.verdict(on: call)
+                        if verdict?.safe ?? false, recorded.isDisjoint(with: callees) { continue }
                         var place = call
-                        let ways = reached(call, shown)
+                        let ways = verdict?.ways ?? reached(call, shown)
                         place.shown = ways.first { entered($0, number, callers) } ?? ways.first
                         let hidden = !needs && place.shown == nil
                         place.reason += hidden ? " holds a trap that no argument is seen to reach" : " has a precondition or can trap"

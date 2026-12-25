@@ -14,7 +14,7 @@
             case "pattern_binding_decl": bind(node, &facts)
             case "ternary_expr": return ternary(node, &facts)
             case "if_expr": branch(node, &facts)
-            case "closure_expr", "autoclosure_expr": closure(node, facts)
+            case "closure_expr", "autoclosure_expr": closure(node, facts, Rule.Trap.Index.parameters(node))
             case "integer_literal_expr": return Self.literal(node)
             case "declref_expr", "member_ref_expr": return reference(node, &facts)
             case "binary_expr", "prefix_unary_expr", "postfix_unary_expr", "call_expr": return call(node, &facts)
@@ -22,8 +22,9 @@
             case "force_value_expr": unwrap(node, &facts)
 
             case "return_stmt":
+                let before = facts
                 let read = descend(node, &facts)
-                if let result = node["result"] { conclude(result, facts) }
+                if let result = node["result"] { conclude(result, facts, from: before) }
                 check(facts)
                 return read
 
@@ -81,7 +82,7 @@
             case "func_decl":
                 if let body = node["body"] {
                     local.insert(node.name)
-                    closure(body, facts)
+                    closure(body, facts, Rule.Trap.Index.parameters(node))
                 }
 
             case "load_expr", "paren_expr", "coerce_expr", "inject_into_optional", "erasure_expr":

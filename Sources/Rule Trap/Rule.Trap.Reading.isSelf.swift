@@ -40,8 +40,9 @@
         }
 
         private func given(_ usr: Swift.String, on base: Rule.Trap.Node) -> Swift.Bool {
-            guard Self.abstract(base.type) else { return false }
-            if let declaration = index.declarations[usr] { return declaration.requirement && !declaration.hiddenProtocol }
+            let declaration = index.declarations[usr]
+            guard Self.abstract(base.type) || again && declaration != nil else { return false }
+            if let declaration { return declaration.requirement && !declaration.hiddenProtocol }
             return Self.requirement(usr)
         }
 
@@ -80,7 +81,7 @@
                 }
                 if node.kind == "declref_expr", let name = node.reference?.name {
                     if name == "self" { keys.insert("self") }
-                    if facts.reaches[name] != nil { keys.insert(name) }
+                    if let reach = facts.reaches[name], !reach.exact { keys.insert(name) }
                     if let made = facts.made[name] {
                         keys.insert(name)
                         visit(made)
@@ -97,6 +98,7 @@
         }
 
         private func limited(_ reach: Rule.Trap.Reach, _ key: Swift.String, _ facts: Rule.Trap.Facts) -> Rule.Trap.Reach? {
+            if reach.exact { return reach }
             let limit = limit(key, facts)
             if limit.tested { return nil }
             var limited = reach
@@ -134,13 +136,20 @@
             if let known = carried(bare, facts), let domain = domain(bare), let roots = open(known.argument, facts) {
                 return Rule.Trap.Reach(low: domain.low, high: domain.high, roots: roots).clipped(known.summary.range ?? type).clipped(type)
             }
+            if let roots = freed(bare, facts) { return .init(low: type.low, high: type.high, roots: roots) }
             guard let callee = Self.callee(bare)?.reference, Rule.Trap.Standard.declares(callee.usr) else { return nil }
             let arguments = Self.arguments(bare)
+            if let scale = Self.scale(bare) { return reach(arguments[0], facts)?.applying("*", .init(low: scale, high: scale, roots: []))?.clipped(type) }
             if callee.name == "init", arguments.count == 1 { return converted(bare, arguments[0], type, facts) }
             if callee.name == "-", arguments.count == 1, let inner = reach(arguments[0], facts) {
                 return inner.negated.clipped(type)
             }
             guard arguments.count == 2 else { return nil }
+            if let first = reach(arguments[0], facts), let second = reach(arguments[1], facts), first.exact, second.exact, let left = first.low, let right = second.low,
+                let value = Rule.Trap.Interval.exactly(left).masked(callee.name, .exactly(right))
+            {
+                return .init(low: value.low, high: value.high, roots: [])
+            }
             if callee.name == "&", let mask = Self.literal(arguments[1])?.low, mask >= 0, let inner = reach(arguments[0], facts),
                 let source = Rule.Trap.Interval.of(type: arguments[0].type), inner.covers(source)
             {

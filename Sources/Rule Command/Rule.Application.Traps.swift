@@ -34,9 +34,11 @@
                     tree of each module, the rule-codes dependencies included. A place is a force unwrap, try!, \
                     as!, fatalError, precondition, assert, an index, integer arithmetic or a conversion that can \
                     overflow, a range whose bounds can cross, a read of an unowned reference, a call to a function \
-                    with a stated precondition (in another package: any function that can trap), and code with no \
-                    recorded precondition. A call of a closure, of a protocol requirement or of a method a subclass \
-                    overrides is no place by itself: the trap is listed where it is written, in the closure or in the \
+                    with a stated precondition (in another package: any function that can trap on what this call hands \
+                    over), a write to a count or a buffer that the standard library checks when a closure returns, and \
+                    code with no recorded precondition. A call is judged by reading the function again with the \
+                    constants, the bounds, the types and the default arguments of that call. A call of a closure, of \
+                    a protocol requirement or of a method a subclass overrides is no place by itself: the trap is listed where it is written, in the closure or in the \
                     conformance, in the package that holds it. It is a place where a generic function hands over a \
                     value of its own that the requirement may not accept, such as an index past the end; a function \
                     that hands on its own arguments unchanged passes the question on to its callers. A place is a \

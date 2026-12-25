@@ -49,7 +49,21 @@
                     {
                         inside.forget([given[0]], fresh: true)
                         span(range, given[0], &inside)
+                        spanned = [given[0]]
                     }
+                    if name == "map" || name == "flatMap", Rule.Trap.Standard.declares(usr), given.count == 1, let whole = receivers.first, whole.type.hasSuffix("SgD"),
+                        let same = key(whole, facts), !changing.contains(same)
+                    {
+                        if same != given[0] {
+                            inside.forget([given[0]], fresh: true)
+                            inside.aliases[given[0]] = same
+                        }
+                        spanned = [given[0]]
+                    }
+                    let outer = lent
+                    for name in given { lent[name] = nil }
+                    if Rule.Trap.Standard.declares(usr) { borrow(bare, name, receivers.first) }
+                    defer { lent = outer }
                     if Rule.Trap.Standard.suspends.contains(name), let given = bare["params"]?.all("params").first?.name { inside.fresh.insert(given) }
                     value(argument, &inside)
                     values.append(nil)
@@ -61,13 +75,18 @@
                 if name == "+=" { facts.forget([raised]) }
                 return nil
             }
+            pass(on: node, node["fn"], arguments, facts)
             let given = arguments.contains { $0.kind != "default_argument_expr" } || !receivers.isEmpty
             if callee?.kind != "declref_expr" && callee?.kind != "other_constructor_ref_expr" || usr.isEmpty {
                 for argument in arguments { test(argument, &facts) }
                 return Rule.Trap.Interval.of(type: node.type)
             }
             if let declaration = index.declarations[usr] {
-                defer { for part in receivers + arguments { test(part, &facts) } }
+                let before = calls.count
+                defer {
+                    let total = calls.count == before + 1 && calls[before].needs == [] && calls[before].callees.allSatisfy(index.bodied.contains)
+                    for part in receivers + arguments.filter({ !total || $0.kind == "inout_expr" }) { test(part, &facts) }
+                }
                 if declaration.requirement {
                     let witnesses = index.witnesses(declaration.name, on: subject)
                     if let start = node.start, let end = node.end, !witnesses.isEmpty {
@@ -90,6 +109,7 @@
                 if !node.implicit { add(.unseen, node, "code with no recorded precondition") }
                 return Rule.Trap.Interval.of(type: node.type)
             }
+            if let last = arguments.last { lend(node, name, last, receivers.first, labels, facts) }
             if Self.requirement(usr), Self.abstract(subject) || arguments.contains(where: { Self.abstract($0.type) }) {
                 demand(node, name, usr, arguments, labels, receivers.first, &facts)
                 for part in receivers + arguments { test(part, &facts) }
@@ -131,7 +151,11 @@
                 }
                 return nil
             }
-            if Rule.Trap.Standard.arithmetic.contains(name) { return arithmetic(node, name, arguments, values, &facts) }
+            if Rule.Trap.Standard.arithmetic.contains(name) {
+                let result = arithmetic(node, name, arguments, values, &facts)
+                if name.count == 2, let target = arguments.first { kept(node, target, nil, facts) }
+                return result
+            }
             if name == "..<" || name == "..." {
                 if arguments.count == 2, !node.implicit, !ordered(arguments[0], arguments[1], facts) {
                     add(.range, node, "the lower bound may pass the upper", shown: crossed(arguments[0], arguments[1], facts))
@@ -242,7 +266,8 @@
             _ facts: inout Rule.Trap.Facts
         ) -> Rule.Trap.Interval? {
             let type = Rule.Trap.Interval.of(type: node.type)
-            defer { for argument in arguments { test(argument, &facts) } }
+            let same = labels == [""] && (type.flatMap { type in Rule.Trap.Interval.of(type: arguments[0].type)?.within(type) } ?? false)
+            defer { if !same { for argument in arguments { test(argument, &facts) } } }
             if labels.contains("uniqueKeysWithValues") { add(.precondition, node, "two keys may be equal", shown: arguments.first.flatMap { open($0, facts) }) }
             for (place, label) in labels.enumerated()
             where ["count", "capacity", "byteCount"].contains(label) && (values[place]?.low ?? -1) < 0 {

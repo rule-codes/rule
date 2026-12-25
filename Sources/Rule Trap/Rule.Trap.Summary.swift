@@ -7,6 +7,7 @@
             var range: Interval?
             var key: Swift.String?
             var domain: Interval?
+            var free: Swift.Set<Swift.String>?
             var fails = false
             var gives: Swift.Set<Relation> = []
             var holds: Swift.Set<Relation>?
@@ -45,6 +46,7 @@
             if outcomes.count == 1 {
                 summary.holds = first.holds
                 summary.refuted = first.refuted
+                summary.free = first.free
             }
             return summary
         }

@@ -14,6 +14,11 @@
             var caught = false
             var making = false
             var hidden = false
+            var capturing = false
+            var spanned: Swift.Set<Swift.String> = []
+            var again = false
+            var lent: [Swift.String: Lent] = [:]
+            var loose: Swift.Set<Swift.String> = []
             var writes: [Swift.String: Swift.Int] = [:]
             var depth = 0
             var writable: Swift.String?
@@ -35,11 +40,13 @@
     }
 
     extension Rule.Trap.Reading {
-        mutating func read(_ body: Rule.Trap.Node, usr: Swift.String = "", facts: Rule.Trap.Facts = .init()) {
+        mutating func read(_ body: Rule.Trap.Node, usr: Swift.String = "", facts: Rule.Trap.Facts = .init(), handed: Rule.Trap.Handed? = nil, defaults: [Rule.Trap.Node] = []) {
             var facts = facts
             changing = changed(body, plain: true)
             writes = written(body)
             for name in parameters { facts.open[name] = name }
+            loose = Self.loosened(body, by: parameters)
+            if let handed { take(handed, defaults: defaults, &facts) }
             if let entry = index.entries[usr] {
                 for (name, range) in entry.ranges { facts.ranges[name] = range }
                 for relation in entry.relations { facts.take(relation) }

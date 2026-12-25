@@ -17,6 +17,7 @@
             var parameters: [Swift.String] = []
             var summary = Summary()
             var symbols: [Swift.String] = []
+            var source: Source?
         }
     }
 #endif

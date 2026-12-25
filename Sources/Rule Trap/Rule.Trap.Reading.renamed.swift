@@ -93,7 +93,7 @@
             return relations
         }
 
-        mutating func conclude(_ node: Rule.Trap.Node, _ facts: Rule.Trap.Facts) {
+        mutating func conclude(_ node: Rule.Trap.Node, _ facts: Rule.Trap.Facts, from before: Rule.Trap.Facts? = nil) {
             guard nested == 0 else { return }
             let bare = Self.bare(node)
             if bare.kind == "ternary_expr", let test = bare["cond_expr"], let then = bare["then_expr"], let other = bare["else_expr"] {
@@ -119,6 +119,7 @@
                 outcome.key = key
                 outcome.domain = domain(bare)
             }
+            if let type = Rule.Trap.Interval.of(type: bare.type), let reach = reach(bare, before ?? facts), reach.covers(type), !reach.roots.isEmpty { outcome.free = reach.roots }
             if bare.kind == "boolean_literal_expr" { outcome.truth = bare.flags.contains("value") || bare.texts["value"] == "true" }
             outcome.facts = inside.relations { steady($0, inside) }
             if bare.type == "$sSbD" {
@@ -176,7 +177,10 @@
 
         private func argument(of bare: Rule.Trap.Node, _ summary: Rule.Trap.Summary) -> Rule.Trap.Node? {
             guard let key = summary.key else { return nil }
-            let first = Swift.String(key.prefix { $0 != "." })
+            return argument(of: bare, named: Swift.String(key.prefix { $0 != "." }), summary)
+        }
+
+        func argument(of bare: Rule.Trap.Node, named first: Swift.String, _ summary: Rule.Trap.Summary) -> Rule.Trap.Node? {
             if first == "self" { return bare["base"] ?? Self.receiver(bare) }
             let arguments = Self.arguments(bare)
             guard let place = summary.parameters.firstIndex(of: first), place < arguments.count else { return nil }

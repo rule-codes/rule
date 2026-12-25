@@ -783,6 +783,242 @@
             #expect(split.undecided == ["index a[n]"])
         }
 
+        static func across(_ low: Swift.String, _ user: Swift.String) throws -> (findings: [Swift.String], undecided: [Swift.String]) {
+            let below = try Self.module(low, named: "low")
+            let listing = Rule.Trap.Listing.of([.init(name: "low", own: false, files: below.files), try Self.module("import low\n\(user)", over: low)])
+            return (listing.places.map(\.code), listing.undecided.map(\.code))
+        }
+
+        static let calendar = """
+            public struct Moment {
+                public let seconds: Int
+                public init(raw seconds: Int) { self.seconds = seconds }
+                public init(_ seconds: some BinaryInteger) { self.init(raw: Int(seconds)) }
+                public func adding(_ more: some BinaryInteger) -> Moment { Moment(seconds + Int(more)) }
+            }
+            public struct Stamp {
+                public let moment: Moment
+                init(kept moment: Moment) { self.moment = moment }
+                public init?(_ moment: Moment) {
+                    guard (0..<9999).contains(moment.seconds) else { return nil }
+                    self.init(kept: moment)
+                }
+                public init?(after moment: Moment) {
+                    guard Stamp(moment) != nil else { return nil }
+                    self.init(kept: Moment(moment.seconds + 1))
+                }
+                public var text: String { Moment(Int(moment.seconds) - 1).seconds.description }
+            }
+
+            """
+
+        @Test func `a date of four parsed digits handed to another package is no finding, and a free one is`() throws {
+            let split = try Self.across(
+                Self.calendar + "public func digits(_ a: ArraySlice<UInt8>) -> Int { a.prefix(4).reduce(0) { $0 &* 10 &+ Int($1) } }",
+                """
+                public func parsed(_ a: ArraySlice<UInt8>) -> Stamp? { let moment = Moment(digits(a)); return Stamp(after: moment) }
+                public func added(_ m: Moment, _ n: Int) -> Moment { m.adding(n) }
+                """
+            )
+            #expect(split.findings == ["m.adding(n)"])
+            #expect(!split.undecided.contains("Moment(digits(a))"))
+        }
+
+        @Test func `a value whose every public initializer bounds it is no finding where another package writes it`() throws {
+            let split = try Self.across(
+                Self.calendar,
+                """
+                public enum Value { case stamp(Stamp), plain(Int) }
+                public func write(_ v: Value) -> String {
+                    switch v {
+                    case .stamp(let stamp): stamp.text
+                    case .plain(let n): n.description
+                    }
+                }
+                """
+            )
+            #expect(split.findings == [])
+        }
+
+        @Test func `one second more on a moment the function made is no finding, and on any moment it is`() throws {
+            let split = try Self.across(
+                Self.calendar,
+                """
+                public func leap(_ a: [Int]) -> Moment { let made = Moment(a.reduce(0, &+)); return made.adding(1) }
+                public func any(_ m: Moment) -> Moment { m.adding(1) }
+                """
+            )
+            #expect(split.findings == ["m.adding(1)"])
+            #expect(split.undecided == ["made.adding(1)"])
+        }
+
+        @Test func `a default argument is a value of the callee's own, and a call that names it is judged by what it names`() throws {
+            let split = try Self.across(
+                """
+                public func wait(_ a: [Int], delay: Duration = .milliseconds(250), tries: Int = 3) -> Duration { precondition(tries > 0); return delay * tries }
+                public func twice(_ delay: Duration = .milliseconds(250)) -> Duration { delay + .seconds(1) }
+                """,
+                """
+                public func quiet(_ a: [Int]) { _ = wait(a, delay: .seconds(1)); _ = twice(); _ = wait(a) }
+                public func named(_ a: [Int], _ n: Int, _ d: Duration) { _ = wait(a, delay: .seconds(1), tries: n); _ = wait(a, tries: 0); _ = twice(d) }
+                """
+            )
+            #expect(split.findings == ["wait(a, delay: .seconds(1), tries: n)", "wait(a, tries: 0)", "twice(d)"])
+            #expect(split.undecided == [])
+        }
+
+        @Test func `a call into another package is judged by the constants, the bounds and the types handed over`() throws {
+            let split = try Self.across(
+                """
+                public func byte(_ v: some BinaryInteger) -> UInt8 { UInt8(v) }
+                public func deep(_ v: some BinaryInteger) -> UInt8 { byte(v) }
+                public func sum<T: Numeric>(_ a: T, _ b: T) -> T { a + b }
+                public func at(_ a: [Int], _ i: Int) -> Int { a[i] }
+                public func power(_ n: Int) -> Int { precondition(n > 0 && (n & (n - 1)) == 0); return n }
+                public func loop(_ n: Int, _ x: Bool) -> Int { x ? loop(n, !x) : at([1], n) }
+                """,
+                """
+                public func fixed(_ u: UInt8) { _ = byte(200); _ = byte(300); _ = byte(u); _ = deep(u); _ = sum(1, 2); _ = power(4); _ = power(3) }
+                public func bounded(_ a: [Int], _ n: Int) { if n >= 0, n < 200 { _ = deep(n + 1) }; if n >= 0, n < a.count { _ = at(a, n) } }
+                public func free(_ n: Int) { _ = deep(n) }
+                public func more(_ n: Int) { _ = sum(n, 2) }
+                public func inside(_ a: [Int], _ n: Int) { _ = at(a, n) }
+                public func round(_ n: Int) { _ = loop(n, true) }
+                """
+            )
+            #expect(split.findings == ["byte(300)", "power(3)", "deep(n)", "sum(n, 2)", "at(a, n)", "loop(n, true)"])
+            #expect(split.undecided == [])
+        }
+
+        @Test func `a bound the caller tested does not outlive a change, a shadow or a closure's own parameter in the callee`() throws {
+            let split = try Self.across(
+                """
+                public func step(_ a: [Int], _ i: inout Int) -> Int { i += 5; return a[i] }
+                public func later(_ a: [Int], _ i: Int) -> Int { var i = i; i += 1; return a[i] }
+                public func each(_ a: [Int], _ i: Int) -> Int { a.reduce(0) { _, i in a[i] } }
+                public func other(_ a: [Int], _ i: Int, _ b: [Int]) -> Int { let a = b; return a[i] }
+                public func mixed(_ i: Int, _ a: [Int], _ b: [Int]) -> Int { a[i] &+ b[i] }
+                public func again(_ a: [Int], _ i: Int) -> Int { i == 0 ? a[0] : again(a, i - 1) &+ a[i + 1] }
+                public func same(_ a: [Int], _ i: Int) -> Int { a[i] }
+                """,
+                """
+                public func f(_ a: [Int], _ b: [Int], _ i: Int) {
+                    guard i >= 0, i < a.count else { return }
+                    _ = same(a, i)
+                    _ = later(a, i)
+                    _ = each(a, i)
+                    _ = other(a, i, b)
+                    _ = mixed(i, a, b)
+                    _ = mixed(i, a, a)
+                    _ = again(a, i)
+                    var j = i
+                    _ = step(a, &j)
+                    _ = same(a, j)
+                }
+                """
+            )
+            #expect((split.findings + split.undecided).sorted() == ["again(a, i)", "each(a, i)", "later(a, i)", "mixed(i, a, b)", "other(a, i, b)", "same(a, j)", "step(a, &j)"])
+        }
+
+        @Test func `a parameter of a closure or an inner function has none of the bounds of a value of the same name`() throws {
+            let places = try Self.places(
+                """
+                public func f(_ a: [Int], _ i: Int, _ b: [Int]) {
+                    guard i >= 0, i < a.count else { return }
+                    _ = a[i]
+                    _ = b.map { i in a[i ] }
+                    func inner(_ i: Int) -> Int { a[ i] }
+                    let kept = { (i: Int) in a[ i ] }
+                    _ = inner(9) &+ kept(9)
+                }
+                public func g(_ s: String) -> Substring? { let mark = s.firstIndex(of: "?"); return mark.map { at in s[s.index(after: at)...] } }
+                """
+            )
+            #expect(places == ["index a[i ]", "index a[ i]", "index a[ i ]"])
+        }
+
+        @Test func `a call a conformance of the type handed over can trap in is not called safe`() throws {
+            let split = try Self.across(
+                "public protocol Place { func at(_ i: Int) -> Int }\npublic func first<P: Place>(_ p: P) -> Int { p.at(3) }",
+                """
+                public struct Row: Place { let a: [Int]; public init(_ a: [Int]) { self.a = a }; public func at(_ i: Int) -> Int { a[i] } }
+                public struct Flat: Place { public init() {}; public func at(_ i: Int) -> Int { i } }
+                public func f(_ a: [Int]) { _ = first(Row(a)); _ = first(Flat()) }
+                """
+            )
+            #expect(split.findings == ["a[i]"])
+        }
+
+        @Test func `a capacity handed on through a conversion of another package reaches the precondition`() throws {
+            let split = try Self.across(
+                """
+                public struct Count { public let raw: UInt; public init(_ raw: UInt) { self.raw = raw } }
+                extension Int { public init(bits c: Count) { self = Int(bitPattern: c.raw) } }
+                """,
+                """
+                final class Ring { init(capacity: Int) { precondition(capacity > 0 && (capacity & (capacity - 1)) == 0) } }
+                public struct Queue { let ring: Ring; public init(capacity: Count) { ring = Ring(capacity: Int(bits: capacity)) } }
+                """
+            )
+            #expect(split.findings == ["precondition(capacity > 0 && (capacity & (capacity - 1)) == 0)", "Ring(capacity: Int(bits: capacity))"])
+            #expect(split.undecided == [])
+        }
+
+        @Test(arguments: [
+            ("OutputSpan<Int>", "withUnsafeMutableBufferPointer", "UnsafeMutableBufferPointer<Int>"),
+            ("OutputRawSpan", "withUnsafeMutableBytes", "UnsafeMutableRawBufferPointer"),
+        ])
+        func `a count the library checks when a closure returns is a place where it is written`(_ span: Swift.String, _ name: Swift.String, _ buffer: Swift.String) throws {
+            let split = try Self.split(
+                """
+                public func edit(_ o: inout \(span), _ body: (\(buffer), inout Int) throws -> Void) rethrows {
+                    var (all, count) = o.\(name) { all, count in (all, count) }
+                    defer {
+                        let final = count
+                        o.\(name) { _, kept in kept = final }
+                    }
+                    try body(all, &count)
+                }
+                public func good(_ o: inout \(span), _ n: Int) {
+                    o.\(name) { _, kept in kept = 0 }
+                    o.\(name) { b, kept in kept = b.count }
+                    o.\(name) { b, kept in if n >= 0, n <= b.count { kept = n } }
+                    o.\(name) { b, kept in if kept < b.count { kept += 1 } }
+                }
+                public func bad(_ o: inout \(span), _ n: Int, _ body: (inout Int) -> Void) {
+                    o.\(name) { _, kept in kept = n }
+                    o.\(name) { _, kept in kept += 1 }
+                    o.\(name) { _, kept in body(&kept) }
+                }
+                public func whole(_ o: inout \(span), _ body: (\(buffer), inout Int) -> Void) { o.\(name)(body) }
+                """
+            )
+            #expect(split.findings == ["precondition kept = final", "precondition kept = n", "precondition body(&kept)", "precondition o.\(name)(body)"])
+            #expect(split.undecided == ["precondition kept += 1"])
+        }
+
+        @Test func `a buffer a closure must keep, and a fixed array a closure must fill, are places`() throws {
+            let split = try Self.split(
+                """
+                public func f(_ a: inout [Int], _ body: (inout UnsafeMutableBufferPointer<Int>) -> Void, _ fill: (inout OutputSpan<Int>) -> Void) {
+                    a.withUnsafeMutableBufferPointer { b in b.sort(); if !b.isEmpty { b[0] = 1 } }
+                    a.withUnsafeMutableBufferPointer { b in b = .init(start: nil, count: 0) }
+                    a.withUnsafeMutableBufferPointer { b in body(&b) }
+                    a.withUnsafeMutableBufferPointer(body)
+                    _ = InlineArray<3, Int>(initializingWith: fill)
+                    _ = InlineArray<3, Int>(initializingWith: { $0.append(1) })
+                }
+                """
+            )
+            #expect(
+                split.findings.filter { $0.hasPrefix("precondition") } == [
+                    "precondition body(&b)", "precondition a.withUnsafeMutableBufferPointer(body)", "precondition InlineArray<3, Int>(initializingWith: fill)",
+                ]
+            )
+            #expect(split.undecided.contains("precondition b = .init(start: nil, count: 0)"))
+            #expect(split.undecided.contains("precondition InlineArray<3, Int>(initializingWith: { $0.append(1) })"))
+        }
+
         static func agreed(_ place: Rule.Reason.Place, _ claim: Rule.Reason.Claim, reader: Swift.Int? = 2) throws -> [Rule.Reason] {
             [.init(place: place, claim: claim, text: "a is bounded", writer: try #require(.init(1)), reader: reader.flatMap(Rule.Reason.Job.init))]
         }

@@ -21,6 +21,7 @@
             var handed = false
             var vague = false
             var entry: Entry?
+            var values: Handed?
         }
     }
 #endif

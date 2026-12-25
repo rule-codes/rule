@@ -94,6 +94,7 @@
 
             default:
                 if shared { return nil }
+                if let first, let second, first.exact, second.exact { return first.low == second.low ? nil : both }
                 return [first, second].compactMap { $0 }.first { reach in
                     reach.low.flatMap { low in reach.high.map { low < $0 } } ?? false
                 }?.roots
