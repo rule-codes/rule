@@ -54,8 +54,10 @@
             mirrors: Swift.String = ""
         ) throws(Rule::Rule.Error) -> Swift.String? {
             guard File(try Rule.Application.Compose.path(checkouts)).stat.isDirectory else { return nil }
+            let locations = try Self.locations(beside: checkouts)
             for name in try Rule.Application.Sweep.Graph.entries(of: checkouts).sorted() {
-                guard var want = heads[name]?.sha else { continue }
+                guard let head = heads[name], !Self.foreign(locations[name], to: name, of: head.owner) else { continue }
+                var want = head.sha
                 if !mirrors.isEmpty, File(try Rule.Application.Compose.path("\(mirrors)/\(name)/.git")).stat.isDirectory {
                     do { want = try Git.Client().head(at: try Rule.Application.Compose.path("\(mirrors)/\(name)")).description } catch {}
                 }
@@ -64,6 +66,27 @@
                 if got != want { return "\(name) is at \(got.prefix(7)), not \(want.prefix(7))" }
             }
             return nil
+        }
+
+        private static func locations(beside checkouts: Swift.String) throws(Rule::Rule.Error) -> [Swift.String: Swift.String] {
+            let folder = checkouts.split(separator: "/", omittingEmptySubsequences: false).dropLast().joined(separator: "/")
+            let state = "\(folder)/workspace-state.json"
+            guard File.System.Stat.exists(at: try Rule.Application.Compose.path(state)) else { return [:] }
+            var locations: [Swift.String: Swift.String] = [:]
+            for dependency in try Rule.Application.Sweep.read(state)["object"]["dependencies"].array ?? [] {
+                guard let subpath = Swift.String(dependency["subpath"] as JSON?),
+                    let location = Swift.String(dependency["packageRef"]["location"] as JSON?)
+                else { continue }
+                locations[subpath] = location
+            }
+            return locations
+        }
+
+        private static func foreign(_ location: Swift.String?, to name: Swift.String, of owner: Swift.String) -> Swift.Bool {
+            guard var address = location?.lowercased(), address.hasPrefix("https://") else { return false }
+            if address.hasSuffix("/") { address.removeLast() }
+            if address.hasSuffix(".git") { address.removeLast(4) }
+            return address != "https://github.com/\(owner)/\(name)".lowercased()
         }
     }
 #endif

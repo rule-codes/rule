@@ -64,6 +64,34 @@
         }
 
         @Test
+        func `a dependency taken from another repository of the same name is not judged`() async throws {
+            let anchor = try File.Path.Temporary.deterministic(prefix: "rule-sweep-pinned-tests", key: "", suffix: "")
+            let work = "\(try File.Path.Temporary.sibling(of: anchor, prefix: "rule-sweep-pinned-"))"
+            defer { Rule.Application.Sweep.remove(work) }
+            let checkout = "\(work)/checkouts/leaf"
+            try Rule.Application.Compose.make(checkout)
+            try Rule.Application.Compose.write("leaf\n", at: "\(checkout)/leaf.txt")
+            _ = try await Self.run(["git", "init", "--quiet", "--initial-branch", "main"], in: checkout)
+            let taken = try await Self.commit(in: checkout)
+            let listed = Swift.String(repeating: "0", count: 40)
+            let heads: [Swift.String: Rule.Application.Sweep.Head] = ["leaf": .init(sha: listed)]
+            func mismatch(taking location: Swift.String) throws -> Swift.String? {
+                try Rule.Application.Compose.write(
+                    "{\"object\": {\"dependencies\": [{\"subpath\": \"leaf\", \"packageRef\": {\"location\": \"\(location)\"}}]}}\n",
+                    at: "\(work)/workspace-state.json"
+                )
+                return try Rule.Application.Sweep.Pinned.mismatch(in: "\(work)/checkouts", at: heads)
+            }
+            let owner = Rule.Application.Sweep.Head(sha: listed).owner
+            let moved = "leaf is at \(taken.prefix(7)), not \(listed.prefix(7))"
+
+            #expect(try mismatch(taking: "https://github.com/apple/leaf.git") == nil)
+            #expect(try mismatch(taking: "https://github.com/\(owner)/leaf.git") == moved)
+            #expect(try mismatch(taking: "https://github.com/\(owner)/leaf") == moved)
+            #expect(try mismatch(taking: "\(work)/fleet/leaf") == moved)
+        }
+
+        @Test
         func `the package of tests in the folder Tests resolves at the listed commits too`() async throws {
             let anchor = try File.Path.Temporary.deterministic(prefix: "rule-sweep-pinned-tests", key: "", suffix: "")
             let work = "\(try File.Path.Temporary.sibling(of: anchor, prefix: "rule-sweep-pinned-"))"
