@@ -264,6 +264,66 @@
 
     extension `Rule.Coverage Tests` {
         static let signatures = """
+            Demangling for $sSlice
+            kind=Global
+              kind=ImplicitClosure
+                kind=Function
+                  kind=Module, text="Kit"
+                  kind=Identifier, text="f"
+                  kind=Type
+                    kind=FunctionType
+                      kind=ArgumentTuple
+                        kind=Type
+                          kind=Structure
+                            kind=Module, text="Swift"
+                            kind=Identifier, text="String"
+                      kind=ReturnType
+                        kind=Type
+                          kind=Structure
+                            kind=Module, text="Swift"
+                            kind=Identifier, text="Substring"
+                kind=Number, index=0
+                kind=Type
+                  kind=FunctionType
+                    kind=ArgumentTuple
+                      kind=Type
+                        kind=Enum
+                          kind=Module, text="Swift"
+                          kind=Identifier, text="UnboundedRange_"
+                    kind=ReturnType
+                      kind=Type
+                        kind=Tuple
+            $sSlice ---> x
+            Demangling for $sOtherClosure
+            kind=Global
+              kind=ImplicitClosure
+                kind=Function
+                  kind=Module, text="Kit"
+                  kind=Identifier, text="f"
+                  kind=Type
+                    kind=FunctionType
+                      kind=ArgumentTuple
+                        kind=Type
+                          kind=Structure
+                            kind=Module, text="Swift"
+                            kind=Identifier, text="String"
+                      kind=ReturnType
+                        kind=Type
+                          kind=Structure
+                            kind=Module, text="Swift"
+                            kind=Identifier, text="Substring"
+                kind=Number, index=0
+                kind=Type
+                  kind=FunctionType
+                    kind=ArgumentTuple
+                      kind=Type
+                        kind=Structure
+                          kind=Module, text="Swift"
+                          kind=Identifier, text="Int"
+                    kind=ReturnType
+                      kind=Type
+                        kind=Tuple
+            $sOtherClosure ---> x
             Demangling for $sDies
             kind=Global
               kind=Function
@@ -449,6 +509,13 @@
         @Test(arguments: ["$sTaken", "$sClosure", "$sInTaken"])
         func `what has a Never parameter, and what is written inside it, is an exception`(symbol: Swift.String) {
             #expect(Rule.Coverage.Demangling.exceptions(Self.signatures)[symbol] == .takesNever)
+        }
+
+        @Test
+        func `the closure of an unbounded slice is an exception, another implicit closure is judged`() {
+            let found = Rule.Coverage.Demangling.exceptions(Self.signatures)
+            #expect(found["$sSlice"] == .unboundedSlice)
+            #expect(found["$sOtherClosure"] == nil)
         }
 
         @Test(arguments: ["$sOrdinary", "$sReturnsClosure"])

@@ -65,6 +65,7 @@
                 }
                 let parameters = function.children.first { $0.kind == "ArgumentTuple" }?.children.first?.unwrapped
                 guard let parameters else { return nil }
+                if kind == "ImplicitClosure", parameters.unboundedRange { return .unboundedSlice }
                 if parameters.never { return .takesNever }
                 let elements = parameters.children.first?.kind == "Tuple" ? parameters.children[0].children : []
                 return elements.contains { $0.children.contains(where: \.never) } ? .takesNever : nil
@@ -88,9 +89,13 @@
             return Self(kind: "Type", children: [wrapped.kind == "Type" ? wrapped.children.first ?? wrapped : wrapped])
         }
 
-        private var never: Swift.Bool {
+        private var never: Swift.Bool { standard("Never") }
+
+        private var unboundedRange: Swift.Bool { standard("UnboundedRange_") }
+
+        private func standard(_ name: Swift.Substring) -> Swift.Bool {
             guard kind == "Type", let type = unwrapped.children.first, type.kind == "Enum" else { return false }
-            return type.children.map(\.text) == ["Swift", "Never"]
+            return type.children.map(\.text) == ["Swift", name]
         }
     }
 #endif
