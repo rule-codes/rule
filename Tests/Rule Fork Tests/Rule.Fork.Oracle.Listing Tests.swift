@@ -63,14 +63,36 @@
             let count = Oracle.Count(reports: [report], ended: ended, upstream: ["ATests"])
             #expect(count.upstream == 3)
             #expect(count.own == 3)
-            #expect(listing.tally(of: ["ATests"], reports: [report], ended: ended, failures: ended) == "4 listed, 3 ran, 2 passed, 1 failed, 0 skipped, 0 not measured")
-            #expect(listing.tally(of: ["BTests"], reports: [report], ended: ended, failures: ended) == "1 listed, 1 ran, 0 passed, 0 failed, 1 skipped, 0 not measured")
+            #expect(listing.tally(of: ["ATests"], reports: [report], ended: ended, failures: ended, alone: .init(tests: [])) == "4 listed, 3 ran, 2 passed, 1 failed, 0 skipped, 0 not measured")
+            #expect(listing.tally(of: ["BTests"], reports: [report], ended: ended, failures: ended, alone: .init(tests: [])) == "1 listed, 1 ran, 0 passed, 0 failed, 1 skipped, 0 not measured")
         }
 
         @Test func `a failure that is left out, for the spread of its times alone, is not measured and is no pass`() {
             let report = "<testcase classname=\"ATests.Old\" name=\"testA\"><failure message=\"failure\"></failure></testcase>"
-            let tally = Oracle.Listing(tests: ["ATests.Old/testA"]).tally(of: ["ATests"], reports: [report], ended: [], failures: [])
+            let tally = Oracle.Listing(tests: ["ATests.Old/testA"]).tally(of: ["ATests"], reports: [report], ended: [], failures: [], alone: .init(tests: []))
             #expect(tally == "1 listed, 1 ran, 0 passed, 0 failed, 0 skipped, 1 not measured")
+        }
+
+        @Test func `a test that fails beside the others and passes alone is no failure and counts as passed`() {
+            let listing = Oracle.Listing(tests: ["ATests.New/ends()", "ATests.Old/testA", "ATests.Old/testB", "ATests.Old/testC"])
+            let failure = "><failure message=\"no such file\"></failure></testcase>"
+            let shared = """
+                <testcase classname="ATests.New" name="ends()"/><testcase classname="ATests.Old" name="testA"\(failure)\
+                <testcase classname="ATests.Old" name="testB"\(failure)<testcase classname="ATests.Old" name="testC"/>
+                """
+            let failures = Rule.Sweep.XUnit.failures(in: [shared])
+            #expect(listing.failed(failures).tests == ["ATests.Old/testA", "ATests.Old/testB"])
+            let first = Oracle.Listing(tests: ["ATests.Old/testA"]).passed(in: ["<testcase classname=\"ATests.Old\" name=\"testA\"/>"])
+            let second = Oracle.Listing(tests: ["ATests.Old/testB"]).passed(in: ["<testcase classname=\"ATests.Old\" name=\"testB\"\(failure)"])
+            #expect(first.tests == ["ATests.Old/testA"])
+            #expect(second.tests.isEmpty)
+            #expect(Oracle.Listing(tests: ["ATests.Old/testA"]).passed(in: []).tests.isEmpty)
+            let left = first.unfailed(failures)
+            #expect(left.map(\.name) == ["testB"])
+            #expect(
+                listing.tally(of: ["ATests"], reports: [shared], ended: [], failures: left, alone: first)
+                    == "4 listed, 4 ran, 3 passed, 1 failed, 0 skipped, 0 not measured"
+            )
         }
 
         @Test(arguments: [

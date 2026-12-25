@@ -23,6 +23,10 @@
             runs > 0 ? pending.last : nil
         }
 
+        package func ends(_ test: Swift.String) -> Swift.Bool {
+            !Rule.Fork.Oracle.Listing(tests: [test]).failed(ended).tests.isEmpty
+        }
+
         package mutating func take(reports found: [Swift.String], trap: Swift.String?) {
             guard let part = next else { return }
             pending.removeLast()

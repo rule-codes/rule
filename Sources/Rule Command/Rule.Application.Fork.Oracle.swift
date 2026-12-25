@@ -45,7 +45,9 @@
                     compiles. Then it runs the tests in parallel, so that XCTest writes its report too, and counts \
                     the upstream's tests and the fork's own that ran. A test that ends its process takes the tests that share the process \
                     with it: each test that is listed and has no result runs again apart from the rest, in halves, until the \
-                    test that ends its process stands alone. It counts as a failed test, and every other test gives its result. When tests fail, it reads \
+                    test that ends its process stands alone. It counts as a failed test, and every other test gives its result. A test that failed beside the others \
+                    runs again alone, up to 50 of them: it failed for what the others did at that moment, such as clearing a folder they share, when it \
+                    passes alone, and it is then named in the output and is no gap. When tests fail alone too, it reads \
                     from census the tests that failed in the untouched original on this platform, at the baseline census states; a test on that \
                     list is named in the output and is no gap. Where census has no such list yet, it runs the upstream's tests at its tag \
                     the same way, in a fresh clone, and leaves out a file that does not compile there; a test that fails there too is no gap. A gap is a test target of the upstream that the \
@@ -164,12 +166,9 @@
             gaps += compiled.gaps
             let (aside, number) = (compiled.aside, compiled.builds)
             let run = try await Tested(in: built, report: report, logs: "\(logs)/")
-            let unmeasured = Rule::Rule.Composition.Log.unmeasured(in: run.text)
-            let failures = run.failures.filter { failure in
-                let test = "\(failure.suite).\(failure.name)"
-                return !unmeasured.contains { test == $0 || test.hasSuffix(".\($0)") }
-            }
-            for test in unmeasured.sorted() {
+            let failures = run.measured
+            for test in run.alone.tests { print("test fails beside the other tests and passes alone, so it is no gap: \(test)") }
+            for test in run.unmeasured.sorted() {
                 print("test could not be measured, since the timings of its measure block differ too much, so it is neither a pass nor a gap: \(test)")
             }
             let original = failures.isEmpty ? nil : await original(of: repository)
@@ -192,7 +191,7 @@
             for test in run.apart.ended { print("ends the process of the tests, so it ran apart: \(test.suite).\(test.name)") }
             var ended = false
             if case .exited(let code) = run.status { ended = Rule::Rule.Composition.Log.passed(exit: code, run.text) }
-            if failures.isEmpty, run.gaps.isEmpty, !ended {
+            if failures.isEmpty, run.gaps.isEmpty, run.alone.tests.isEmpty, !ended {
                 let line = Rule::Rule.Composition.Log.failure(in: run.text) ?? "swift test ended \(run.status) and reported no failed test"
                 gaps.append(.init(kind: .run, message: line))
             }
@@ -207,7 +206,7 @@
             let readme = Rule.Application.Fork.lines(accepted, stale: review.stale, of: subject)
             let unfinished = try await Rule.Application.Fork.unfinished(accepted, of: subject, inventory: inventory, tool: "oracle")
             let count = Rule::Rule.Fork.Oracle.Count(reports: run.reports, ended: run.apart.ended, upstream: targets.theirs)
-            print("the original's tests: \(run.listing.tally(of: targets.theirs, reports: run.reports, ended: run.apart.ended, failures: failures))")
+            print("the original's tests: \(run.listing.tally(of: targets.theirs, reports: run.reports, ended: run.apart.ended, failures: failures, alone: run.alone))")
             print(
                 "rule codes fork oracle: \(repository)@\(revision.prefix(12)) against \(upstream) \(matches): "
                     + "\(aside.count) test files set aside in \(number) builds, \(count.upstream) upstream tests and "

@@ -226,6 +226,29 @@
             #expect(Surface.gaps(upstream: own("open"), fork: own("public")).map(\.message) == ["the access is public, upstream open"])
         }
 
+        @Test func `an extension whose member is open is public, and only an @objc member in it keeps its access`() {
+            func block(_ access: Swift.String, _ member: Swift.String) -> [Symbol.Graph] {
+                let block = Symbol(
+                    identifier: "s:e:\(member)",
+                    kind: "extension",
+                    components: ["Box"],
+                    access: access,
+                    declaration: "extension Box",
+                    signature: "extensionBox"
+                )
+                let value = Self.value("var value: Int { get }", identifier: member, access: access)
+                let relationships = [
+                    Symbol.Relationship(kind: "memberOf", source: member, target: block.identifier),
+                    Symbol.Relationship(kind: "extensionTo", source: block.identifier, target: "s:3BoxAAC"),
+                ]
+                return [Self.graph([block, value], relationships, module: "Other")]
+            }
+            let swift = "s:3BoxAAC5OtherE5valueSivp"
+            let clang = "c:@CM@Other@@objc(cs)Box(py)value"
+            #expect(Surface.gaps(upstream: block("open", swift), fork: block("public", swift)).isEmpty)
+            #expect(Surface.gaps(upstream: block("open", clang), fork: block("public", clang)).map(\.symbol) == ["Box.value"])
+        }
+
         @Test func `an @objc member moved into an extension of its own class is the same, and one of another module's class is not`() {
             func member(_ identifier: Swift.String, _ declaration: Swift.String = "@objc var value: Int { get }") -> [Symbol.Graph] {
                 [Self.graph([Self.value(declaration, identifier: identifier)])]

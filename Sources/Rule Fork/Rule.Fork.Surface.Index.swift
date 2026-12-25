@@ -132,8 +132,8 @@
         }
 
         func access(of symbol: Compiler.Symbol) -> Swift.String {
-            guard symbol.access == "open", symbol.identifier.hasPrefix("s:") else { return symbol.access }
             guard symbol.kind != "extension" else { return "public" }
+            guard symbol.access == "open", symbol.identifier.hasPrefix("s:") else { return symbol.access }
             guard let parent = parents[symbol.identifier] else { return symbol.access }
             return symbols[parent].map { $0.symbol.kind != "extension" } ?? false ? symbol.access : "public"
         }

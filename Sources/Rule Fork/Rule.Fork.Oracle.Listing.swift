@@ -24,6 +24,22 @@
             return .init(tests: tests.filter { !reported.contains(Self.dotted($0)) })
         }
 
+        package func failed(_ failures: [Rule.Sweep.XUnit.Failure]) -> Self {
+            let failed = Swift.Set(failures.map(Self.dotted))
+            return .init(tests: tests.filter { failed.contains(Self.dotted($0)) })
+        }
+
+        package func passed(in reports: [Swift.String]) -> Self {
+            let outcomes = Rule.Sweep.XUnit.outcomes(in: reports)
+            let passed = Swift.Set(outcomes.filter(\.value).keys.map(Self.dotted))
+            return .init(tests: tests.filter { passed.contains(Self.dotted($0)) })
+        }
+
+        package func unfailed(_ failures: [Rule.Sweep.XUnit.Failure]) -> [Rule.Sweep.XUnit.Failure] {
+            let passed = Swift.Set(tests.map(Self.dotted))
+            return failures.filter { !passed.contains(Self.dotted($0)) }
+        }
+
         package var halves: [Self] {
             guard tests.count > 1 else { return tests.isEmpty ? [] : [self] }
             let middle = tests.count / 2
@@ -45,13 +61,15 @@
             of targets: [Swift.String],
             reports: [Swift.String],
             ended: [Rule.Sweep.XUnit.Failure],
-            failures: [Rule.Sweep.XUnit.Failure]
+            failures: [Rule.Sweep.XUnit.Failure],
+            alone: Self
         ) -> Swift.String {
             let modules = Swift.Set(targets.map(Rule.Module.name(of:)))
             let counted = Rule.Sweep.XUnit(reports: reports).modules.filter { modules.contains($0.key) }.values
             let lost = ended.count { modules.contains(Self.module(of: $0.suite)) }
             let ran = counted.reduce(lost) { $0 + $1.tests }
-            let unpassed = counted.reduce(lost) { $0 + $1.failed }
+            let recovered = alone.tests.count { modules.contains(Self.module(of: $0)) }
+            let unpassed = counted.reduce(lost) { $0 + $1.failed } - recovered
             let failed = failures.count { modules.contains(Self.module(of: $0.suite)) }
             let skipped = counted.reduce(0) { $0 + $1.skipped }
             let listed = tests.count { modules.contains(Self.module(of: $0)) }
@@ -71,6 +89,10 @@
 
         static func dotted(_ test: Swift.String) -> Swift.String {
             test.replacing("/", with: ".")
+        }
+
+        static func dotted(_ failure: Rule.Sweep.XUnit.Failure) -> Swift.String {
+            dotted("\(failure.suite).\(failure.name)")
         }
 
         static func escaped(_ test: Swift.String) -> Swift.String {
