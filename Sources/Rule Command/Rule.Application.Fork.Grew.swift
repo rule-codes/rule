@@ -30,7 +30,7 @@
                     it matches. A fork whose mark in --marks (a file named for the fork that holds a tag) holds latest \
                     was compared with that tag already, and is left out. --fork names one fork (owner/name) that is \
                     named whatever it matches or its mark holds. Each fork that is named is one line \
-                    "owner/name matches latest" in --into. With --output, the line count=<number> is added to that \
+                    "owner/name matches latest upstream" in --into. With --output, the line count=<number> is added to that \
                     file, as GitHub's step outputs take it. The exit status is 0 when the forks are named, 2 when the \
                     placement could not be read.
                     """
@@ -85,7 +85,7 @@
         }
 
         static func text(_ rows: [Row]) -> Swift.String {
-            rows.map { "\($0.repository) \($0.matches) \($0.latest)\n" }.joined()
+            rows.map { "\($0.repository) \($0.matches) \($0.latest) \($0.upstream)\n" }.joined()
         }
 
         static func rows(_ placement: JSON) -> [Row] {
@@ -96,7 +96,7 @@
                 let matches = Swift.String(row["matches"])
                 let latest = Swift.String(row["latest"])
                 guard !repository.isEmpty, !upstream.isEmpty, !matches.isEmpty, !latest.isEmpty else { return nil }
-                return Row(repository: repository, matches: matches, latest: latest)
+                return Row(repository: repository, matches: matches, latest: latest, upstream: upstream)
             }
         }
 

@@ -92,7 +92,9 @@
                     the same protocol, with or without `any`, on an override that only calls super and that the upstream \
                     declares, or on the spelling of `Void` or a shorthand type in the upstream's public declaration, it is a \
                     `Task.yield` in the body of a public function of that kind whose name says that it yields, or it is \
-                    an empty target that the upstream has. There --fix takes no file of the upstream away and neither \
+                    an empty target that the upstream has. A file is left out whole, and --fix never changes it, when the \
+                    README names it or its folder under `## What is kept from …` as "- `Sources/Name`: reason" and it is \
+                    byte for byte the upstream's at that baseline. There --fix takes no file of the upstream away and neither \
                     removes nor changes a public declaration of the upstream; a repair that would is not applied, and a line \
                     names it. \
                     Target growth is judged too, with --changed and without: the non-blank lines of Swift in each \

@@ -19,6 +19,11 @@
             "swift-docc-plugin": "a tool, coupled to the toolchain's swift-docc",
         ]
 
+        package static let kept: [Swift.String: Swift.String] = [
+            "apple/swift-crypto": "a fork would only keep Apple's code and BoringSSL, so forks take Apple's own",
+            "apple/swift-certificates": "a fork would only keep Apple's code, so forks take Apple's own",
+        ]
+
         package static func reason(_ upstream: Upstream) -> Swift.String? { replaced[upstream.name.lowercased()] }
 
         package init(
@@ -41,7 +46,14 @@
                     switch use {
                     case .inner: standing = .removed
                     case .tests: standing = fork(node).map(Standing.forked) ?? .original
-                    case .noticed, .tested: standing = fork(node).map(Standing.forked) ?? .wanted
+
+                    case .noticed:
+                        let kept = fork(node) == nil ? Self.kept[node.repository.lowercased()] : nil
+                        standing = kept.map(Standing.kept) ?? fork(node).map(Standing.forked) ?? .wanted
+
+                    case .brought(let by, _): standing = .kept("which \(by.repository) brings in")
+
+                    case .tested, .bringing: standing = fork(node).map(Standing.forked) ?? .wanted
                     }
                 }
                 entries.append(Entry(upstream: node, use: use, standing: standing))
@@ -65,6 +77,7 @@
                     + "\(count { if case .forked = $0 { true } else { false } }) forked, "
                     + "\(count { $0 == .removed }) to take out, "
                     + "\(count { $0 == .original }) original in tests, "
+                    + "\(count { if case .kept = $0 { true } else { false } }) kept as the original, "
                     + "\(count { if case .replaced = $0 { true } else { false } }) not forked, "
                     + "\(count { $0 == .unread }) not judged"
             )

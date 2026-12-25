@@ -32,7 +32,7 @@
                 )
                 let row = inventory["rule-forks/a-b"]
 
-                let read = Rule.Application.Fork.standing(Rule::Rule.Repository.Standing(row, in: inventory), of: row)
+                let read = Rule.Application.Fork.standing(Rule::Rule.Repository.Standing(row, in: inventory), of: row, at: ".")
 
                 #expect(read.standing.defaults == nil)
                 #expect(read.line?.hasSuffix("for rule-forks/a-b") == true)

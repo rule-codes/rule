@@ -169,6 +169,7 @@
                 case .failure(let reason): throw .filesystem("cannot read \(path): \(reason.detail)")
                 }
             }
+            for path in proposed.keys where upstream?.kept.contains(path.description) == true { proposed[path] = nil }
             for (path, replacement) in proposed where originals[path] == replacement {
                 proposed[path] = nil
             }
@@ -1163,14 +1164,15 @@
             return measurements.map { measurement in
                 let own = measurement.engine.token == "swift-linter"
                 return measurement.suppressing { finding in
+                    let location = finding.diagnostic.location
+                    let path = location.file.path?.string ?? location.file.id
+                    let relative = path.hasPrefix(root) ? Swift.String(path.dropFirst(root.count)) : path
+                    if let upstream, upstream.kept.contains(relative) { return true }
                     let rule = measurement.engine.token == "swift-format" ? finding.diagnostic.identifier : finding.rule.token
                     let sugared = rule == "syntactic_sugar"
                     let judged =
                         own || Rule.Source.Surface.Page.overriding.contains(rule) || Rule.Source.Surface.Page.spelling.contains(rule)
                     guard sugared || (upstream != nil && judged) else { return false }
-                    let location = finding.diagnostic.location
-                    let path = location.file.path?.string ?? location.file.id
-                    let relative = path.hasPrefix(root) ? Swift.String(path.dropFirst(root.count)) : path
                     guard let page = pages[relative] ?? Rule.Source.Surface.Page.read(relative, at: root) else { return false }
                     pages[relative] = page
                     let line = Swift.Int(location.line.underlying)

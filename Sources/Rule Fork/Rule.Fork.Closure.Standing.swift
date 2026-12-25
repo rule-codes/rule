@@ -9,6 +9,7 @@
             case replaced(Swift.String)
             case removed
             case original
+            case kept(Swift.String)
         }
     }
 #endif

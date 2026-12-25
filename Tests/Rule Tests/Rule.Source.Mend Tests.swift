@@ -414,6 +414,23 @@
     }
 
     @Test(.timeLimit(.minutes(1)))
+    func `mend changes no file that a fork keeps as its upstream has it, and repairs one that differs by a byte`() async throws {
+        let text = "let a = \"BAD\"\nlet l = LOOSE\n"
+        let package = try Mended(files: ["Sources/Kept/A.swift": text, "Sources/Kept/B.swift": text + "\n"])
+        let upstream = [(path: "Sources/Kept/A.swift", text: text), (path: "Sources/Kept/B.swift", text: text)]
+        let readme = "## What is kept from Box 1.0.0\n\n- `Sources/Kept`: another fork needs it.\n"
+        var surface = Rule.Source.Surface.upstream(of: upstream)
+        surface.kept = Rule.Source.Surface.Kept(readme: readme).files(of: upstream) { package.text($0) }
+        #expect(surface.kept == ["Sources/Kept/A.swift"])
+
+        let repaired = try await package.mend(standing: .init(kind: "fork", upstream: surface))
+
+        #expect(package.text("Sources/Kept/A.swift") == text)
+        #expect(repaired.rewritten == ["Sources/Kept/B.swift"])
+        package.remove()
+    }
+
+    @Test(.timeLimit(.minutes(1)))
     func `mend removes an unneeded override in a repository of another class`() async throws {
         let text = "public class Text: Node {\n\(Mended.override)}\n"
         let package = try Mended(files: ["Sources/Core/Text.swift": text])

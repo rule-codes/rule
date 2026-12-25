@@ -12,5 +12,6 @@ extension Rule.Repository.Standing {
         public var locks: Swift.Set<Swift.String> = []
         public var parameters: Swift.Set<Swift.String> = []
         public var files: Swift.Set<Swift.String> = []
+        public var kept: Swift.Set<Swift.String> = []
     }
 }

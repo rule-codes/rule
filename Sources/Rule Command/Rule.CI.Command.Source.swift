@@ -279,7 +279,8 @@
             let row = held["\(slug)"]
             let (standing, line) = Rule.Application.Fork.standing(
                 Rule.Repository.Standing(row, roles: try await Rule.Roles.obtain(roles), in: held),
-                of: row
+                of: row,
+                at: root
             )
             if let line { Console.Output.error(line + "\n") }
             if let defaults = standing.defaults {
