@@ -1,10 +1,12 @@
 #if Command
     import File_System
+    import Git_Client
     import Package_Manager
     import Package_Manager_Model
     import Process
     import Rule
     import Rule_Composition
+    import Sweep
     import Testing
 
     @testable import Rule_Command
@@ -160,6 +162,22 @@
                     at: "\(part)/.build/checkouts/keychain/Package.swift"
                 )
                 #expect(throws: Rule.Error.self) { try Rule.Application.Compose.refuse(fetched: directory, naming: members) }
+            }
+
+            @Test
+            func `a fetch the server refused without a sign-in is no failure of the machine or the network`() {
+                for message in [
+                    "fatal: could not read Username for 'https://github.com': No such device or address",
+                    "fatal: Cannot prompt because user interactivity has been disabled.",
+                ] {
+                    let error = Rule.Application.Sweep.text(
+                        .command(arguments: ["fetch"], termination: .exited(code: 128), stdout: [], stderr: Swift.Array(message.utf8))
+                    )
+                    #expect(error == "git fetch: \(message)")
+                    #expect(Rule.Application.Sweep.unfetched(error).isEmpty)
+                }
+                let lost = Rule.Application.Sweep.unfetched("fatal: unable to access 'https://github.com/a/b/': Could not resolve host: github.com")
+                #expect(lost.map(\.kind) == Swift.Array(repeating: .network, count: Rule.Application.Sweep.tries))
             }
         }
     }

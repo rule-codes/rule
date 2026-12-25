@@ -631,7 +631,7 @@
             let failed = await Rule.Application.Sweep.fetch(plan.members, heads: heads, into: fleet)
             for failure in failed {
                 print("fetch failed: \(failure.name): \(failure.error)")
-                attempts[failure.name] = Rule.Application.Sweep.unfetched
+                attempts[failure.name] = Rule.Application.Sweep.unfetched(failure.error)
                 say(failure.name, .notrun, "its checkout could not be fetched at the sweep's head")
                 remove(failure.name, because: "its checkout could not be fetched")
             }

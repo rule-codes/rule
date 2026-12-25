@@ -18,8 +18,10 @@
 
         static let machine = ["No space left on device", memory, "Input/output error", "Resource temporarily unavailable"]
 
+        static let refusals = ["could not read Username for", "Cannot prompt because user interactivity has been disabled"]
+
         package static func refused(in text: Swift.String) -> Swift.Bool {
-            text.contains("could not read Username for")
+            refusals.contains { text.contains($0) }
         }
 
         package static func kind(in text: Swift.String) -> Sweep::Sweep.Attempt.Kind? {

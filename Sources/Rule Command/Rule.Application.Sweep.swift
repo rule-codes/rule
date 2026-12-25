@@ -98,7 +98,15 @@
 
         static let tries = 4
 
-        static let unfetched = Swift.Array(repeating: Sweep::Sweep.Attempt(kind: .network, detail: "its checkout could not be fetched"), count: tries)
+        static func unfetched(_ error: Swift.String) -> [Sweep::Sweep.Attempt] {
+            guard !Rule::Rule.Sweep.Outage.refused(in: error) else { return [] }
+            return Swift.Array(repeating: Sweep::Sweep.Attempt(kind: .network, detail: "its checkout could not be fetched"), count: tries)
+        }
+
+        static func text(_ error: Git.Client.Error) -> Swift.String {
+            guard case .command(let arguments, _, _, let stderr) = error else { return "\(error)" }
+            return "git \(arguments.joined(separator: " ")): \(Swift.String(decoding: stderr, as: Swift.UTF8.self))"
+        }
 
         static func fetch(
             _ name: Swift.String,
@@ -134,7 +142,7 @@
                             try client.branch("main", at: object, in: path)
                             try client.remote("origin", url: origin, at: path)
                         } catch {
-                            throw .repository("\(error)")
+                            throw .repository(Self.text(error))
                         }
                     }
                     return

@@ -517,7 +517,7 @@
                     continue
                 }
                 if let error = unfetched[name] {
-                    attempts = Rule.Application.Sweep.unfetched
+                    attempts = Rule.Application.Sweep.unfetched(error)
                     say(name, .notrun, "its checkout could not be fetched: \(error)")
                     continue
                 }
