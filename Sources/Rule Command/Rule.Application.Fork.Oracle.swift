@@ -38,7 +38,9 @@
                     clones the upstream at that version's tag into the work directory and writes a package there: the \
                     fork's manifests and links to the fork's files, with the upstream's Tests in the place of the \
                     fork's; a test target under Tests that the upstream has not stays beside them, and so does a folder of the fork's Tests \
-                    that the upstream has not and that holds no source file, such as one of headers. Where the upstream's manifest \
+                    that the upstream has not and that holds no source file, such as one of headers. Where census states that \
+                    the original does not compile on this platform, and it does not compile here, the fork's own Tests stay \
+                    in place, a failed test is judged against the README alone, and the output says so. Where the upstream's manifest \
                     declares no test target, as where its tests are in an Xcode project, the fork's test targets whose sources the \
                     upstream holds under Tests are the original's. An upstream's test target may also be a folder beside Tests, such as BoxTests, or one in another folder, such as Box/Tests. Nothing in the fork's checkout is written. It builds the tests; each test file with a \
                     compiler's error is set aside and the rest is built again, round after round, until what is left \
@@ -49,7 +51,7 @@
                     runs again alone, up to 50 of them: it failed for what the others did at that moment, such as clearing a folder they share, when it \
                     passes alone, and it is then named in the output and is no gap. When tests fail alone too, it reads \
                     from census the tests that failed in the untouched original on this platform, at the baseline census states; a test on that \
-                    list is named in the output and is no gap. Where census has no such list yet, it runs the upstream's tests at its tag \
+                    list is named in the output and is no gap. Where census has no such list, or one cut short by a crash or a compiler's error, it runs the upstream's tests at its tag \
                     the same way, in a fresh clone, and leaves out a file that does not compile there; a test that fails there too is no gap. A gap is a test target of the upstream that the \
                     fork's manifest does not declare, a compiler's error in a test file, a test case that fails, or a run that does \
                     not end. A file set aside in one round can break the files that use it, so a gap of a later round \
@@ -151,13 +153,24 @@
             let clone = "\(work)/upstream"
             let logs = "\(work)/logs"
             let report = "\(work)/xunit.xml"
-            let targets = try await Rule.Application.Compose.blocking { () throws(Rule::Rule.Error) in
+            let laid = try await Rule.Application.Compose.blocking { () throws(Rule::Rule.Error) in
                 let reports = [report, "\(work)/upstream-xunit.xml"].flatMap { [$0, $0.replacing(".xml", with: "-swift-testing.xml")] }
                 for stale in [logs] + reports {
                     Rule.Application.Sweep.remove(stale)
                 }
                 try Rule.Application.Compose.make(logs)
                 return try Self.lay("\(checkout)", with: upstream, at: matches, clone: clone, into: package)
+            }
+            let uncompiled = try await Rule.Application.Fork.uncompiled(clone, of: repository, comparison: comparison, log: "\(logs)/original.log")
+            var targets = laid
+            if let uncompiled {
+                print(
+                    "the original does not compile on \(Rule.Application.Compose.platformName) (\(uncompiled)), "
+                        + "so its tests are judged as the fork's own copies of them, not as the original's"
+                )
+                targets = try await Rule.Application.Compose.blocking { () throws(Rule::Rule.Error) in
+                    try Self.lay("\(checkout)", as: laid, into: package)
+                }
             }
             var gaps = Rule::Rule.Fork.Oracle.gaps(targets: targets.theirs, declared: targets.ours)
             let built = File.Directory(try Rule.Application.Compose.path(package))
@@ -171,9 +184,9 @@
             for test in run.unmeasured.sorted() {
                 print("test could not be measured, since the timings of its measure block differ too much, so it is neither a pass nor a gap: \(test)")
             }
-            let original = failures.isEmpty ? nil : await original(of: repository)
+            let original = failures.isEmpty || uncompiled != nil ? nil : await original(of: repository)
             var failing = original?.failing ?? []
-            if !failures.isEmpty, original == nil {
+            if !failures.isEmpty, original == nil, uncompiled == nil {
                 let removed = aside
                 try await Rule.Application.Compose.blocking { () throws(Rule::Rule.Error) in
                     _ = try Self.lay(upstream, at: matches, to: clone, without: removed)
@@ -222,12 +235,9 @@
         private func original(of repository: Swift.String) async -> Rule::Rule.Fork.Oracle.Original? {
             let platform = Rule.Application.Compose.platformName
             do throws(Rule::Rule.Error) {
-                let location = Rule::Rule.Fork.Oracle.Original.location(of: repository)
-                let text = try await Rule.Inventory.text(comparison, from: location, as: "census's comparison of \(repository)", option: "--comparison")
-                var json: JSON = .null
-                do throws(JSON.Error) { json = try JSON.parse(text) } catch { throw .configuration("census's comparison of \(repository) is no JSON: \(error)") }
+                let json = try await Rule.Application.Fork.comparison(of: repository, at: comparison)
                 if let original = Rule::Rule.Fork.Oracle.Original(comparison: json, on: platform) { return original }
-                print("rule codes fork oracle: census holds no list of the original's failing tests on \(platform) yet, so the original's tests run here")
+                print("rule codes fork oracle: census holds no complete list of the original's failing tests on \(platform), so the original's tests run here")
             } catch {
                 print("rule codes fork oracle: \(error); the original's tests run here")
             }
@@ -255,17 +265,39 @@
             }
             let left = Self.left.union(beside).union(parents)
             for entry in try Rule.Application.Sweep.Graph.entries(of: checkout) where !left.contains(entry) {
-                if entry.hasPrefix("Package"), entry.hasSuffix(".swift") {
-                    let text = try Rule::Rule.Composition.text(at: try Rule.Application.Compose.path("\(checkout)/\(entry)"))
-                    try Rule.Application.Compose.write(text, at: "\(package)/\(entry)")
-                } else {
-                    try Rule::Rule.Composition.link(at: "\(package)/\(entry)", to: "\(checkout)/\(entry)")
-                }
+                try Self.place(entry, of: checkout, into: package)
             }
             let own = ours.filter { $0.directory.hasPrefix("Tests/") && !theirs.map(\.name).contains($0.name) }.map(\.directory)
             let kept = try Self.lay(tests: "\(clone)/Tests", beside: own, of: checkout, into: "\(package)/Tests")
             let originals = theirs.isEmpty ? try Self.tests(of: checkout, in: clone) : theirs.map(\.name)
             return Laid(theirs: originals, ours: ours.map(\.name), own: kept, beside: beside)
+        }
+
+        static func lay(
+            _ checkout: Swift.String,
+            as laid: Laid,
+            into package: Swift.String
+        ) throws(Rule::Rule.Error) -> Laid {
+            Rule.Application.Sweep.remove(package)
+            try Rule.Application.Compose.make(package)
+            let left = Self.left.subtracting(["Tests"])
+            for entry in try Rule.Application.Sweep.Graph.entries(of: checkout) where !left.contains(entry) {
+                try Self.place(entry, of: checkout, into: package)
+            }
+            return Laid(theirs: laid.theirs, ours: laid.ours, own: [], beside: [])
+        }
+
+        private static func place(
+            _ entry: Swift.String,
+            of checkout: Swift.String,
+            into package: Swift.String
+        ) throws(Rule::Rule.Error) {
+            if entry.hasPrefix("Package"), entry.hasSuffix(".swift") {
+                let text = try Rule::Rule.Composition.text(at: try Rule.Application.Compose.path("\(checkout)/\(entry)"))
+                try Rule.Application.Compose.write(text, at: "\(package)/\(entry)")
+            } else {
+                try Rule::Rule.Composition.link(at: "\(package)/\(entry)", to: "\(checkout)/\(entry)")
+            }
         }
 
         static func lay(

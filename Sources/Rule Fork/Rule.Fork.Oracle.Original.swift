@@ -1,6 +1,7 @@
 #if Command
     package import JSON
     internal import Rule
+    import Rule_Composition
 
     extension Rule.Fork.Oracle {
         package struct Original: Swift.Sendable, Swift.Equatable {
@@ -11,8 +12,10 @@
             }
 
             package init?(comparison: JSON, on platform: Swift.String) {
-                let build = (comparison["builds"].array ?? []).first { Swift.String($0["platform"]) == platform }
-                guard let build, let unpassed = build["before"]["unpassed"].array, ["green", "red"].contains(Swift.String(build["before"]["state"])) else { return nil }
+                let build = Self.build(in: comparison, on: platform)
+                guard let build, let unpassed = build["before"]["unpassed"].array, ["green", "red"].contains(Swift.String(build["before"]["state"])),
+                    !["compile", "crash"].contains(Swift.String(build["before"]["reason"]))
+                else { return nil }
                 let failed = unpassed.filter { Swift.String($0["outcome"]) == "failed" }
                 self.init(failing: Swift.Set(failed.map { Swift.String($0["test"]).replacing("/", with: ".") }))
             }
@@ -20,6 +23,25 @@
     }
 
     extension Rule.Fork.Oracle.Original {
+        package static func stopped(_ comparison: JSON, on platform: Swift.String) -> Swift.Bool {
+            guard let build = Self.build(in: comparison, on: platform) else { return false }
+            return Swift.String(build["before"]["state"]) == "red" && Swift.String(build["before"]["reason"]) == "compile"
+        }
+
+        package static func uncompiled(in output: Swift.String, under clone: Swift.String) -> Swift.String? {
+            for line in Rule.Composition.Log.plain(output).split(separator: "\n") {
+                guard let place = Rule.Fork.Oracle.Round.place(inError: line), place.path.hasPrefix("\(clone)/") else { continue }
+                let inside = place.path.dropFirst(clone.count + 1)
+                guard !inside.hasPrefix(".build/") else { continue }
+                return "\(inside):\(place.line):\(place.column): error: \(place.message)"
+            }
+            return nil
+        }
+
+        private static func build(in comparison: JSON, on platform: Swift.String) -> JSON? {
+            (comparison["builds"].array ?? []).first { Swift.String($0["platform"]) == platform }
+        }
+
         package static func location(of repository: Swift.String) -> Swift.String {
             "https://rule.codes/packages/\(repository.lowercased())/comparison.json"
         }

@@ -203,5 +203,34 @@
             #expect(Oracle.Original(comparison: json, on: "embedded") == nil)
             #expect(Oracle.Original(comparison: json, on: "ios") == nil)
         }
+
+        @Test func `a list cut short by a crash or a compiler's error is no list, and only the latter may say the original does not compile`() throws {
+            let json = try JSON.parse(
+                #"""
+                {"builds":[
+                {"platform":"linux","before":{"state":"red","reason":"compile","unpassed":[]}},
+                {"platform":"macos","before":{"state":"red","reason":"crash","unpassed":[{"test":"BaseTests/testCompare","outcome":"failed"}]}},
+                {"platform":"windows","before":{"state":"red","reason":"test","unpassed":[{"test":"BaseTests/testCompare","outcome":"failed"}]}}]}
+                """#
+            )
+            #expect(Oracle.Original(comparison: json, on: "linux") == nil)
+            #expect(Oracle.Original(comparison: json, on: "macos") == nil)
+            #expect(Oracle.Original(comparison: json, on: "windows") == .init(failing: ["BaseTests.testCompare"]))
+            #expect(Oracle.Original.stopped(json, on: "linux"))
+            #expect(!Oracle.Original.stopped(json, on: "macos"))
+            #expect(!Oracle.Original.stopped(json, on: "ios"))
+        }
+
+        @Test func `the original does not compile where the compiler's error is in its own sources`() {
+            let output = """
+                /work/upstream/.build/checkouts/a/Sources/A/A.swift:1:1: error: no such module 'B'
+                /work/upstream/Source/SwiftyJSON/SwiftyJSON.swift:1215:51: error: ambiguous use of operator '<'
+                """
+            #expect(
+                Oracle.Original.uncompiled(in: output, under: "/work/upstream")
+                    == "Source/SwiftyJSON/SwiftyJSON.swift:1215:51: error: ambiguous use of operator '<'"
+            )
+            #expect(Oracle.Original.uncompiled(in: "error: the network is down", under: "/work/upstream") == nil)
+        }
     }
 #endif
