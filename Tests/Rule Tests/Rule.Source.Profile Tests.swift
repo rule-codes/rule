@@ -13,8 +13,8 @@
             func `the rules of each bundle keep their published count and profile`() {
                 let policy = Rule.Source.Policy.current
                 let expected: [(Rule.Source.Bundle, Swift.Int, Swift.String)] = [
-                    (.rule, 201, "4563610d2abf055451633d95a973d433c638da7312c59f899cf8d8323bda6f9f"),
-                    (.product, 284, "8c342919954d348b0a99f32ae065a61225309b1363a9b5654fd29b2d72d00c2e"),
+                    (.rule, 201, "c82efdf668cf7319d0d9b8673c2b4370e3c72eb6500c7fdff6a8aac9dbadafb2"),
+                    (.product, 284, "ec78f0b59414d260422944fb224059db29cfe30fb590607a6a90b388e921ca68"),
                 ]
                 for (bundle, count, digest) in expected {
                     let rules = bundle.rules

@@ -152,9 +152,10 @@
                 self.bundles = Bundle.allCases
                 self.externallyStandardizedTargets = [
                     .init("ASCII"),
+                    .init("ASCII Code"),
                     .init("CSS"),
-                    .init("CSS HTML Render"),
-                    .init("HTML Render"),
+                    .init("HTML"),
+                    .init("HTML CSS"),
                 ]
                 let linterID = Rule::Rule.Source.Engine.ID("swift-linter")
                 let swiftFormatID = Rule::Rule.Source.Engine.ID("swift-format")
