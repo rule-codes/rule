@@ -353,7 +353,7 @@
             try Rule.Application.Compose.make(tests)
             let theirs = Rule.Application.Fork.Surface.entries(of: upstream)
             for entry in theirs {
-                try Rule::Rule.Composition.link(at: "\(tests)/\(entry)", to: "\(upstream)/\(entry)")
+                try Self.share("\(upstream)/\(entry)", at: "\(tests)/\(entry)")
             }
             let kept = own.filter { directory in
                 !theirs.contains(Swift.String(directory.dropFirst("Tests/".count)))
@@ -368,9 +368,22 @@
             for entry in Rule.Application.Fork.Surface.entries(of: "\(checkout)/Tests")
             where !theirs.contains(entry) && !targets.contains(entry) {
                 guard try Self.supports("\(checkout)/Tests/\(entry)") else { continue }
-                try Rule::Rule.Composition.link(at: "\(tests)/\(entry)", to: "\(checkout)/Tests/\(entry)")
+                try Self.share("\(checkout)/Tests/\(entry)", at: "\(tests)/\(entry)")
             }
             return kept
+        }
+
+        private static func share(
+            _ source: Swift.String,
+            at destination: Swift.String
+        ) throws(Rule::Rule.Error) {
+            guard try Self.supports(source) else {
+                return try Rule::Rule.Composition.link(at: destination, to: source)
+            }
+            try Rule.Application.Compose.make(destination)
+            for entry in try Rule.Application.Sweep.Graph.entries(of: source) {
+                try Self.share("\(source)/\(entry)", at: "\(destination)/\(entry)")
+            }
         }
 
         static func compile(

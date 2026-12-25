@@ -80,6 +80,23 @@
             }
 
             @Test
+            func `a folder of test data is laid as folders, so that a test can list it`() throws {
+                let anchor = try File.Path.Temporary.deterministic(prefix: "rule-fork-oracle-tests", key: "", suffix: "")
+                let root = File.Directory(try File.Path.Temporary.sibling(of: anchor, prefix: "rule-fork-oracle-data-"))
+                defer { try? root.delete.recursive() }
+                let upstream = "\(root.path)/upstream/Tests"
+                let tests = "\(root.path)/package/Tests"
+                try Rule.Application.Compose.make("\(upstream)/Fixtures/nested")
+                try Rule.Application.Compose.write("data\n", at: "\(upstream)/Fixtures/nested/a.json")
+
+                _ = try Rule.Application.Fork.Oracle.lay(tests: upstream, beside: [], of: "\(root.path)/fork", into: tests)
+                for folder in ["Fixtures", "Fixtures/nested"] {
+                    #expect(!File(try Rule.Application.Compose.path("\(tests)/\(folder)")).stat.isSymlink)
+                }
+                #expect(Rule.CI.Command.text(atPath: "\(tests)/Fixtures/nested/a.json") == "data\n")
+            }
+
+            @Test
             func `an upstream whose test files lie in Tests itself is laid too, with the fork's own directory beside them`() throws {
                 let anchor = try File.Path.Temporary.deterministic(prefix: "rule-fork-oracle-tests", key: "", suffix: "")
                 let root = File.Directory(try File.Path.Temporary.sibling(of: anchor, prefix: "rule-fork-oracle-flat-"))
