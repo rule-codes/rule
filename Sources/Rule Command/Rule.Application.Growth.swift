@@ -36,8 +36,7 @@
                     the newest \(commits) commits: the parents of each, the targets it grows and the issues its message \
                     names as owner/name#number. In a repository that lint judges, each issue is open, closed or unread, \
                     and one that closed after its commit was open. --json prints one JSON object per target, one per \
-                    commit, and last the package, with whether lint judges it and the lines a target may grow. census \
-                    report --kind growth takes these lines, and census compares them with the count it held before. A \
+                    commit, and last the package, with whether lint judges it and the lines a target may grow. A \
                     commit at the edge of a shallow clone is left out. The exit status is 0 when it ran, and 2 when it \
                     could not run.
                     """
