@@ -859,6 +859,7 @@ let package = Package(
                 .product(name: "Process", package: "process", condition: .when(traits: ["Command"])),
                 .product(name: "Thread", package: "thread", condition: .when(traits: ["Command"])),
                 .product(name: "Time", package: "time", condition: .when(traits: ["Command"])),
+                .product(name: "Version", package: "version", condition: .when(traits: ["Command"])),
                 .product(name: "Sweep", package: "sweep", condition: .when(traits: ["Command"])),
             ],
             plugins: [.plugin(name: "Rule Commit")]

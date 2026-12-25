@@ -1,5 +1,6 @@
 #if Command
     package import Command
+    internal import Version
     package import Rule
 
     extension Rule.Application {
@@ -14,7 +15,7 @@
             .init(
                 name: "rule",
                 abstract: "Operate rule.codes and its code fleet.",
-                version: Rule.Application.Version.built
+                version: Rule.Application.Version.built.isEmpty ? nil : Version::Version.Opaque(Rule.Application.Version.built)
             )
         }
 
