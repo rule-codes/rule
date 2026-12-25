@@ -230,6 +230,15 @@
         }
 
         @Test
+        func `a record name built by interpolation is left to the count the run prints`() {
+            let text = #"""
+                Self.record("Kit.\(name).encode(to:)", expected: 1) {}
+                Self.record("Kit.Box.doubled", expected: 0) {}
+                """#
+            #expect(Rule.Counted.recorded(in: text) == ["Kit.Box.doubled"])
+        }
+
+        @Test
         func `each call's printed count is read, and a run that stopped names its call`() {
             let plan = Rule.Counted.plan(Rule.Counted.declarations(in: Self.source))
             let suite = Rule.Counted.Suite(module: "Kit", imports: [], plan: plan)

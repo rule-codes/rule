@@ -115,7 +115,7 @@
                     guard let more = Self.literal(&rest) else { break }
                     name += more
                 }
-                names.insert(name)
+                if !name.contains("\\(") { names.insert(name) }
             }
             return names
         }
