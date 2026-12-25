@@ -52,7 +52,7 @@
                     passes alone, and it is then named in the output and is no gap. When tests fail alone too, it reads \
                     from census the tests that failed in the untouched original on this platform, at the baseline census states for the version the fork matches; a test on that \
                     list is named in the output and is no gap. Where census has no such list, or one cut short by a crash or a compiler's error, it runs the upstream's tests at its tag \
-                    the same way, in a fresh clone, and leaves out a file that does not compile there; a test that fails there too is no gap. A gap is a test target of the upstream that the \
+                    the same way, in a fresh clone, whose manifest gets the fork's test targets where the upstream's declares none, and leaves out a file that does not compile there; a test that fails there too is no gap. A gap is a test target of the upstream that the \
                     fork's manifest does not declare, a compiler's error in a test file, a test case that fails, or a run that does \
                     not end. A file set aside in one round can break the files that use it, so a gap of a later round \
                     may follow from an earlier one; each gap says its round. The gaps are written as JSON Lines to \
@@ -188,9 +188,10 @@
             var failing = original?.failing ?? []
             if !failures.isEmpty, original == nil, uncompiled == nil {
                 let removed = aside
-                try await Rule.Application.Compose.blocking { () throws(Rule::Rule.Error) in
-                    _ = try Self.lay(upstream, at: matches, to: clone, without: removed)
+                let bare = try await Rule.Application.Compose.blocking { () throws(Rule::Rule.Error) in
+                    try Self.lay(upstream, at: matches, to: clone, without: removed).isEmpty
                 }
+                if bare { try await Self.adopt(targets.theirs, of: "\(checkout)", into: clone) }
                 let theirs = try await Self.failures(of: clone, tests: folders, report: "\(work)/upstream-xunit.xml", logs: "\(logs)/upstream")
                 failing = Swift.Set(theirs.map { "\($0.suite).\($0.name)" })
             }
@@ -365,12 +366,44 @@
                 )
             }
             let targets = Swift.Set(kept.map { Swift.String($0.dropFirst("Tests/".count)) })
-            for entry in Rule.Application.Fork.Surface.entries(of: "\(checkout)/Tests")
-            where !theirs.contains(entry) && !targets.contains(entry) {
+            try Self.support(tests, from: checkout, besides: targets.union(theirs))
+            return kept
+        }
+
+        private static func support(
+            _ tests: Swift.String,
+            from checkout: Swift.String,
+            besides held: Swift.Set<Swift.String>
+        ) throws(Rule::Rule.Error) {
+            for entry in Rule.Application.Fork.Surface.entries(of: "\(checkout)/Tests") where !held.contains(entry) {
                 guard try Self.supports("\(checkout)/Tests/\(entry)") else { continue }
                 try Self.share("\(checkout)/Tests/\(entry)", at: "\(tests)/\(entry)")
             }
-            return kept
+        }
+
+        static func adopt(
+            _ names: [Swift.String],
+            of checkout: Swift.String,
+            into clone: Swift.String
+        ) async throws(Rule::Rule.Error) {
+            let dump = try await Rule.Application.Errors.Found.swift(["package", "dump-package"], in: checkout, isStamped: false)
+            guard dump.code == 0 else { throw .process("swift package dump-package in \(checkout) exited with \(dump.code)") }
+            let json: JSON
+            do throws(JSON.Error) {
+                json = try JSON.parse(Swift.String(dump.text.drop { $0 != "{" }))
+            } catch {
+                throw .process("swift package dump-package in \(checkout) wrote no JSON: \(error)")
+            }
+            try await Rule.Application.Compose.blocking { () throws(Rule::Rule.Error) in
+                let member = try Rule::Rule.Composition.Member(checkout: File.Directory(try Rule.Application.Compose.path(clone)))
+                let declared = member.manifest.targets.map { "\($0.name)" }
+                let adopted = Rule::Rule.Fork.Oracle.Adopted(dump: json, named: names, beside: declared, on: Rule.Application.Compose.platformName)
+                for manifest in member.manifests {
+                    let text = try Rule::Rule.Composition.text(at: try Rule.Application.Compose.path("\(clone)/\(manifest)"))
+                    try Rule.Application.Compose.write(text + adopted.text, at: "\(clone)/\(manifest)")
+                }
+                try Self.support("\(clone)/Tests", from: checkout, besides: Swift.Set(Rule.Application.Fork.Surface.entries(of: "\(clone)/Tests")))
+            }
         }
 
         private static func share(

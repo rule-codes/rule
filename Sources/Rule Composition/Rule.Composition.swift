@@ -145,7 +145,7 @@
             "                .product(name: \(literal("\(product)")), package: \(literal("\(member.name)"))),\n"
         }
 
-        static func literal(_ text: Swift.String) -> Swift.String {
+        package static func literal(_ text: Swift.String) -> Swift.String {
             var literal = "\""
             for character in text {
                 switch character {

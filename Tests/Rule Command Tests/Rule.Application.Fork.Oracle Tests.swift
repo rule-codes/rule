@@ -217,6 +217,42 @@
                 #expect(Rule.CI.Command.text(atPath: "\(package)/Tests/Header/A.h") == "header\n")
             }
 
+            @Test(.timeLimit(.minutes(5)))
+            func `an original without a test target gets the fork's targets of its own tests, and builds them against its own code`() async throws {
+                let anchor = try File.Path.Temporary.deterministic(prefix: "rule-fork-oracle-tests", key: "", suffix: "")
+                let root = File.Directory(try File.Path.Temporary.sibling(of: anchor, prefix: "rule-fork-oracle-adopt-"))
+                defer { try? root.delete.recursive() }
+                let clone = "\(root.path)/clone"
+                let checkout = "\(root.path)/fork"
+                for directory in ["\(clone)/Sources/A", "\(clone)/Tests/Unit", "\(checkout)/Tests/Unit", "\(checkout)/Tests/Header", "\(checkout)/Tests/Own"] {
+                    try Rule.Application.Compose.make(directory)
+                }
+                for (file, text) in [
+                    (
+                        "\(clone)/Package.swift",
+                        "// swift-tools-version: 6.0\nimport PackageDescription\nlet package = Package(name: \"a\", targets: [.target(name: \"A\")])\n"
+                    ),
+                    ("\(clone)/Sources/A/A.swift", "let original = 1\n"),
+                    ("\(clone)/Tests/Unit/A.swift", "import Testing\n@testable import A\n@Test func value() { #expect(original == 1) }\n"),
+                    (
+                        "\(checkout)/Package.swift",
+                        "// swift-tools-version: 6.0\nimport PackageDescription\nlet package = Package(name: \"a\", targets: [.target(name: \"A\"), "
+                            + ".testTarget(name: \"ATests\", dependencies: [\"A\"], path: \"Tests\", exclude: [\"Header\", \"Own\"], sources: [\"Unit\"], "
+                            + "cSettings: [.headerSearchPath(\"Header\")]), .testTarget(name: \"Own\", dependencies: [\"A\"])])\n"
+                    ),
+                    ("\(checkout)/Tests/Header/A.h", "header\n"),
+                    ("\(checkout)/Tests/Own/B.swift", "import Testing\n"),
+                ] {
+                    try Rule.Application.Compose.write(text, at: file)
+                }
+
+                try await Rule.Application.Fork.Oracle.adopt(["ATests"], of: checkout, into: clone)
+                #expect(Rule.CI.Command.text(atPath: "\(clone)/Tests/Header/A.h") == "header\n")
+                #expect(Rule.CI.Command.text(atPath: "\(clone)/Tests/Own/B.swift") == nil)
+                let build = try await Rule.Application.Errors.Found.swift(["build", "--build-tests"], in: clone, isStamped: false)
+                #expect(build.code == 0, "\(build.text)")
+            }
+
             static let commits: [[Swift.String]] = [
                 ["init", "-q", "-b", "main"],
                 ["add", "."],
