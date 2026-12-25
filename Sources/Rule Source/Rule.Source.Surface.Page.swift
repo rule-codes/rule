@@ -32,6 +32,7 @@
             "bare file name", "extension file naming", "file name nested path", "test file suffix",
         ]
         static let witnessing: Swift.Set<Swift.String> = ["existential parameter"]
+        static let naming: Swift.Set<Swift.String> = ["raw concept"]
         static let locking: Swift.Set<Swift.String> = ["legacy lock", "nonstandard lock"]
         static let yielding: Swift.Set<Swift.String> = ["task sleep"]
         static let overriding: Swift.Set<Swift.String> = ["unneeded_override"]
@@ -56,6 +57,7 @@
             guard Self.importing.contains(rule) else {
                 if walker.declarations.contains(where: { $0.passes(at: position, in: upstream) }) { return true }
                 if Self.yielding.contains(rule) { return yields(at: position, in: upstream) }
+                if Self.naming.contains(rule) { return names(at: position, in: upstream) }
                 return Self.witnessing.contains(rule) && (declares(at: position, in: upstream) || witnesses(at: position, in: upstream))
             }
             let imported = walker.imports.first { Rule.Source.Surface.Declaration.holds($0.node, position) }
@@ -83,6 +85,15 @@
             else { return false }
             let signature = Syntax(function.signature)
             return walker.declarations.contains { $0.parts.contains(signature) && upstream.declarations.contains($0.key) }
+        }
+
+        private func names(at position: AbsolutePosition, in upstream: Rule.Repository.Standing.Upstream) -> Swift.Bool {
+            guard let token = tree.token(at: position),
+                let binding = sequence(first: Syntax(token), next: \.parent).lazy.compactMap({ $0.as(PatternBindingSyntax.self) }).first,
+                Rule.Source.Surface.Declaration.holds(Syntax(binding.pattern), position),
+                let type = binding.typeAnnotation.map(Syntax.init)
+            else { return false }
+            return walker.declarations.contains { $0.parts.contains(type) && upstream.declarations.contains($0.key) }
         }
 
         private func declares(at position: AbsolutePosition, in upstream: Rule.Repository.Standing.Upstream) -> Swift.Bool {

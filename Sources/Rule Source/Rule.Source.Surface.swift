@@ -52,9 +52,11 @@
             return kept.isEmpty ? [] : kept.subtracting(declared(after))
         }
 
+        package static let folders = ["Sources", "Source", "src", "srcs"]
+
         static func target(of path: Swift.String) -> Swift.String? {
             let components = path.split(separator: "/")
-            guard components.count > 2, components[0] == "Sources" else { return nil }
+            guard components.count > 2, folders.contains(Swift.String(components[0])) else { return nil }
             return Swift.String(components[1])
         }
     }

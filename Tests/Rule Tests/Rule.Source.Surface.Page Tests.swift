@@ -449,6 +449,26 @@
             }
         }
 
+        @Test func `a raw property the upstream declares keeps its name and its type`() {
+            let upstream = """
+                public struct Failure {}
+
+                extension Failure: CustomNSError {
+                    public static var errorDomain: String { "fixture" }
+                }
+                """
+            let surface = Rule.Source.Surface.upstream(of: [(path: "Source/Fixture/Failure.swift", text: upstream)])
+            func passes(_ rule: Swift.String, in text: Swift.String) -> Swift.Bool {
+                Rule.Source.Surface.Page(path: "Sources/Fixture/Failure.swift", text: text)
+                    .passes(rule: rule, line: 2, column: 23, in: surface)
+            }
+            let same = "extension Failure: CustomNSError {\n    public static var errorDomain: String { \"fixture\" }\n}\n"
+            let other = "extension Failure: CustomNSError {\n    public static var errorDomain: Int { 1 }\n}\n"
+            #expect(passes("raw concept", in: same))
+            #expect(!passes("raw concept", in: other))
+            #expect(!passes("compound identifier", in: same))
+        }
+
         @Test func `a repository that is no fork suppresses nothing`() {
             let standing = Rule.Repository.Standing(kind: "atom").with(upstream: Self.upstream)
             let revision = Swift.String(repeating: "a", count: 40)
