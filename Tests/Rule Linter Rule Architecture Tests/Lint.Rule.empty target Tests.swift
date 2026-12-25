@@ -89,6 +89,20 @@
             #expect(rule.observe(fixture.parsed("Sources/IETF Primitive/IETF.swift"), .warning).findings.count == 1)
         }
 
+        @Test(arguments: [("apple-publications", "Apple", 0), ("swift-owner", "Apple", 1), ("apple-publications", "Zebra", 1)])
+        func `a publisher's namespace package declares only the publisher's namespace, and any other target that does is empty`(
+            name: Swift::String,
+            target: Swift::String,
+            count: Swift::Int
+        ) throws {
+            let fixture = try Lint.Source.Fixture(files: [
+                "Package.swift": "let package = Package(name: \"\(name)\", targets: [.target(name: \"\(target)\")])",
+                "Sources/\(target)/\(target).swift": "public enum \(target) {}",
+            ])
+            let observation = Lint.Rule.`empty target`.observe(fixture.parsed("Sources/\(target)/\(target).swift"), .warning)
+            #expect(observation.findings.count == count)
+        }
+
         @Test
         func `a type, a typealias, a function or a conformance is a declaration`() {
             for source in [
