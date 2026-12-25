@@ -73,6 +73,7 @@
                 .passes("a label with its source", at: "Sources/SQL/Insert.swift", "extension SQL.Table {\n  " + clause + conflict + "}"),
                 .passes("a source on the type", at: "Sources/SQL/Insert.swift", onType),
                 .breach("an empty source", at: "Sources/SQL/Insert.swift", count: 2, "extension SQL.Table {\n  // SOURCE:\n" + conflict + "}"),
+                .outside("in a generated file", at: "Sources/Vendor/Generated/Vendor.Types.1.swift", "extension SQL.Table {\n" + conflict + "}"),
                 .outside("in tests", at: "Tests/Deque Tests/Deque Tests.swift", "func pushBack() {}"),
             ]
             return Self(
@@ -95,10 +96,10 @@
                             + "remove the comment."
                     ),
                 ],
-                applies: .always,
+                applies: .not(.path(containing: "/Generated/")),
                 check: .detector(
                     sees: "the names of functions, properties, labels, parameter types and enum cases, and each `// SOURCE:` comment; tests, "
-                        + "result builder methods and names under a named source are passed over, and in a standards package enum cases",
+                        + "result builder methods and names under a named source are passed over, and in a standards package enum cases; so is a file under a folder named Generated",
                     repair: .cheap
                 ),
                 examples: examples

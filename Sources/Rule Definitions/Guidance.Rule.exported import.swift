@@ -11,10 +11,10 @@
                     + "`Sources/<Target>/exports.swift`.",
                 basis: .judgement("SOURCE-EXPORTED-IMPORT"),
                 fix: nil,
-                applies: .always,
+                applies: .not(.path(containing: "/Generated/")),
                 check: .detector(
                     sees: "each `@_exported` import under `Sources`; a public whole-module one in a target's own "
-                        + "`exports.swift` is passed over",
+                        + "`exports.swift` is passed over; so is a file under a folder named Generated",
                     repair: .cheap
                 ),
                 examples: [
@@ -48,6 +48,11 @@
                         "test",
                         at: "Tests/Architecture Consumer Tests/exports.swift",
                         "@_exported import Owner"
+                    ),
+                    .outside(
+                        "in a generated file",
+                        at: "Sources/Vendor/Generated/Vendor.Exports.swift",
+                        "@_exported public import Vendor_Types"
                     ),
                 ]
             )

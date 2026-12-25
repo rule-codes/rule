@@ -454,7 +454,8 @@
                 if parameter.isInout {
                     guard call else { return nil }
                     let variable = "argument\(setup.count + 1)"
-                    setup.append("var \(variable) = Self.\(name)")
+                    let room = Planner.isArray(type) ? "; \(variable).reserveCapacity(4096)" : ""
+                    setup.append("var \(variable) = Self.\(name)\(room)")
                     arguments.append(labeled ? "\(label)&\(variable)" : variable)
                     continue
                 }

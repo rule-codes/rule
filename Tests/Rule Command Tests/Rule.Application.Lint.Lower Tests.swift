@@ -61,6 +61,21 @@
                 )
             }
 
+            @Test func `census is not asked about a function that a generator wrote`() async throws {
+                let fixture = try Fixture()
+                defer { try? fixture.root.delete.recursive() }
+                try File.Directory(File.Path("\(fixture.checkout)/Sources/A/Generated")).create.recursive()
+                try Fixture.write(Self.added, to: "Sources/A/Generated/A.Types.1.swift", in: fixture.checkout)
+                try Fixture.commit("add", at: fixture.checkout)
+                try Fixture.write(Self.resolved, to: "Package.resolved", in: fixture.checkout)
+                let lower = await Rule.Application.Lint.Lower.measure(
+                    at: fixture.checkout,
+                    git: Git.Client(),
+                    fetch: { (_: String) throws(Rule.Error) -> String in throw .unmeasured("census was asked") }
+                )
+                #expect(lower == Rule.Application.Lint.Lower())
+            }
+
             @Test(.timeLimit(.minutes(1))) func `a census that does not answer is one line and no note`() async throws {
                 let fixture = try Self.fixture()
                 defer { try? fixture.root.delete.recursive() }

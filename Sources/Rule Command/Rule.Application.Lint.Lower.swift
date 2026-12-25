@@ -151,7 +151,7 @@
                 held.formUnion(source.declarations.map(\.key))
             }
             var added: [(file: Git.Path, declaration: Rule::Rule.Compare.Declaration)] = []
-            for file in comparison.files where file.hasPrefix("Sources/") {
+            for file in comparison.files where file.hasPrefix("Sources/") && !file.contains("/Generated/") {
                 guard let text = text(of: file, in: root), let path = Git.Path(rawValue: file) else { continue }
                 for declaration in Rule::Rule.Compare.Source(text).declarations
                 where declaration.length >= Rule::Rule.Compare.Declaration.body && !held.contains(declaration.key) {

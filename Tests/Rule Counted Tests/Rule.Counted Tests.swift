@@ -678,6 +678,20 @@
         }
 
         @Test
+        func `an array a call writes into has its own room before the count`() {
+            let source = """
+                public struct Writer: Hashable {
+                    public init() {}
+                    public func write(_ value: Int, into buffer: inout [UInt8]) {}
+                }
+                """
+            let plan = Rule.Counted.plan(Rule.Counted.declarations(in: source))
+            let call = plan.calls.first { $0.declaration == "Writer.write(_:into:)" }
+            #expect(call?.setup.count == 1)
+            #expect(call?.setup.first?.hasSuffix("; argument1.reserveCapacity(4096)") == true)
+        }
+
+        @Test
         func `two declarations with one call are told apart, or listed with the other`() {
             let source = """
                 public struct Lazy<Value> {

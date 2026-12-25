@@ -13,11 +13,11 @@
                     + "they mirror a record's Bool field, whose type is the API decision.",
                 basis: .judgement("API-IMPL-003"),
                 fix: nil,
-                applies: .always,
+                applies: .not(.path(containing: "/Generated/")),
                 check: .detector(
                     sees: "the `Bool` parameters of public functions and initializers; a result builder method in an extension, an "
                         + "unlabeled or `booleanLiteral` literal witness, and an initializer parameter assigned to the property of the "
-                        + "same name are passed over",
+                        + "same name are passed over; so is a file under a folder named Generated",
                     repair: .cheap
                 ),
                 examples: [
@@ -47,6 +47,11 @@
                         at: "Sources/Naming Consumer/BooleanLiteral.swift",
                         "public struct Flag {}; extension Flag: ExpressibleByBooleanLiteral { "
                             + "public init(booleanLiteral value: Bool) {} }"
+                    ),
+                    .outside(
+                        "in a generated file",
+                        at: "Sources/Vendor/Generated/Vendor.Contracts.1.swift",
+                        "public func create(name: String, strict: Bool) {}"
                     ),
                 ]
             )
