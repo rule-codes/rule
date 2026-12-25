@@ -2,6 +2,7 @@
     public import Lint
     public import Lint_Place
     internal import Rule_Definitions
+    internal import Rule_Linter_Rule_Manifest
     internal import Rule_Linter_Rule_Naming
     internal import SwiftSyntax
 
@@ -27,16 +28,6 @@
             return sites
         }
     }
-
-    internal let platformFrameworks: Swift::Set<Swift::String> = [
-        "AppKit", "UIKit", "SwiftUI", "Cocoa", "WatchKit", "TVUIKit", "AVFoundation", "AVFAudio", "AVKit",
-        "ScreenCaptureKit", "WebKit", "CloudKit", "Metal", "MetalKit", "Vision", "VisionKit", "Speech", "PhotosUI",
-        "Photos", "PDFKit", "QuickLook", "StoreKit", "MapKit", "CoreLocation", "CoreMedia", "CoreVideo", "CoreImage",
-        "CoreText", "QuartzCore", "Quartz", "ImageIO", "CoreGraphics", "RealityKit", "ARKit", "SceneKit", "SpriteKit",
-        "GameController", "MediaPlayer", "Contacts", "EventKit", "UserNotifications", "AppIntents", "WidgetKit",
-        "ActivityKit", "CoreBluetooth", "CoreMotion", "HealthKit", "HomeKit", "LocalAuthentication",
-        "AuthenticationServices", "CoreSpotlight", "CoreML", "NaturalLanguage", "FoundationModels",
-    ]
 
     private func platformFrameworkImports(_ item: CodeBlockItemSyntax.Item) -> [ImportDeclSyntax] {
         if let node = item.as(ImportDeclSyntax.self) { return [node] }

@@ -346,6 +346,7 @@
                     import Vision
                     import CoreData
                     import AppIntents
+                    import LocalAuthentication
                     """
                 ]
             )

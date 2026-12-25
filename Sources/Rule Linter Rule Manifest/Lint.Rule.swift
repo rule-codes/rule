@@ -269,7 +269,17 @@
         }
     }
 
-    package let packageTargetImportEdgeToolchainModules: Swift::Set<Swift::String> = [
+    package let platformFrameworks: Swift::Set<Swift::String> = [
+        "AppKit", "UIKit", "SwiftUI", "Cocoa", "WatchKit", "TVUIKit", "AVFoundation", "AVFAudio", "AVKit",
+        "ScreenCaptureKit", "WebKit", "CloudKit", "Metal", "MetalKit", "Vision", "VisionKit", "Speech", "PhotosUI",
+        "Photos", "PDFKit", "QuickLook", "StoreKit", "MapKit", "CoreLocation", "CoreMedia", "CoreVideo", "CoreImage",
+        "CoreText", "QuartzCore", "Quartz", "ImageIO", "CoreGraphics", "RealityKit", "ARKit", "SceneKit", "SpriteKit",
+        "GameController", "MediaPlayer", "Contacts", "EventKit", "UserNotifications", "AppIntents", "WidgetKit",
+        "ActivityKit", "CoreBluetooth", "CoreMotion", "HealthKit", "HomeKit", "LocalAuthentication",
+        "AuthenticationServices", "CoreSpotlight", "CoreML", "NaturalLanguage", "FoundationModels",
+    ]
+
+    package let packageTargetImportEdgeToolchainModules: Swift::Set<Swift::String> = platformFrameworks.union([
         "Swift", "Testing", "XCTest", "Foundation", "FoundationEssentials",
         "Dispatch", "os", "Darwin", "Glibc", "Musl", "Bionic", "WinSDK", "Android",
         "Observation", "Synchronization", "Builtin", "CRT", "ucrt",
@@ -283,8 +293,8 @@
         "Vision", "VisionKit", "Cocoa", "Quartz", "QuickLook", "PDFKit", "PhotosUI", "CoreData",
         "SwiftData", "CloudKit", "CoreLocation", "CoreSpotlight", "CoreTransferable", "Contacts",
         "AppIntents", "BackgroundTasks", "FoundationModels", "JavaScriptCore", "MetricKit",
-        "ServiceManagement", "StoreKit", "TabularData", "TipKit", "UserNotifications",
-    ]
+        "ServiceManagement", "StoreKit", "TabularData", "TipKit", "UserNotifications", "QuickLookThumbnailing",
+    ])
 
     internal func packageTargetImportEdgeDependencyManifests(
         root: Swift::String,
