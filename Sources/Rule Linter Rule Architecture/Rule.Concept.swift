@@ -16,7 +16,6 @@
             "folder": "File.Directory",
             "iban": "ISO_13616.IBAN",
             "url": "RFC_3986.URI",
-            "href": "RFC_3986.URI",
             "digest": "NIST.FIPS.`180-4`.Digest",
             "sha256": "NIST.FIPS.`180-4`.Digest",
             "email": "EmailAddress",

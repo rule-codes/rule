@@ -163,6 +163,11 @@
                             + "public struct List {\n    public var directory: [String]\n    public var filePath: [String]\n}"
                     ),
                     .passes(
+                        "a link as a page writes it",
+                        at: "Sources/Ledger/Page.swift",
+                        "static func web(_ href: String) -> Bool { true }"
+                    ),
+                    .passes(
                         "call-site default",
                         at: "Sources/Ledger/Expect.swift",
                         "public func expect(filePath: String = #filePath) {}"
