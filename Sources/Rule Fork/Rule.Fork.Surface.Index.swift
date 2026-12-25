@@ -83,6 +83,49 @@
             )
         }
 
+        func implicit(_ text: Swift.String, of symbol: Compiler.Symbol) -> Swift.String {
+            var ancestors: [(reference: Swift.String, arguments: Swift.String)] = []
+            var child = symbol.identifier
+            while let parent = parents[child], let type = symbols[parent]?.symbol {
+                ancestors.append((reference: "<\(parent)>", arguments: Self.arguments(of: type)))
+                child = parent
+            }
+            var result = text
+            for (depth, outer) in ancestors.enumerated() where !outer.arguments.isEmpty {
+                for inner in ancestors[..<depth] {
+                    result = result.replacing(outer.reference + outer.arguments + inner.reference, with: inner.reference)
+                }
+            }
+            for type in ancestors where !type.arguments.isEmpty {
+                result = result.replacing(type.reference + type.arguments, with: type.reference)
+            }
+            return result
+        }
+
+        static func arguments(of type: Compiler.Symbol) -> Swift.String {
+            guard let name = type.components.last, let start = type.declaration.firstRange(of: name + "<") else { return "" }
+            var depth = 0
+            var parameters: [Swift.String] = []
+            var parameter = ""
+            for character in type.declaration[start.upperBound...] {
+                if depth == 0, character == ">" { break }
+                if depth == 0, character == "," {
+                    parameters.append(parameter)
+                    parameter = ""
+                    continue
+                }
+                if character == "<" || character == "(" { depth += 1 }
+                if character == ">" || character == ")" { depth -= 1 }
+                parameter.append(character)
+            }
+            parameters.append(parameter)
+            let names = parameters.map { parameter in
+                let named = parameter.prefix { $0 != ":" }.split(separator: " ")
+                return (named.first == "each" ? "repeat" : "") + named.drop { $0 == "let" }.joined()
+            }
+            return "<\(names.joined(separator: ","))>"
+        }
+
         func requirements(of symbol: Compiler.Symbol) -> [Swift.String] {
             guard let parent = parents[symbol.identifier], let type = symbols[parent]?.symbol else { return symbol.requirements }
             return symbol.requirements.filter { !type.constraints.contains($0) }
