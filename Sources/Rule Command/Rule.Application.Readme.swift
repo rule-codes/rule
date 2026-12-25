@@ -47,7 +47,11 @@
                     Laws. The Laws section lists the law functions only, and a package with none has no Laws \
                     section. --write writes the generated README to README.md, \
                     which it reads first; a shell redirect to README.md empties the file before it can be read, \
-                    so its `## Left out` and `## Notice` sections would be lost. Those two sections of README.md \
+                    so its `## Left out` and `## Notice` sections would be lost. A README.md that holds other text the \
+                    generator does not write (a section, a paragraph or a remark on an item) is left as it is: --write \
+                    stops and names that text, and --check names it as README-HANDWRITTEN beside README-GENERATED. A \
+                    repository of rule-forks keeps a README of its own, by the judgement text rule-codes-forks: --check \
+                    has nothing to judge there (state empty), and the generator writes none. Those two sections of README.md \
                     stay word for word at the end of the generated README, `## Left out` first: it lists what the \
                     package leaves out of what it implements, with the reason, and `## Notice` holds the licence \
                     notices of third-party code. Where README.md has one of them no more, the section of the newest \
@@ -162,6 +166,7 @@
             guard let slug = Rule.Repository.Slug(repository) else { throw .configuration("give --repository owner/name") }
             if write, check { throw .configuration("give --write or --check, not both") }
             if local, !inventory.isEmpty || !self.interface.isEmpty { throw .configuration("give --local or --inventory and --interface, not both") }
+            if slug.owner.description == Rule.forks { return try fork() }
             let package = try Rule.Application.Rename.text(at: Rule.Application.Compose.path("Package.swift"))
             let manifest = Rule::Rule.Readme.Manifest(package)
             let row: Rule::Rule.Inventory.Row?
@@ -223,6 +228,10 @@
                 earlier: earlier
             )
             if write {
+                let handwritten = Rule::Rule.Readme.handwritten(in: existing)
+                guard existing == generated || handwritten.isEmpty else {
+                    throw .configuration(Rule::Rule.Readme.Finding.handwritten(handwritten).message)
+                }
                 if existing != generated { try Rule.Application.Rename.write(generated, to: path) }
                 return 0
             }
@@ -233,6 +242,9 @@
             let findings = Rule::Rule.Readme.findings(existing: existing, generated: generated, earlier: earlier, stale: stale)
             if json {
                 func count(_ code: Swift.String) -> JSON { .number(findings.count { $0.code == code }) }
+                let handwritten = findings.compactMap { finding in
+                    if case .handwritten(let lines) = finding { Rule::Rule.Readme.Finding.shown(lines) } else { nil }
+                }
                 print(
                     JSON.object([
                         ("package", .string(repository)),
@@ -241,6 +253,8 @@
                         ("README-INTERFACE-STALE", count("README-INTERFACE-STALE")),
                         ("README-NOTICE", count("README-NOTICE")),
                         ("README-LEFT-OUT", count("README-LEFT-OUT")),
+                        ("README-HANDWRITTEN", count("README-HANDWRITTEN")),
+                        ("handwritten", handwritten.first.map(JSON.string) ?? .null),
                         ("law functions", .number(laws.names.count)),
                         ("law bullets", .number(Rule::Rule.Readme.bullets(in: existing ?? "").count)),
                     ]).serialize()
@@ -249,6 +263,12 @@
                 for finding in findings { print("\(repository)\t\(finding.code)\t\(finding.message)") }
             }
             return findings.isEmpty ? 0 : 1
+        }
+
+        private func fork() throws(Rule::Rule.Error) -> Swift.Int32 {
+            guard check else { throw .configuration(Rule::Rule.Readme.fork) }
+            print(json ? Rule::Rule.Readme.fork(repository).serialize() : "\(repository)\t\(Rule::Rule.Readme.fork)")
+            return 0
         }
 
         static func takes(_ text: Swift.String) throws(Rule::Rule.Error) -> [Swift.String: [Swift.String]] {

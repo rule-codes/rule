@@ -19,8 +19,47 @@
             return line(name: name, owner: owner, sha: sha, state: .green, detail: said.isEmpty ? "the interface is read" : said)
         }
 
-        package static func readme(rule: Swift.String, repository: Swift.String, interface: Swift.String?) -> [Swift.String] {
-            [rule, "codes", "readme", "--repository", repository, "--check", "--json"] + (interface.map { ["--interface", $0] } ?? [])
+        package static func readme(
+            rule: Swift.String,
+            repository: Swift.String,
+            interface: Swift.String?,
+            checking: Swift.Bool = true
+        ) -> [Swift.String] {
+            [rule, "codes", "readme", "--repository", repository] + (checking ? ["--check", "--json"] : []) + (interface.map { ["--interface", $0] } ?? [])
+        }
+
+        package static func writes(_ readme: Sweep::Sweep.Readme, output: Swift.String) -> Swift.Bool {
+            guard readme.check.state == .red, let checked = Rule.Sweep.Checks.objects(output).last else { return false }
+            return (Swift.Int(checked["README-HANDWRITTEN"]) ?? 0) == 0
+        }
+
+        package static func readme(_ readme: Sweep::Sweep.Readme, read interface: Sweep::Sweep.State) -> Sweep::Sweep.Readme {
+            guard readme.check.state == .red, interface != .green else { return readme }
+            var unread = readme
+            unread.check.state = .notrun
+            unread.check.detail = Rule.Sweep.Checks.unread
+            unread.findings = nil
+            return unread
+        }
+
+        package static func readme(_ readme: Sweep::Sweep.Readme, after outcome: Rule.Sweep.Harness.Push.Outcome) -> Sweep::Sweep.Readme {
+            var after = readme
+            let told: Swift.String
+            switch outcome {
+            case .pushed(let commit):
+                after.check.state = .notrun
+                told = "the generator wrote the README again, as \(commit.description.prefix(9)); the next sweep judges it"
+
+            case .moved(let reason):
+                after.check.state = .notrun
+                told = "the README of the new head is owed: \(reason)"
+
+            case .refused(let reason):
+                told = "\(readme.check.detail); the generated README was not taken: \(reason)"
+            }
+            after.check.detail = Swift.String(told.prefix(300))
+            if after.check.state == .notrun { after.findings = nil }
+            return after
         }
 
         package static func coverage(name: Swift.String, owner: Swift.String, sha: Git.Object.ID, status: Swift.Int, output: Swift.String, error: Swift.String) -> Sweep::Sweep.Check {

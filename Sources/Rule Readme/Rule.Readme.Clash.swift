@@ -24,6 +24,10 @@
     }
 
     extension Rule.Readme.Clash {
+        static let named: Swift.String = "SwiftPM knows a package by the last part of its address"
+
+        static let shared: Swift.String = "Module "
+
         package init?(_ entry: Swift.Substring) {
             let words = entry.split(separator: " ")
             guard words.count == 3 || words.count == 4, words[0].split(separator: "/").count == 2 else { return nil }

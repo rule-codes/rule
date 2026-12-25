@@ -26,6 +26,7 @@
             case reason(Reason)
             case harness(Harness)
             case push(Push)
+            case readmes(Readmes)
             case expectations(Expectations)
             case lintID(LintID)
             case claim(Claim)
@@ -299,6 +300,12 @@
                         map: Self.push
                     )
                     Command::Command.Subcommand.Case(
+                        "readmes",
+                        help: .init(abstract: "Commit each README a sweep generated anew to its repository's main, and say so in the sweep's lines."),
+                        initial: { .init() },
+                        map: Self.readmes
+                    )
+                    Command::Command.Subcommand.Case(
                         "expectations",
                         help: .init(abstract: "Name each test expectation that the commits of a range remove or loosen, and whether each commit's message names it."),
                         initial: { .init() },
@@ -533,6 +540,10 @@
             case .push(var command):
                 try await command.run()
                 self = .push(command)
+
+            case .readmes(var command):
+                try await command.run()
+                self = .readmes(command)
 
             case .expectations(var command):
                 try await command.run()

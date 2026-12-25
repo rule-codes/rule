@@ -72,6 +72,20 @@
             }
         }
 
+        @Test(.timeLimit(.minutes(5)))
+        func `a README that is not the generated one is made anew, and one that holds a person's text or is generated is not`() async throws {
+            let work = try Work()
+            defer { work.remove() }
+            let made = File(File.Path("\(work.root)/readmes/app.md"))
+            _ = try await work.lines()
+            #expect(!made.stat.isFile)
+            let red = try await work.lines(readme: #"{"state":"red","README-GENERATED":1,"README-INTERFACE-STALE":0,"README-NOTICE":0,"README-HANDWRITTEN":0}"#)
+            #expect(Swift.String(red["readme"]?["state"] ?? .null) == "red")
+            #expect(try Rule::Rule.Composition.text(at: made.path) == "# app\n")
+            _ = try await work.lines(readme: #"{"state":"red","README-GENERATED":1,"README-INTERFACE-STALE":0,"README-NOTICE":0,"README-HANDWRITTEN":1}"#)
+            #expect(!made.stat.isFile)
+        }
+
         @Test
         func `the reports' container names its image to the run inside, for the keys`() {
             #expect(Rule.Application.Sweep.Reports(container: "swift:6.4").contained(environment: []).naming)
@@ -106,7 +120,8 @@
         func lines(
             changing changed: Swift.String = "",
             resolving: Swift.Bool = false,
-            deadline: Swift.Int = 600
+            deadline: Swift.Int = 600,
+            readme: Swift.String = #"{"state":"green","README-GENERATED":0,"README-INTERFACE-STALE":0,"README-NOTICE":0}"#
         ) async throws -> [Swift.String: JSON] {
             remove()
             let origin = "\(root)/origin/rule-codes"
@@ -138,7 +153,7 @@
                 "rule",
                 """
                 case "$2" in
-                readme) echo '{"state":"green","README-GENERATED":0,"README-INTERFACE-STALE":0,"README-NOTICE":0}' ;;
+                readme) case "$*" in *--check*) echo '\(readme)' ;; *) echo '# app' ;; esac ;;
                 coverage)
                 \(resolving ? resolution("coverage", scratch: "\"$5\"") : pin("b", in: "."))
                 echo '{"package":"app","state":"green","functions":1,"never executed":0,"lines":1,"lines executed":1,"tests passed":true}' ;;

@@ -1,4 +1,5 @@
 #if Command
+    import Cardinal
     import Git
     import Rule
     import Rule_Composition
@@ -53,6 +54,47 @@
             let check = ["rule", "codes", "readme", "--repository", "stack/a", "--check", "--json"]
             #expect(Rule.Sweep.Reports.readme(rule: "rule", repository: "stack/a", interface: "/w/a.json") == check + ["--interface", "/w/a.json"])
             #expect(Rule.Sweep.Reports.readme(rule: "rule", repository: "stack/a", interface: nil) == check)
+        }
+
+        func readme(_ output: Swift.String, status: Swift.Int = 1) -> Sweep::Sweep.Readme {
+            Rule.Sweep.Checks.readme(name: "a", owner: "stack", sha: sha, status: status, output: output, error: "")
+        }
+
+        @Test func `a README is red only once the generator had its turn, or where it cannot write`() {
+            let output = #"{"state":"red","README-GENERATED":1,"README-INTERFACE-STALE":0,"README-NOTICE":0,"README-HANDWRITTEN":0,"handwritten":null}"#
+            let red = readme(output)
+            #expect(Rule.Sweep.Reports.writes(red, output: output))
+            let pushed = Rule.Sweep.Reports.readme(red, after: .pushed(sha))
+            #expect(pushed.check.state == .notrun)
+            #expect(pushed.check.detail == "the generator wrote the README again, as 000000000; the next sweep judges it")
+            #expect(pushed.findings == nil)
+            #expect(Rule.Sweep.Reports.readme(red, after: .moved("main moved")).check.state == .notrun)
+            let refused = Rule.Sweep.Reports.readme(red, after: .refused("no token"))
+            #expect(refused.check.state == .red)
+            #expect(refused.check.detail == "README-GENERATED 1; the generated README was not taken: no token")
+            #expect(refused.findings?.generated == 1)
+        }
+
+        @Test func `a README with a person's text is red with that text, and is not written`() {
+            let output = #"{"state":"red","README-GENERATED":1,"README-INTERFACE-STALE":0,"README-NOTICE":0,"README-HANDWRITTEN":1,"handwritten":"`## Limits`"}"#
+            let red = readme(output)
+            #expect(red.check.state == .red)
+            #expect(red.check.detail == "README-GENERATED 1; the generator does not write `## Limits`")
+            #expect(!Rule.Sweep.Reports.writes(red, output: output))
+        }
+
+        @Test func `a README without the interface of its head is not measured, and a fork's has nothing to judge`() {
+            let stale = readme(#"{"state":"red","README-GENERATED":0,"README-INTERFACE-STALE":1,"README-NOTICE":0}"#)
+            #expect(stale.check.state == .notrun)
+            #expect(stale.check.detail == Rule.Sweep.Checks.unread)
+            let red = readme(#"{"state":"red","README-GENERATED":1,"README-INTERFACE-STALE":0,"README-NOTICE":0}"#)
+            #expect(Rule.Sweep.Reports.readme(red, read: .notrun) == .init(check: stale.check))
+            #expect(Rule.Sweep.Reports.readme(red, read: .green) == red)
+            let output = #"{"state":"empty","ground":"a fork","README-GENERATED":0,"README-INTERFACE-STALE":0,"README-NOTICE":0}"#
+            let fork = readme(output, status: 0)
+            #expect(fork.check.state == .empty)
+            #expect(fork.check.detail == "a fork")
+            #expect(!Rule.Sweep.Reports.writes(fork, output: output))
         }
 
         @Test func `a command that could not run gives notrun with its first error`() {

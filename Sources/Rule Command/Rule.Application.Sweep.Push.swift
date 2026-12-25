@@ -9,6 +9,7 @@
     import Process
     import Product_Macro
     package import Rule
+    import Rule_Composition
     import Rule_Sweep
 
     extension Rule.Application.Sweep {
@@ -91,8 +92,10 @@
                 let proven = Swift.String(result["sha"])
                 let tool = Swift.String(result["tool"])
                 let owner = heads[name]?.owner ?? Rule.organization
-                let outcome = await self.push(name, owner: owner, proven: proven, tool: tool, work: work, into: checkouts)
-                lines += Rule::Rule.Sweep.Harness.Push.line(name: name, owner: owner, proven: proven, tool: tool, commit: outcome.commit, reason: outcome.reason).serialize() + "\n"
+                let text = message.isEmpty ? "Apply the harness's proven change (rule codes sweep harness --tool \(tool))" : message
+                let change = Change.patch("\(work)/patches/\(name).patch")
+                let outcome = await self.push(name, owner: owner, proven: proven, change: change, message: text, into: checkouts)
+                lines += Rule::Rule.Sweep.Harness.Push.line(name: name, owner: owner, proven: proven, tool: tool, commit: outcome.commit?.description, reason: outcome.reason).serialize() + "\n"
                 table.append("\(outcome.commit == nil ? "left" : "pushed")\t\(owner)/\(name)\t\(outcome.reason)")
             }
             Rule.Application.Sweep.remove(checkouts)
@@ -112,7 +115,7 @@
             "PUSH_TOKEN_" + organization.uppercased().replacing("-", with: "_")
         }
 
-        private func authorize() async {
+        func authorize() async {
             guard site == "https://github.com" else { return }
             for organization in Self.organizations {
                 guard let token = Environment.read(Self.variable(organization)), !token.isEmpty else {
@@ -149,12 +152,11 @@
             _ name: Swift.String,
             owner: Swift.String,
             proven: Swift.String,
-            tool: Swift.String,
-            work: Swift.String,
+            change: Change,
+            message text: Swift.String,
             into checkouts: Swift.String
-        ) async -> (commit: Swift.String?, reason: Swift.String) {
+        ) async -> Rule::Rule.Sweep.Harness.Push.Outcome {
             let address = "\(site)/\(owner)/\(name)"
-            let patch = "\(work)/patches/\(name).patch"
             let client = Git.Client()
             let main: Swift.Result<Swift.String, Rule::Rule.Error>
             do throws(Rule::Rule.Error) {
@@ -168,20 +170,31 @@
                 main = .failure(error)
             }
             let patched: Swift.Bool
-            do { patched = File.System.Stat.exists(at: try Rule.Application.Compose.path(patch)) } catch { patched = false }
+            do { patched = File.System.Stat.exists(at: try Rule.Application.Compose.path(change.file)) } catch { patched = false }
             if case .left(let reason) = Rule::Rule.Sweep.Harness.Push(proven: proven, patched: patched, main: main) {
-                return (nil, reason)
+                if patched, case .success = main { return .moved(reason) }
+                return .refused(reason)
             }
             do throws(Rule::Rule.Error) {
                 try await Rule.Application.Sweep.fetch(name, at: .init(sha: proven, owner: owner), into: checkouts, site: site)
                 let root = try Rule.Application.Compose.path("\(checkouts)/\(name)")
-                let text = message.isEmpty ? "Apply the harness's proven change (rule codes sweep harness --tool \(tool))" : message
-                let file = try Rule.Application.Compose.path(patch)
+                let file = try Rule.Application.Compose.path(change.file)
                 let ref = try Self.main()
-                do throws(Git.Client.Error) {
-                    try client.apply(file, at: root)
-                } catch {
-                    return (nil, "the patch did not apply: \(Self.first(error))")
+                switch change {
+                case .patch:
+                    do throws(Git.Client.Error) {
+                        try client.apply(file, at: root)
+                    } catch {
+                        return .refused("the patch did not apply: \(Self.first(error))")
+                    }
+
+                case .readme:
+                    try Rule.Application.Compose.write(try Rule::Rule.Composition.text(at: file), at: "\(checkouts)/\(name)/README.md")
+                    do throws(Git.Client.Error) {
+                        try client.add(at: root)
+                    } catch {
+                        return .refused("git could not take the README: \(Self.first(error))")
+                    }
                 }
                 let commit: Git.Object.ID
                 do throws(Git.Client.Error) {
@@ -190,11 +203,11 @@
                     commit = try client.commit(message: text, at: root)
                     try client.push(commit, to: address, as: ref, at: root)
                 } catch {
-                    return (nil, "the push was refused: \(Self.first(error))")
+                    return .refused("the push was refused: \(Self.first(error))")
                 }
-                return (commit.description, "pushed to main")
+                return .pushed(commit)
             } catch {
-                return (nil, "\(error)")
+                return .refused("\(error)")
             }
         }
 

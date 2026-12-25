@@ -214,7 +214,7 @@
         }
 
         @Test
-        func `the check finds a different README, and a prose law bullet is no finding`() {
+        func `the check finds a different README, and names a prose law bullet as a person's text`() {
             let existing = """
                 # ietf-rfc-3339
 
@@ -226,7 +226,7 @@
                   statement it ran.
                 - Parsing accepts `t` and `z` in either case.
                 """
-            #expect(Rule.Readme.findings(existing: existing, generated: "# ietf-rfc-3339\n") == [.differs])
+            #expect(Rule.Readme.findings(existing: existing, generated: "# ietf-rfc-3339\n").map(\.code) == ["README-GENERATED", "README-HANDWRITTEN"])
         }
 
         @Test
@@ -882,6 +882,47 @@
             let text = "# iso-8824\n\n" + Self.fenced + "\n\n## Laws\n\n```\n- no law\n## Notice\n```\n\n- `a law`\n"
             #expect(Rule.Readme.Kept.notice.section(in: text) == Self.fenced)
             #expect(Rule.Readme.bullets(in: text) == ["`a law`"])
+        }
+
+        @Test
+        func `nothing the generator writes, and nothing it keeps, is a person's text`() throws {
+            let clashes = ["apple/swift-log Log Logs", "apple/ietf-rfc-3339 Log -", "apple/swift-log Log ours:Logs", "apple/swift-log Log -"]
+            for clash in clashes {
+                let readme = Rule.Readme.render(
+                    repository: "rule-codes/ietf-rfc-3339",
+                    row: .init(
+                        repository: .init(owner: "rule-codes", name: "ietf-rfc-3339"),
+                        kind: "standard",
+                        description: "Use this package when you read timestamps.",
+                        vendor: "Stripe",
+                        later: [.init(document: "RFC 9557", follows: true, reason: "it reads them")]
+                    ),
+                    manifest: .init(Self.manifest),
+                    interface: try .init(json: Self.interface),
+                    contracts: Rule.Readme.contracts(in: [Self.shop, Self.routes]),
+                    laws: Self.laws(in: Self.laws),
+                    clashes: try Rule.Readme.Clash.stated(clash, of: "rule-codes/ietf-rfc-3339"),
+                    existing: "# x\n\n" + Self.leftOut + "\n\n" + Self.fenced + "\n"
+                )
+                #expect(Rule.Readme.Section.allCases.allSatisfy { readme.contains("\n\($0.rawValue)\n") }, "\(readme)")
+                #expect(Rule.Readme.handwritten(in: readme).isEmpty, "\(Rule.Readme.handwritten(in: readme))")
+            }
+            #expect(Rule.Readme.handwritten(in: nil).isEmpty)
+        }
+
+        @Test
+        func `a section, a paragraph, a code block and a remark on an item are a person's text`() {
+            let generated = "# clock\n\nA clock.\n\nLicence: AGPL 3.0 only.\n\n## Products\n\n- `Clock` (library)\n"
+            #expect(Rule.Readme.handwritten(in: generated).isEmpty)
+            #expect(Rule.Readme.handwritten(in: generated + "- `Clock.now()` (static method)\n").isEmpty)
+            #expect(Rule.Readme.handwritten(in: generated + "\n## Limits\n\n- None.\n") == ["## Limits"])
+            #expect(Rule.Readme.handwritten(in: generated.replacing("A clock.", with: "A clock.\n\nIt ticks.")) == ["It ticks."])
+            #expect(Rule.Readme.handwritten(in: generated + "- `Clock Face` (library), which shows it\n") == ["- `Clock Face` (library), which shows it"])
+            #expect(Rule.Readme.handwritten(in: generated + "\n```swift\n- `a`\n```\n") == ["```swift", "- `a`", "```"])
+            #expect(Rule.Readme.handwritten(in: "# clock\n\nA clock.\n") == ["A clock."])
+            let findings = Rule.Readme.findings(existing: generated + "\n## Limits\n", generated: generated)
+            #expect(findings.map(\.code) == ["README-GENERATED", "README-HANDWRITTEN"])
+            #expect(findings.last?.message.contains("`## Limits`") == true)
         }
 
         @Test

@@ -28,33 +28,33 @@
             if let vendor = row?.vendor, !vendor.isEmpty { lines += [unofficial(vendor), ""] }
             if let description = row?.description, !description.isEmpty { lines += [description, ""] }
             if let kind = row?.kind, !kind.isEmpty { lines += ["Class: \(kind).", ""] }
-            func section(_ title: Swift.String, _ items: [Swift.String]) {
+            func section(_ section: Section, _ items: [Swift.String]) {
                 guard !items.isEmpty else { return }
-                lines += ["## \(title)", ""] + items.map { "- \($0)" } + [""]
+                lines += [section.rawValue, ""] + items.map { "- \($0)" } + [""]
             }
             if row?.visibility != "private" { lines += [licence(offer), ""] }
-            section("Install", install(repository: repository, package: name, manifest: manifest))
+            section(.install, install(repository: repository, package: name, manifest: manifest))
             var said: Swift.Set<Clash> = []
             for clash in clashes + carried where said.insert(clash).inserted {
                 lines += beside(clash, repository: repository, package: name, manifest: manifest)
             }
-            section("Products", manifest.products.map { "\(code($0.name)) (\($0.kind))" })
-            section("Traits", manifest.traits.map { code($0) })
-            section("Platforms", manifest.platforms)
+            section(.products, manifest.products.map { "\(code($0.name)) (\($0.kind))" })
+            section(.traits, manifest.traits.map { code($0) })
+            section(.platforms, manifest.platforms)
             if let interface {
                 let modules = interface.modules.map { module in
                     (module.name, module.symbols.filter { listed.contains($0.kind) }.sorted { $0.name < $1.name })
                 }
                 .filter { !$0.1.isEmpty }
                 if !modules.isEmpty {
-                    lines += ["## Interface", ""]
+                    lines += [Section.interface.rawValue, ""]
                     for (module, symbols) in modules {
                         lines += ["### \(module)", ""] + symbols.map { "- \(code($0.name)) (\($0.kind))" } + [""]
                     }
                 }
             }
             if !contracts.isEmpty {
-                lines += ["## Operations", ""]
+                lines += [Section.operations.rawValue, ""]
                 for contract in contracts {
                     lines += ["### \(code(contract.name))", ""]
                     for operation in contract.operations {
@@ -64,8 +64,8 @@
                     lines.append("")
                 }
             }
-            section("Laws", laws.names.map(code))
-            section("Later documents", (row?.later ?? []).map(answer))
+            section(.laws, laws.names.map(code))
+            section(.later, (row?.later ?? []).map(answer))
             for kept in Kept.allCases {
                 if let text = kept.section(in: existing) ?? kept.section(in: earlier) { lines += [text, ""] }
             }
@@ -89,6 +89,8 @@
                 findings.append(.interfaceStale)
             } else if existing != generated {
                 findings.append(.differs)
+                let handwritten = handwritten(in: existing)
+                if !handwritten.isEmpty { findings.append(.handwritten(handwritten)) }
             }
             for kept in Kept.allCases where kept.section(in: existing) == nil && kept.section(in: earlier) != nil {
                 findings.append(.lost(kept))
@@ -103,7 +105,7 @@
             for line in text.split(separator: "\n", omittingEmptySubsequences: false) {
                 if fence.holds(line) { continue }
                 if line.hasPrefix("## ") {
-                    inside = line.trimmingSuffix(while: { $0 == " " }) == "## Laws"
+                    inside = line.trimmingSuffix(while: { $0 == " " }) == Section.laws.rawValue
                     continue
                 }
                 guard inside else { continue }
@@ -125,21 +127,23 @@
             return "Licence: AGPL 3.0 only, or the [commercial licence](\(commercial))\(price)."
         }
 
+        static let vendored: Swift.String = "An unofficial interface for the "
+
         package static func unofficial(_ vendor: Swift.String) -> Swift.String {
-            "An unofficial interface for the \(vendor) API. Not affiliated with \(vendor)."
+            "\(vendored)\(vendor) API. Not affiliated with \(vendor)."
         }
 
         package static func beside(_ clash: Clash, repository: Swift.String, package: Swift.String, manifest: Manifest) -> [Swift.String] {
             guard !clash.shares(packageNameOf: repository) else {
                 let alias = clash.module.map { " and give its \(code($0)) module an alias with `moduleAliases`" } ?? ""
                 return [
-                    "SwiftPM knows a package by the last part of its address, so an app that takes this package, directly or through "
+                    "\(Clash.named), so an app that takes this package, directly or through "
                         + "another, and also wants \(clash.other) must take \(clash.other) as a copy or fork under another name\(alias).",
                     "",
                 ]
             }
             guard let module = clash.module else { return [] }
-            let opening = "Module \(code(module)) here has the same name as the one of \(clash.other)"
+            let opening = "\(Clash.shared)\(code(module)) here has the same name as the one of \(clash.other)"
             func line(_ product: Swift.String, _ package: Swift.String, _ new: Swift.String) -> [Swift.String] {
                 let line = ".product(name: \"\(product)\", package: \"\(package)\", moduleAliases: [\"\(module)\": \"\(new)\"])"
                 return ["\(opening); to use both, write:", "", code(line), ""]

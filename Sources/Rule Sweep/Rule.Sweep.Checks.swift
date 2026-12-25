@@ -153,14 +153,23 @@
             do { checked = try JSON.parse(text) } catch { checked = .null }
             let found: Sweep::Sweep.Readme.Findings?
             do { found = try .init(json: checked) } catch { found = nil }
-            guard status <= 1, let findings = found, let said = Sweep::Sweep.State(rawValue: Swift.String(checked["state"])), said == .green || said == .red else {
+            guard status <= 1, let findings = found, let said = Sweep::Sweep.State(rawValue: Swift.String(checked["state"])), [.green, .red, .empty].contains(said) else {
                 let why = first(error).isEmpty ? "rule codes readme --check ended with \(status)" : first(error)
                 return .init(check: .init(name: name, owner: owner, sha: sha, state: .notrun, detail: why))
             }
+            guard findings.stale == 0 else {
+                return .init(check: .init(name: name, owner: owner, sha: sha, state: .notrun, detail: unread))
+            }
+            guard said != .empty else {
+                return .init(check: .init(name: name, owner: owner, sha: sha, state: .empty, detail: Swift.String(checked["ground"])), findings: findings)
+            }
             let parts = (findings.json.object ?? []).compactMap { code, count in Swift.Int(count).flatMap { $0 > 0 ? "\(code) \($0)" : nil } }
-            let detail = parts.isEmpty ? "the README is the generated one" : parts.joined(separator: ", ")
-            return .init(check: .init(name: name, owner: owner, sha: sha, state: said, detail: detail), findings: findings)
+            let handwritten = Swift.String(checked["handwritten"] as JSON?).map { "; the generator does not write \($0)" } ?? ""
+            let detail = parts.isEmpty ? "the README is the generated one" : parts.joined(separator: ", ") + handwritten
+            return .init(check: .init(name: name, owner: owner, sha: sha, state: said, detail: Swift.String(detail.prefix(300))), findings: findings)
         }
+
+        static let unread = "no interface of this head was read, so its README is not judged"
 
         package static func notrun(
             name: Swift.String,
