@@ -1,6 +1,7 @@
 #if Command
     import Lint
     import Lint_Place
+    import Lint_Rule_Scope
     import Lint_Rule_Test_Support
     import Testing
     import Text
@@ -20,15 +21,17 @@
             Lint.Rule.`test support dependency`.observe(Lint.Source.parsed(from: source, file: "Package.swift"), .warning)
                 .findings
         }
-    }
 
-    extension `Lint.Rule Tests`.`test support dependency Tests`.Unit {
-        @Test
-        func `a Test Support target taking a library product is flagged at the edge`() {
-            let findings = `Lint.Rule Tests`.`test support dependency Tests`.findings(
-                """
+        static let library = ".library(name: \"Glob\", targets: [\"Glob\"])"
+        static let both = library + ", .library(name: \"Glob Test Support\", targets: [\"Glob Test Support\"])"
+
+        static func findings(upstream products: Swift::String, exports: Swift::String) throws -> [Diagnostic.Record] {
+            let folder = try Lint.Source.Fixture.temporary(prefix: "test-support-dependency-tests-")
+            defer { Lint.Source.Fixture.remove(folder) }
+            let manifest = """
                 let package = Package(
                     name: "swift-owner",
+                    dependencies: [.package(url: "https://github.com/swift-foundations/swift-glob", branch: "main")],
                     targets: [
                         .target(name: "Owner"),
                         .target(
@@ -41,10 +44,52 @@
                     ]
                 )
                 """
+            let path = folder + "/owner/Package.swift"
+            let checkout = folder + "/owner/.build/checkouts/swift-glob"
+            try Lint.Source.Fixture.write(manifest, to: path)
+            try Lint.Source.Fixture.write(
+                "let package = Package(name: \"swift-glob\", products: [\(products)], targets: ["
+                    + ".target(name: \"Glob\"), .target(name: \"Glob Test Support\", dependencies: [\"Glob\"])])",
+                to: checkout + "/Package.swift"
+            )
+            try Lint.Source.Fixture.write(exports, to: checkout + "/Sources/Glob Test Support/exports.swift")
+            let parsed = Lint.Source.parsed(
+                from: Lint.Rule.Scope.File.text(at: path) ?? "",
+                file: Lint.Source.Name(path),
+                path: Path::Path(stringLiteral: "Package.swift")
+            )
+            return Lint.Rule.`test support dependency`.observe(parsed, .warning).findings
+        }
+    }
+
+    extension `Lint.Rule Tests`.`test support dependency Tests`.Unit {
+        @Test
+        func `a library product that a Test Support product gives is flagged at the edge`() throws {
+            let findings = try `Lint.Rule Tests`.`test support dependency Tests`.findings(
+                upstream: `Lint.Rule Tests`.`test support dependency Tests`.both,
+                exports: "@_exported public import Glob"
             )
             #expect(findings.count == 1)
-            #expect(findings.first?.location.line == 9)
-            #expect(findings.first?.message.contains("`Glob` of `swift-glob`, which is not a Test Support product") == true)
+            #expect(findings.first?.location.line == 10)
+            #expect(findings.first?.message.contains("take `Glob Test Support` of `swift-glob`") == true)
+        }
+
+        @Test
+        func `a library product of a package without Test Support is clean`() throws {
+            let findings = try `Lint.Rule Tests`.`test support dependency Tests`.findings(
+                upstream: `Lint.Rule Tests`.`test support dependency Tests`.library,
+                exports: ""
+            )
+            #expect(findings.isEmpty)
+        }
+
+        @Test
+        func `a library product whose module no Test Support product re-exports is clean`() throws {
+            let findings = try `Lint.Rule Tests`.`test support dependency Tests`.findings(
+                upstream: `Lint.Rule Tests`.`test support dependency Tests`.both,
+                exports: "public import Glob"
+            )
+            #expect(findings.isEmpty)
         }
 
         @Test

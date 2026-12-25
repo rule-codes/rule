@@ -684,8 +684,9 @@
 
     extension Lint.Rule {
         public static let `test support dependency` = Lint.Rule(.`test support dependency`) { source, severity in
-            Lint.Rule.observation(manifest: source, severity: severity, definition: .`test support dependency`) {
-                manifestTestSupportDependencySites($0)
+            let root = manifestPackageRoot(source)
+            return Lint.Rule.observation(manifest: source, severity: severity, definition: .`test support dependency`) {
+                manifestTestSupportDependencySites($0, root: root)
             }
         }
     }
@@ -698,8 +699,16 @@
         target.kind == .executable && (target.name == "Embedded Tests" || target.name.hasSuffix(" Embedded Tests"))
     }
 
+    internal func manifestCheckout(of dependency: Manifest.Graph.Dependency, root: Swift::String) -> Swift::String? {
+        let checkouts =
+            dependency.path.map { [root + "/" + $0] }
+            ?? [root + "/../" + dependency.identity, root + "/.build/checkouts/" + dependency.identity]
+        return checkouts.first { Lint.Rule.Scope.File.isFile($0 + "/Package.swift") }
+    }
+
     internal func manifestTestSupportDependencySites(
-        _ graph: Manifest.Graph
+        _ graph: Manifest.Graph,
+        root: Swift::String?
     ) -> [Lint.Rule.Site] {
         var sites: [Lint.Rule.Site] = []
         for target in graph.targets where target.kind != .test && !manifestIsEmbeddedTests(target) {
@@ -718,12 +727,13 @@
 
                 case .product(let name, let package):
                     if support, !manifestIsTestSupport(name) {
+                        guard let root, let offered = graph.support(giving: name, of: package, root: root)
+                        else { continue }
                         sites.append(
                             Lint.Rule.Site(
                                 at: edge.position,
                                 here: "`\(target.name)` depends on `\(name)` of `\(package)`, which is not a Test "
-                                    + "Support product; take what it needs through `\(package)`'s Test Support, or "
-                                    + "leave it to the tests."
+                                    + "Support product; take `\(offered)` of `\(package)`, which gives its module."
                             )
                         )
                     } else if !support, manifestIsTestSupport(name) {
@@ -772,10 +782,7 @@
     ) -> [Lint.Rule.Site] {
         var sites: [Lint.Rule.Site] = []
         for dependency in graph.dependencies {
-            let checkouts =
-                dependency.path.map { [root + "/" + $0] }
-                ?? [root + "/../" + dependency.identity, root + "/.build/checkouts/" + dependency.identity]
-            guard let checkout = checkouts.first(where: { Lint.Rule.Scope.File.isFile($0 + "/Package.swift") }),
+            guard let checkout = manifestCheckout(of: dependency, root: root),
                 let upstream = ManifestPackageSources.graph(root: checkout)
             else { continue }
             var judged: Swift::Set<Swift::String> = []

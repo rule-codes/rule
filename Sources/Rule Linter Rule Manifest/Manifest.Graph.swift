@@ -1,6 +1,10 @@
 #if Command
+    internal import File_System
     internal import Lint
+    internal import Lint_Place
+    internal import Lint_Rule_Scope
     package import Package
+    internal import SwiftParser
     package import SwiftSyntax
 
     extension Manifest {
@@ -103,6 +107,42 @@
                 if members.contains(name) { group.formUnion(members) }
             }
             return group
+        }
+    }
+
+    extension Manifest.Graph {
+        package func support(giving product: Swift::String, of package: Swift::String, root: Swift::String) -> Swift::String? {
+            let named = dependencies.first { package.lowercased() == $0.identity || package.lowercased() == $0.name }
+            guard let named, let checkout = manifestCheckout(of: named, root: root),
+                let upstream = ManifestPackageSources.graph(root: checkout),
+                let asked = upstream.products.first(where: { $0.name == product }), !asked.targets.isEmpty
+            else { return nil }
+            let modules = Swift::Set(asked.targets.map { Package::Package.Module(of: $0).name })
+            return upstream.products.first {
+                manifestIsTestSupport($0.name) && modules.isSubset(of: upstream.given(by: $0.targets, checkout: checkout))
+            }?.name
+        }
+
+        private func given(by members: [Swift::String], checkout: Swift::String) -> Swift::Set<Swift::String> {
+            let owners = Swift::Dictionary(targets.map { (Package::Package.Module(of: $0.name).name, $0) }) { first, _ in first }
+            var given: Swift::Set<Swift::String> = []
+            var stack = members.map { Package::Package.Module(of: $0).name }
+            while let module = stack.popLast() {
+                guard given.insert(module).inserted, let target = owners[module] else { continue }
+                let directory: File.Directory
+                do { directory = try File.Directory(validating: checkout + "/" + target.directory) } catch { continue }
+                for path in Lint.Rule.Scope.File.sources(under: directory) {
+                    let file = Swift::String(path.map { $0 == "\\" ? "/" : $0 })
+                    guard let text = Lint.Rule.Scope.File.text(at: file) else { continue }
+                    stack += Lint.Syntax.collect(ImportDeclSyntax.self, in: Parser.parse(source: text)).filter { node in
+                        node.importKindSpecifier == nil
+                            && node.attributes.contains {
+                                $0.as(AttributeSyntax.self)?.attributeName.trimmedDescription == "_exported"
+                            }
+                    }.compactMap { $0.path.first?.name.text }
+                }
+            }
+            return given
         }
     }
 #endif
