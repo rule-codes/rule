@@ -196,7 +196,9 @@
                 if character == ")" { depth -= 1 }
             }
             let effects = own.firstRange(of: "->").map { own[..<$0.lowerBound] } ?? own[...]
-            return effects.split { !$0.isLetter }.contains("async")
+            var words = effects.split { !$0.isLetter }
+            if let function = words.firstIndex(of: "func"), function + 1 < words.count { words.remove(at: function + 1) }
+            return words.contains("async")
         }
 
         static func undiagnosed(_ declaration: Swift.String) -> Swift.String {

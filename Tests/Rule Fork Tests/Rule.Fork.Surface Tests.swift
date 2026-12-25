@@ -197,6 +197,7 @@
                 "func use(_ body: @Sendable (Int) async throws -> Int) throws",
                 "func use(_ body: (Int, () async -> Int) async -> Int) -> Int",
                 "func make() -> () async -> Int",
+                "static func async(onQueue queue: Queue) -> Scheduler",
             ] {
                 let plain = [Self.graph([Self.function(declaration)])]
                 #expect(Surface.gaps(upstream: plain, fork: plain, sides: Self.mixed).isEmpty)
