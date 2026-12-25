@@ -56,7 +56,10 @@
                     logs in the work directory. An error in the fork's own files stops the command. The fork's README \
                     lists its accepted differences under a heading `## What differs from …`, one item each, that \
                     starts with the gap's kind and its subject in code: "- test `Suite.name`: reason" (a target's \
-                    name, a test file or its directory, a test or its suite; `run` with any subject). A gap that an \
+                    name, a test file or its directory, a test or its suite; `run` with any subject). An item whose subject \
+                    is followed by "on Linux", "on macOS" or "on Windows", as in "- test `Suite.name` on Linux: reason", \
+                    holds on that platform alone, for a test that fails only there: on another it accepts no gap and is \
+                    no finding. A gap that an \
                     item lists is written with `listed`; an item of these kinds without a gap is a finding of kind \
                     `listed`; an item of no gap kind is written as `unchecked`. An input that the fork still sends to the \
                     upstream's engine, or to a framework the upstream used, because a rule.codes package cannot take it yet, \

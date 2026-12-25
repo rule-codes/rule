@@ -62,7 +62,9 @@
 
         package var message: Swift.String {
             guard let kind else { return "README line \(line): not checked: \(text)" }
-            return "README line \(line): the README lists \(kind.rawValue) `\(subject)`, and the tool finds no such gap"
+            var place = ""
+            if let platform { place = " on \(platform.rawValue)" }
+            return "README line \(line): the README lists \(kind.rawValue) `\(subject)`\(place), and the tool finds no such gap"
         }
 
         package func json(of subject: Rule.Fork.Oracle.Subject) -> JSON {

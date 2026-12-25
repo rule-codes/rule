@@ -91,6 +91,20 @@
             #expect(accepted.review([gap], on: .macOS).unlisted == [gap])
         }
 
+        @Test func `an oracle item is judged on the platform it names, and one without a platform on every platform`() {
+            let accepted = Accepted(readme: "## What differs from it\n\n- test `ATests.testLinux` on Linux\n- test `ATests.testBoth`\n")
+            let there = Oracle.Gap(kind: .test, symbol: "ATests.testLinux", message: "")
+            let everywhere = Oracle.Gap(kind: .test, symbol: "ATests.testBoth", message: "")
+            #expect(accepted.review([there, everywhere], on: .linux).accepted == [there, everywhere])
+            #expect(accepted.review([Oracle.Gap](), on: .linux).stale.map(\.subject) == ["ATests.testLinux", "ATests.testBoth"])
+            #expect(accepted.review([Oracle.Gap](), on: .macOS).stale.map(\.subject) == ["ATests.testBoth"])
+            #expect(accepted.review([there, everywhere], on: .macOS).unlisted == [there])
+            #expect(
+                accepted.review([Oracle.Gap](), on: .linux).stale.first?.message
+                    == "README line 3: the README lists test `ATests.testLinux` on Linux, and the tool finds no such gap"
+            )
+        }
+
         @Test func `a surface gap is listed by its symbol with or without its module, and only by its own kind`() {
             let accepted = Accepted(readme: "## What differs from it\n\n- missing `Box.Box.value`\n- added `Box.value`\n")
             let gap = Surface.Gap(kind: .missing, module: "Box", symbol: "Box.value", message: "")
