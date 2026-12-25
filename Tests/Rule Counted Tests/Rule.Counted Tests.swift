@@ -1144,6 +1144,18 @@
         }
 
         @Test
+        func `a record name written as two literals joined by plus is one name`() {
+            let text = """
+                Self.record(
+                    "Kit.matrix(a: Int, "
+                        + "b: Int)",
+                    expected: 0
+                ) {}
+                """
+            #expect(Rule.Counted.recorded(in: text) == ["Kit.matrix(a: Int, b: Int)"])
+        }
+
+        @Test
         func `the record of another receiver is no counted call`() {
             let text = """
                 extension Allocations {

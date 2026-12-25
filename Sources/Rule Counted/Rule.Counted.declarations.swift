@@ -109,13 +109,23 @@
             while let start = rest.firstRange(of: "record(") {
                 let before = text[..<start.lowerBound]
                 rest = rest[start.upperBound...].drop { $0.isWhitespace }
-                guard Self.counts(receiver: before), rest.first == "\"" else { continue }
-                rest = rest.dropFirst()
-                guard let end = rest.firstIndex(of: "\"") else { break }
-                names.insert(Swift.String(rest[..<end]))
-                rest = rest[end...]
+                guard Self.counts(receiver: before), var name = Self.literal(&rest) else { continue }
+                while rest.drop(while: \.isWhitespace).first == "+" {
+                    rest = rest.drop(while: \.isWhitespace).dropFirst().drop(while: \.isWhitespace)
+                    guard let more = Self.literal(&rest) else { break }
+                    name += more
+                }
+                names.insert(name)
             }
             return names
+        }
+
+        static func literal(_ rest: inout Swift.Substring) -> Swift.String? {
+            guard rest.first == "\"" else { return nil }
+            let body = rest.dropFirst()
+            guard let end = body.firstIndex(of: "\"") else { return nil }
+            rest = body[body.index(after: end)...]
+            return Swift.String(body[..<end])
         }
 
         static func counts(receiver before: Swift.Substring) -> Swift.Bool {
