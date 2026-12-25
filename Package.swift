@@ -828,6 +828,7 @@ let package = Package(
                 .target(name: "Rule Waiver"),
                 .product(name: "Compiler", package: "compiler", condition: .when(traits: ["Command"])),
                 .product(name: "Compiler Symbol Graph", package: "compiler-symbol-graph", condition: .when(traits: ["Command"])),
+                .product(name: "Path", package: "path", condition: .when(traits: ["Command"])),
                 .target(name: "Rule"),
                 .target(name: "Rule Rename"),
                 .target(name: "Rule Repository Policy"),
