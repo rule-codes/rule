@@ -5,6 +5,8 @@
     import Path
     public import Rule
 
+    import struct Swift.String
+
     extension Rule.Repository.Policy {
         public struct Manifest: Sendable, Equatable {
             public let documents: [Document]
