@@ -132,10 +132,31 @@
             #expect(Harness.found(in: manifest("", ".target(name: \"Benchmark\"), .executableTarget(name: \"tool\")")) == nil)
         }
 
+        @Test(arguments: [
+            ("platforms: [.macOS(.v14)], x", "platforms: [.macOS(\"15.0\")], x"),
+            ("platforms: [.iOS(.v13), .macOS(\"13.3\")]", "platforms: [.iOS(.v13), .macOS(\"15.0\")]"),
+            ("name: \"a\"", "name: \"a\""),
+        ])
+        func `a benchmark package asks for the macOS that package-benchmark needs`(manifest: Swift.String, raised: Swift.String) {
+            #expect(Harness.raised(manifest) == raised)
+        }
+
         @Test
         func `only the tasks on a type that the original declares are measured`() {
             let listed = "Deque<Int> append\nstd::vector push_back\nArray<Int> append\nBitSet insert\n"
             #expect(Harness.tasks(listed, of: ["public struct Deque<Element> {}", "struct BitSet: Sendable {}", "extension Array {}"]) == ["Deque<Int> append", "BitSet insert"])
+        }
+
+        @Test
+        func `instructions are counted of the slowest task first, and of each task census holds a count of`() {
+            let held = JSON.object([
+                ("measures", .array([.object([("suite", "known"), ("metric", "instructions"), ("platform", "linux"), ("load", "benchmarks"), ("reached", 1_000)])]))
+            ])
+            let measures = [
+                Self.measure("known", .wall, from: 10, to: 9), Self.measure("near", .wall, from: 10, to: 12), Self.measure("slow", .wall, from: 10, to: 20),
+                Self.measure("slowest", .wall, from: 10, to: 90), Self.measure("many", from: 1, to: 9),
+            ]
+            #expect(Measure.slower(measures, known: .init(comparison: held, on: "linux", under: .benchmarks)) == ["slowest", "slow", "known"])
         }
 
         @Test
@@ -153,7 +174,7 @@
             #expect(suites == [.init(name: "A_Tests.Coding", library: .xctest), .init(name: "A_Tests.Suite", library: .testing), .init(name: "A_Tests", library: .testing)])
             #expect(suites.map(\.module) == ["A_Tests", "A_Tests", "A_Tests"])
             #expect(suites[1].pattern == "^A_Tests\\.Suite/")
-            #expect(suites[2].pattern == "^A_Tests\\.[^/]*$")
+            #expect(suites[2].pattern == "^A_Tests\\.[^/]+\\(")
         }
     }
 #endif

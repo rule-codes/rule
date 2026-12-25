@@ -1,6 +1,7 @@
 #if Command
     package import Command
     import Console
+    import DWARF
     import File_System
     import JSON
     import Object_Code
@@ -114,7 +115,11 @@
             } catch {
                 throw .filesystem("cannot read the object files: \(error)")
             }
-            let owners = graph.functions.map { Rule.Application.Allocations.package(of: $0.object) }
+            let built = try Rule.Application.Allocations.built(at: root, objects: objects.map(\.label))
+            let owners = graph.functions.map { function in
+                let folder = Rule.Application.Allocations.package(of: function.object)
+                return folder == built ? package : folder
+            }
             var counts: [Swift.String: Count] = [:]
             var entries: [Entry] = []
             for (index, verdict) in `Object Code`.Hidden.verdicts(of: graph).enumerated()
@@ -213,9 +218,9 @@
             )
         }
 
-        static func relative(_ file: Swift.String) -> Swift.String {
-            guard let range = file.ranges(of: "/Sources/").last else { return file }
-            return "Sources/" + file[range.upperBound...]
+        static func relative(_ file: DWARF.Line.Path) -> Swift.String {
+            guard let range = file.text.ranges(of: "/Sources/").last else { return file.text }
+            return "Sources/" + file.text[range.upperBound...]
         }
     }
 #endif

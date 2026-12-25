@@ -23,6 +23,15 @@
             return (collections ? .collections : .plain, named.map(\.name))
         }
 
+        package static func raised(_ manifest: Swift.String) -> Swift.String {
+            guard let found = manifest.firstRange(of: ".macOS("), let end = manifest[found.upperBound...].firstIndex(of: ")") else { return manifest }
+            var level = end
+            if manifest[found.upperBound..<end].contains("("), let outer = manifest[manifest.index(after: end)...].firstIndex(of: ")") { level = outer }
+            return manifest[..<found.upperBound] + "\"\(Self.floor)\"" + manifest[level...]
+        }
+
+        static let floor = "15.0"
+
         package static func tasks(_ listed: Swift.String, of sources: [Swift.String]) -> [Swift.String] {
             var declared: Swift.Set<Swift.String> = []
             for source in sources {

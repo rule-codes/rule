@@ -1,5 +1,6 @@
 #if Command
     import Command
+    import DWARF
     import Object_Code
     import Rule
     import Testing

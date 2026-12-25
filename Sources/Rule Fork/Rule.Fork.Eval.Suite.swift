@@ -19,7 +19,7 @@
         package var floor: Swift.String { "\(module) \(library.rawValue)" }
 
         package var pattern: Swift.String {
-            if name == module { return "^\(name)\\.[^/]*$" }
+            if name == module { return "^\(name)\\.[^/]+\\(" }
             let escaped = name.map { $0.isLetter || $0.isNumber || $0 == "_" ? Swift.String($0) : "\\\($0)" }.joined()
             return "^\(escaped)/"
         }

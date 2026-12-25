@@ -72,6 +72,25 @@
         }
 
         @Test
+        func `a nested type keeps what the extension around it states`() {
+            let source = """
+                public struct Grid<let Rows: Int> {}
+
+                extension Grid where Rows == 4 {
+                    public struct Rigid {
+                        public init() {}
+                    }
+                }
+
+                extension Grid.Rigid {
+                    public static var still: Int { 0 }
+                }
+                """
+            let plan = Rule.Counted.plan(Rule.Counted.declarations(in: source), types: Rule.Counted.types(in: source))
+            #expect(plan.calls.map(\.expression).contains("Grid<4>.Rigid.still"))
+        }
+
+        @Test
         func `public members are read, and hidden ones left out`() {
             let spelled = Rule.Counted.declarations(in: Self.source).map(\.spelled)
             #expect(spelled.contains("Kit.Box.init(size:mode:)"))
@@ -1119,6 +1138,34 @@
                 extension Allocations {
                     @Test func `a`() { Self.record("Kit.run(_:)", expected: 0) { Benchmark.consume(1) } }
                     @Test func `b`() { Self.record("Kit.size", expected: 1) { Benchmark.consume(2) } }
+                }
+                """
+            #expect(Rule.Counted.recorded(in: text) == ["Kit.run(_:)", "Kit.size"])
+        }
+
+        @Test
+        func `a record name written as two literals joined by plus is one name`() {
+            let text = """
+                Self.record(
+                    "Kit.matrix(a: Int, "
+                        + "b: Int)",
+                    expected: 0
+                ) {}
+                """
+            #expect(Rule.Counted.recorded(in: text) == ["Kit.matrix(a: Int, b: Int)"])
+        }
+
+        @Test
+        func `the record of another receiver is no counted call`() {
+            let text = """
+                extension Allocations {
+                    @Test func `a`() {
+                        Issue.record("decoding failed")
+                        Testing::Issue.record("the service did not fail")
+                        timing.record("blur", seconds: 1)
+                        Allocations.record("Kit.run(_:)", expected: 0) {}
+                        record("Kit.size", expected: 1) {}
+                    }
                 }
                 """
             #expect(Rule.Counted.recorded(in: text) == ["Kit.run(_:)", "Kit.size"])

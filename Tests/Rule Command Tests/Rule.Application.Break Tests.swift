@@ -3,6 +3,7 @@
         import Rule
         import Rule_Break
         import Rule_Coverage
+        import Rule_Limits
         import Testing
 
         @testable import Rule_Command
@@ -64,6 +65,7 @@
                 """
 
             static let tests = """
+                import Foundation
                 import Shapes
                 import Testing
                 @Suite struct `Side Tests` {
@@ -86,6 +88,7 @@
                     }
                     @Test func picked() { #expect(Side.picked(3) == 3) }
                     @Test func start() { #expect(Side.same(.init(-1), .left(-1)) && Side.same(.init(0), .right(0))) }
+                    @Test func unsteady() { #expect(ProcessInfo.processInfo.environment["RULE_BREAK"] == nil || Bool.random()) }
                     #if DEBUG
                         @Test func halved() { #expect(Side.halved(4) == 2) }
                     #endif
@@ -93,7 +96,7 @@
                 """
 
             @Test(.timeLimit(.minutes(5)))
-            func `the gap and the tight spot are found, a tested refusal and what only a debug build tests are not reported, and a break the compiler refuses is dropped`() async throws {
+            func `only a real gap is reported: not what the compiler refuses, what only a debug build tests, or what a random failure hides`() async throws {
                 let root = "\(try Rule.Application.Test.Required.here(json: false).root)/.build/break tests/shapes"
                 Rule.Application.Sweep.remove(root)
                 for directory in ["Sources/Shapes", "Tests/Shapes Tests"] { try Rule.Application.Compose.make("\(root)/\(directory)") }
@@ -112,6 +115,7 @@
                 #expect(outcome.noticed == 10)
                 #expect(outcome.debug.noticed == 1)
                 #expect(outcome.debug.builds == 1)
+                #expect(outcome.unsteady.map { "\($0.0.name) \($0.1)" } == ["unsteady() release", "unsteady() debug"])
             }
 
             @Test func `a run that a limit ended is stopped, and any other failure has noticed the break`() {
