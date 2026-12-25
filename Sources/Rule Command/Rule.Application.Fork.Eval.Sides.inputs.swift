@@ -11,6 +11,7 @@
         func input(_ counter: Counter) async throws(Rule::Rule.Error) -> Found {
             let folder = "\(fork)/\(Rule::Rule.Fork.Input.folder)"
             guard Rule.CI.Command.text(atPath: "\(folder)/main.swift") != nil else { return Found() }
+            _ = try await Side.adapt(original, with: folder, until: counter.end)
             let (before, after) = (try await self.built(original, folder, "original", counter), try await self.built(fork, folder, "fork", counter))
             let theirs = try await before.answers(from: 0, count: Self.inputs).get()
             let ours = try await after.answers(from: 0, count: Self.inputs).get()

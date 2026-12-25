@@ -50,6 +50,10 @@
                     gave something before it threw, it throws `Refusal(given: [first, second], error: error)`. `waited { await … }` runs \
                     asynchronous work. Take valid and broken inputs, the edges of each number and text, and each option of the API.
 
+                    Where the original does not compile on a platform, the folder also holds `original-linux.patch` (or \
+                    `original-macos.patch`, `original-windows.patch`), which `git apply` puts on the original there before the \
+                    build. It changes only what the compiler needs, and nothing the original does.
+
                     How it compares. Input number n is the same on both sides and on each system. A difference is another text, a \
                     refusal on one side alone, or an end of the process, also by an input that takes longer than 20 seconds. The \
                     rest of the inputs still runs.
@@ -159,6 +163,9 @@
             try await Rule.Application.Compose.blocking { () throws(Rule::Rule.Error) in
                 try Rule.Application.Compose.make("\(work)/upstream")
                 try Rule.Application.Fork.clone(subject.upstream, at: subject.matches, to: "\(work)/upstream/\(name)")
+            }
+            if try await Side.adapt("\(work)/upstream/\(name)", with: folder, until: end) {
+                print("rule codes fork input: the original takes \(Side.patch) first")
             }
             try await Side.lay("\(work)/upstream/\(name)", with: folder, into: "\(work)/original")
             try await Side.lay(checkout, with: folder, into: "\(work)/fork")

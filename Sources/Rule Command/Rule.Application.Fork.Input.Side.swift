@@ -25,6 +25,24 @@
 
         static let environment = ["SWIFT_BACKTRACE=enable=no", "SWIFT_DETERMINISTIC_HASHING=1"]
 
+        #if os(Linux)
+            static let patch = "original-linux.patch"
+        #elseif os(Windows)
+            static let patch = "original-windows.patch"
+        #else
+            static let patch = "original-macos.patch"
+        #endif
+
+        static func adapt(_ original: Swift.String, with folder: Swift.String, until end: Swift.ContinuousClock.Instant) async throws(Rule::Rule.Error) -> Swift.Bool {
+            guard let text = Rule.CI.Command.text(atPath: "\(folder)/\(Self.patch)") else { return false }
+            let name = ".rule-\(Self.patch)"
+            try Rule.Application.Compose.write(text, at: "\(original)/\(name)")
+            defer { Rule.Application.Sweep.remove("\(original)/\(name)") }
+            let applied = try await Rule.Application.Sweep.step(["git", "apply", name], in: original, until: end)
+            guard applied.code == 0 else { throw .process("\(Self.patch) does not apply to the original: \(applied.err.prefix(400))") }
+            return true
+        }
+
         static func lay(_ package: Swift.String, with folder: Swift.String, into directory: Swift.String) async throws(Rule::Rule.Error) {
             let member = try Rule::Rule.Composition.Member(checkout: File.Directory(try Rule.Application.Compose.path(package)))
             let products = member.manifest.products.filter { product in
@@ -33,6 +51,7 @@
             }
             let identity = package.split(separator: "/").last.map(Swift.String.init) ?? package
             try await Rule.Application.Conformances.copy(folder, to: "\(directory)/Sources", build: ".build")
+            for platform in ["linux", "macos", "windows"] { Rule.Application.Sweep.remove("\(directory)/Sources/original-\(platform).patch") }
             try Rule.Application.Compose.write(Program.source + "\n", at: "\(directory)/Sources/\(Program.support)")
             try Rule.Application.Compose.write(
                 Program.manifest(of: package, named: identity, products: products.map { "\($0.name)" }),

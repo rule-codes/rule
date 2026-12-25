@@ -75,6 +75,25 @@
             #expect(again == gaps)
         }
 
+        @Test func `a patch of the platform changes the original, and one that does not apply is refused`() async throws {
+            let work = try Rule.Application.Fork.work("", tool: "input-patch-test", for: "a/Box")
+            defer { Rule.Application.Sweep.remove(work) }
+            try Rule.Application.Compose.make("\(work)/folder")
+            try Rule.Application.Compose.make("\(work)/original")
+            try Rule.Application.Compose.write("one\n", at: "\(work)/original/Box.swift")
+            let end = Swift.ContinuousClock.now.advanced(by: .seconds(60))
+            #expect(try await !Side.adapt("\(work)/original", with: "\(work)/folder", until: end))
+            try Rule.Application.Compose.write(
+                "--- a/Box.swift\n+++ b/Box.swift\n@@ -1 +1 @@\n-one\n+two\n",
+                at: "\(work)/folder/\(Side.patch)"
+            )
+            #expect(try await Side.adapt("\(work)/original", with: "\(work)/folder", until: end))
+            #expect(Rule.CI.Command.text(atPath: "\(work)/original/Box.swift") == "two\n")
+            await #expect(throws: Rule::Rule.Error.self) {
+                try await Side.adapt("\(work)/original", with: "\(work)/folder", until: end)
+            }
+        }
+
         @Test func `two answers are shown from shortly before their first difference`() {
             let lead = Swift.String(repeating: "a", count: 100)
             let shown = Input.differing(lead + "b", lead + "c")
