@@ -5,8 +5,6 @@
     import Rule
 
     extension Rule.Source.Policy {
-        /// The transitional SwiftLint policy retained until its final invariant
-        /// transfers to swift-linter.
         internal static let swiftLintConfiguration = #"""
             # Tier 1 — rule.codes ecosystem-wide canonical SwiftLint configuration.
             #
@@ -85,6 +83,9 @@
               - prefer_self_in_static_references
               # function_parameter_count: removed from the profile (Coen, 2026-10-27).
               - function_parameter_count
+              # block_based_kvo: the block API takes a Swift key path, so an observer of a key known
+              # only at run time (a UserDefaults name) must override `observeValue`.
+              - block_based_kvo
 
             opt_in_rules:
               - explicit_init

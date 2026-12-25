@@ -452,7 +452,6 @@
         internal static let swiftLintRuleTokens: [Swift.String] = [
             "attribute_name_spacing",
             "blanket_disable_command",
-            "block_based_kvo",
             "class_delegate_protocol",
             "closing_brace",
             "closure_spacing",
