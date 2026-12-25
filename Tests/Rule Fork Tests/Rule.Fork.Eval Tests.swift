@@ -85,6 +85,14 @@
         }
 
         @Test
+        func `a side with nothing above what a run of no test costs is no measure`() {
+            let before = ["idle": Amounts([.allocations: 0, .cpu: 0, .wall: 0]), "short": Amounts([.allocations: 7, .instructions: 0, .cpu: 0, .wall: 5])]
+            let after = ["idle": Amounts([.allocations: 9, .cpu: 4, .wall: 3]), "short": Amounts([.allocations: 6, .instructions: 8, .cpu: 2, .wall: 4])]
+            #expect(Measure.all(before: before, after: after) == [Self.measure("short", from: 7, to: 6), Self.measure("short", .wall, from: 5, to: 4)])
+            #expect(Measure.all(before: ["none": Amounts([.allocations: 0, .cpu: 3])], after: ["none": Amounts([.allocations: 0, .cpu: 2])]).map(\.metric) == [.allocations, .cpu])
+        }
+
+        @Test
         func `the counts of every process of a run are added, less what a run of nothing costs`() throws {
             let run = "{\"allocations\":50,\"instructions\":0,\"cpu\":9,\"wall\":8}\nnoise\n{\"allocations\":30,\"instructions\":0,\"cpu\":1,\"wall\":2}\n"
             let amounts = try #require(Amounts(probe: run))

@@ -45,7 +45,7 @@
             before.keys.sorted().flatMap { suite -> [Rule.Fork.Eval.Measure] in
                 guard let first = before[suite], let last = after[suite] else { return [] }
                 return Rule.Fork.Eval.Metric.allCases.compactMap { metric in
-                    guard let before = first.values[metric], let after = last.values[metric] else { return nil }
+                    guard let before = first.measured(metric), let after = last.measured(metric) else { return nil }
                     return .init(suite: suite, metric: metric, before: before, after: after)
                 }
             }

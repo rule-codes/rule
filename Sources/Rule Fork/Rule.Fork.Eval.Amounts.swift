@@ -57,6 +57,12 @@
             .min()
         }
 
+        package func measured(_ metric: Rule.Fork.Eval.Metric) -> Swift.Int? {
+            guard let value = values[metric] else { return nil }
+            guard value == 0 else { return value }
+            return metric == .allocations && values[.cpu] != 0 ? value : nil
+        }
+
         package func least(_ other: Self) -> Self {
             .init(values.merging(other.values, uniquingKeysWith: Swift.min))
         }
