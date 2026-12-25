@@ -58,6 +58,7 @@
         ]
 
         package static let text: Swift::Set<Swift::String> = [
+            "ContentDisposition.filename",
             "Diagnostic.File.filename",
             "ISO.`9945`.Kernel.Socket.Address.Info.List.host",
             "WHATWG.HTML.Download.Attribute.filename",

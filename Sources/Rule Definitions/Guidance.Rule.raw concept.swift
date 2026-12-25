@@ -101,6 +101,11 @@
                             + "extension MCP.Server {\n    public init(version: String) {}\n}"
                     ),
                     .passes(
+                        "the filename a content disposition suggests",
+                        at: "Sources/Ledger/Disposition.swift",
+                        "struct ContentDisposition {\n    var filename: String? { nil }\n}"
+                    ),
+                    .passes(
                         "a file as an engine names it",
                         at: "Sources/Ledger/Evidence.swift",
                         "extension Rule.Source.Repair {\n    package struct Evidence {\n        package let file: Swift.String\n"
