@@ -71,8 +71,8 @@
                     names each such item. The issue is an open one of a rule.codes package, as owner/name#number or its URL; \
                     an item without one is a finding. The exit status is 0 \
                     when every gap that is missing, different, relationship or spi is listed, every listed item has a gap \
-                    and every fallback names its open issue, 1 otherwise, 2 when a fork could not be compared. Where census \
-                    states that the original does not compile on this platform, and it does not compile here, nothing is \
+                    and every fallback names its open issue, 1 otherwise, 2 when a fork could not be compared. Where \
+                    the original does not compile on this platform, and census does not state that it does, nothing is \
                     compared, the output says so, and only the fallbacks can fail the command.
                     """
             )
@@ -177,10 +177,9 @@
             do throws(Rule::Rule.Error) {
                 theirs = try await graphs(of: clone, named: "upstream", side: sides.upstream, logs: logs)
             } catch {
-                let log = "\(logs)/original.log"
-                guard let uncompiled = try await Rule.Application.Fork.uncompiled(clone, of: subject.repository, matching: subject.matches, comparison: "", log: log) else {
-                    throw error
-                }
+                guard !(await Rule.Application.Fork.compiles(subject.repository, matching: subject.matches, comparison: "")),
+                    let uncompiled = try await Rule.Application.Fork.uncompiled(clone, log: "\(logs)/original.log")
+                else { throw error }
                 return try await uncompared(subject, of: checkout, work: work, reason: uncompiled)
             }
             let ours = try await graphs(of: package, named: "fork", side: sides.fork, logs: logs)

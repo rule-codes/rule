@@ -36,7 +36,7 @@
             return detail.isEmpty ? note : "\(detail); \(note)"
         }
 
-        static func stated(by line: Swift.Substring) -> (test: Swift.String, message: Swift.Substring)? {
+        package static func stated(by line: Swift.Substring) -> (test: Swift.String, message: Swift.Substring)? {
             guard let error = line.firstRange(of: ": error: ") else { return nil }
             let rest = line[error.upperBound...]
             guard let colon = rest.firstRange(of: " : ") else { return nil }

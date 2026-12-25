@@ -21,21 +21,17 @@
             return comparison
         }
 
-        static func uncompiled(
-            _ clone: Swift.String,
-            of repository: Swift.String,
-            matching version: Swift.String,
-            comparison path: Swift.String,
-            log: Swift.String
-        ) async throws(Rule::Rule.Error) -> Swift.String? {
-            let comparison: JSON
+        static func compiles(_ repository: Swift.String, matching version: Swift.String, comparison path: Swift.String) async -> Swift.Bool {
             do throws(Rule::Rule.Error) {
-                comparison = try await Self.comparison(of: repository, matching: version, at: path)
+                let comparison = try await Self.comparison(of: repository, matching: version, at: path)
+                return Rule::Rule.Fork.Oracle.Original.compiles(in: comparison, on: Rule.Application.Compose.platformName)
             } catch {
-                print("rule codes fork: \(error); the original is taken to compile here")
-                return nil
+                print("rule codes fork: \(error); whether the original compiles is seen here")
+                return false
             }
-            guard Rule::Rule.Fork.Oracle.Original.stopped(comparison, on: Rule.Application.Compose.platformName) else { return nil }
+        }
+
+        static func uncompiled(_ clone: Swift.String, log: Swift.String) async throws(Rule::Rule.Error) -> Swift.String? {
             let run = try await Rule.Application.Compose().swift(["build"], in: File.Directory(try Rule.Application.Compose.path(clone)), log: log)
             if case .exited(code: 0) = run.status { return nil }
             return Rule::Rule.Fork.Oracle.Original.uncompiled(in: run.text, under: clone)

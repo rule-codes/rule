@@ -23,9 +23,10 @@
     }
 
     extension Rule.Fork.Oracle.Original {
-        package static func stopped(_ comparison: JSON, on platform: Swift.String) -> Swift.Bool {
+        package static func compiles(in comparison: JSON, on platform: Swift.String) -> Swift.Bool {
             guard let build = Self.build(in: comparison, on: platform) else { return false }
-            return Swift.String(build["before"]["state"]) == "red" && Swift.String(build["before"]["reason"]) == "compile"
+            let state = Swift.String(build["before"]["state"])
+            return state == "green" || (state == "red" && Swift.String(build["before"]["reason"]) != "compile")
         }
 
         package static func uncompiled(in output: Swift.String, under clone: Swift.String) -> Swift.String? {

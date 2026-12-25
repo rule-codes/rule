@@ -1,0 +1,182 @@
+#if Command
+    import File_System
+    import JSON
+    import Rule
+    import Rule_Fork
+    import Testing
+
+    @testable import Rule_Command
+
+    extension Rule.Application.Fork.Oracle {
+        @Suite(.serialized, .timeLimit(.minutes(10))) struct Check {
+            @Test
+            func `a test that fails beside another one is a gap where the original's never does, and none where it fails there too`() async throws {
+                let tests = ["M.Tests/S.swift": Self.racing]
+                let fork = try await Self.check(original: "false", fork: "true", tests: tests)
+                #expect(fork.failed)
+                #expect(fork.gaps.map(\.symbol) == ["M_Tests.S.second()"])
+                let both = try await Self.check(original: "true", fork: "true", tests: tests)
+                #expect(!both.failed)
+                #expect(both.gaps.isEmpty)
+            }
+
+            @Test
+            func `a test file that does not compile in the original either is taken from the fork, and one that compiles there is a gap`() async throws {
+                let broken = "import Testing\n@Test func old() { let one: Int = \"1\" }\n"
+                let mended = "import Testing\n@Test func old() { #expect(1 == 1) }\n"
+                let ours = "import Testing\nimport M\n@Test func value() { #expect(M.shared) }\n"
+                let theirs = "import Testing\nimport M\n@Test func value() { #expect(M.shared); #expect(M.only) }\n"
+                let found = try await Self.check(
+                    original: "true; public static let only = true",
+                    fork: "true",
+                    tests: ["M.Tests/Old.swift": broken, "M.Tests/New.swift": theirs],
+                    replaced: ["M.Tests/Old.swift": mended, "M.Tests/New.swift": ours]
+                )
+                #expect(found.failed)
+                #expect(Swift.Set(found.gaps.map(\.file)) == ["Tests/M.Tests/New.swift"])
+                #expect(found.gaps.allSatisfy { $0.kind == "compile" })
+            }
+
+            @Test
+            func `an original that does not compile is seen without census, the fork's own tests run, and its checkout stays whole`() async throws {
+                let found = try await Self.check(
+                    original: "nothing",
+                    fork: "true",
+                    tests: ["M.Tests/A.swift": "import Testing\nimport M\n@Test func value() { #expect(!M.shared) }\n"],
+                    replaced: [
+                        "M.Tests/A.swift": "import Testing\nimport M\n@Test func value() { #expect(M.shared) }\n",
+                        "M.Tests/B.swift": "import Testing\n@Test func other() { let one: Int = \"1\" }\n",
+                    ]
+                )
+                #expect(Swift.Set(found.gaps.map(\.file)) == ["Tests/M.Tests/B.swift"])
+                #expect(found.isWhole)
+            }
+
+            #if os(Linux)
+                @Test
+                func `a spread of times alone runs again alone and must pass, and one beside another error or that never passes is a gap`() async throws {
+                    let counter = "/tmp/rule-fork-spread-\(Swift.Int.random(in: 0..<1_000_000_000))"
+                    defer { Rule.Application.Sweep.remove(counter) }
+                    let found = try await Self.check(
+                        original: "false",
+                        fork: "true",
+                        tests: ["M.Tests/P.swift": Self.spreading.replacing("COUNTER", with: counter)]
+                    )
+                    #expect(found.failed)
+                    #expect(Swift.Set(found.gaps.map(\.symbol)) == ["M_Tests.P.testBoth", "M_Tests.P.testNever"])
+                }
+            #endif
+
+            @Test
+            func `what differs between two test files is shown line by line`() async throws {
+                let root = "/tmp/rule-fork-difference-\(Swift.Int.random(in: 0..<1_000_000_000))"
+                defer { Rule.Application.Sweep.remove(root) }
+                for (side, value) in [("a", 1), ("b", 2)] {
+                    try Rule.Application.Compose.make("\(root)/\(side)/Tests")
+                    try Rule.Application.Compose.write("first\n#expect(x == \(value))\n", at: "\(root)/\(side)/Tests/A.swift")
+                }
+                let lines = try await Rule.Application.Fork.Oracle.difference(of: "Tests/A.swift", from: "\(root)/a", to: "\(root)/b")
+                #expect(lines.contains("-#expect(x == 1)"))
+                #expect(lines.contains("+#expect(x == 2)"))
+                #expect(try await Rule.Application.Fork.Oracle.difference(of: "Tests/A.swift", from: "\(root)/a", to: "\(root)/a").isEmpty)
+            }
+
+            static let spreading = """
+                import Foundation
+                import M
+                import XCTest
+
+                final class P: XCTestCase {
+                    func spread() {
+                        let said = "failed: The relative standard deviation of the measurements is 10.185% which is higher than the max allowed of 10.000%."
+                        recordFailure(withDescription: said, inFile: #file, atLine: #line, expected: true)
+                    }
+
+                    func testOnce() {
+                        guard M.shared else { return }
+                        let runs = ((try? String(contentsOfFile: "COUNTER", encoding: .utf8)) ?? "") + "."
+                        try? runs.write(toFile: "COUNTER", atomically: true, encoding: .utf8)
+                        if runs.count < 3 { spread() }
+                    }
+
+                    func testBoth() {
+                        guard M.shared else { return }
+                        spread()
+                        XCTAssertEqual(1, 2)
+                    }
+
+                    func testNever() {
+                        if M.shared { spread() }
+                    }
+                }
+
+                """
+
+            static let racing = """
+                import Testing
+                import M
+
+                nonisolated(unsafe) var isTouched = false
+
+                @Suite(.serialized) struct S {
+                    @Test func first() { isTouched = true }
+                    @Test func second() { #expect(!(M.shared && isTouched)) }
+                }
+
+                """
+
+            static let manifest = """
+                // swift-tools-version: 6.0
+                import PackageDescription
+
+                let package = Package(
+                    name: "m",
+                    products: [.library(name: "M", targets: ["M"])],
+                    targets: [.target(name: "M"), .testTarget(name: "M.Tests", dependencies: ["M"])]
+                )
+
+                """
+
+            static func check(
+                original: Swift.String,
+                fork: Swift.String,
+                tests: [Swift.String: Swift.String],
+                replaced: [Swift.String: Swift.String]? = nil
+            ) async throws -> (failed: Swift.Bool, gaps: [(kind: Swift.String, file: Swift.String, symbol: Swift.String)], isWhole: Swift.Bool) {
+                let anchor = try File.Path.Temporary.deterministic(prefix: "rule-fork-oracle-check", key: "", suffix: "")
+                let root = File.Directory(try File.Path.Temporary.sibling(of: anchor, prefix: "rule-fork-oracle-check-"))
+                defer { try? root.delete.recursive() }
+                let upstream = "\(root.path)/upstream"
+                let checkout = "\(root.path)/fork"
+                let ours = replaced ?? tests
+                for (side, value, files) in [(upstream, original, tests), (checkout, fork, ours)] {
+                    try Rule.Application.Compose.make("\(side)/Sources/M")
+                    try Rule.Application.Compose.make("\(side)/Tests/M.Tests")
+                    try Rule.Application.Compose.write(Self.manifest, at: "\(side)/Package.swift")
+                    try Rule.Application.Compose.write("public enum M { public static let shared = \(value) }\n", at: "\(side)/Sources/M/M.swift")
+                    for (file, text) in files { try Rule.Application.Compose.write(text, at: "\(side)/Tests/\(file)") }
+                    for arguments in Test.commits { try Test.git(arguments, at: side) }
+                }
+                try Test.git(["remote", "add", "origin", "https://github.com/rule-forks/a-m"], at: checkout)
+                let inventory = "\(root.path)/inventory.json"
+                try Rule.Application.Compose.write(
+                    #"{"placement": [{"repository": "rule-forks/a-m", "class": "fork", "upstream": "\#(upstream)", "matches": "1.0.0"}]}"#,
+                    at: inventory
+                )
+                try Rule.Application.Compose.write(#"{"version": "1.0.0", "builds": []}"#, at: "\(root.path)/comparison.json")
+                let oracle = Rule.Application.Fork.Oracle(
+                    work: "\(root.path)/work",
+                    inventory: inventory,
+                    comparison: "\(root.path)/comparison.json"
+                )
+                let checked = try await oracle.check(checkout)
+                let gaps = try checked.lines.split(separator: "\n").map { try JSON.parse(Swift.String($0)) }
+                return (
+                    checked.failed,
+                    gaps.map { (Swift.String($0["kind"]), Swift.String($0["file"]), Swift.String($0["symbol"])) },
+                    ours.allSatisfy { Rule.CI.Command.text(atPath: "\(checkout)/Tests/\($0.key)") == $0.value }
+                )
+            }
+        }
+    }
+#endif

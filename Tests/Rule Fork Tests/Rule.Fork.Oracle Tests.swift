@@ -211,7 +211,7 @@
             #expect(Oracle.Original(comparison: json, on: "ios") == nil)
         }
 
-        @Test func `a list cut short by a crash or a compiler's error is no list, and only the latter may say the original does not compile`() throws {
+        @Test func `a list cut short by a crash or a compiler's error is no list, and only the other says that the original compiles`() throws {
             let json = try JSON.parse(
                 #"""
                 {"builds":[
@@ -223,9 +223,9 @@
             #expect(Oracle.Original(comparison: json, on: "linux") == nil)
             #expect(Oracle.Original(comparison: json, on: "macos") == nil)
             #expect(Oracle.Original(comparison: json, on: "windows") == .init(failing: ["BaseTests.testCompare"]))
-            #expect(Oracle.Original.stopped(json, on: "linux"))
-            #expect(!Oracle.Original.stopped(json, on: "macos"))
-            #expect(!Oracle.Original.stopped(json, on: "ios"))
+            #expect(!Oracle.Original.compiles(in: json, on: "linux"))
+            #expect(Oracle.Original.compiles(in: json, on: "macos"))
+            #expect(!Oracle.Original.compiles(in: json, on: "ios"))
         }
 
         @Test func `the original does not compile where the compiler's error is in its own sources`() {

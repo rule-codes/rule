@@ -17,6 +17,17 @@
     }
 
     extension Rule.Fork.Oracle.Adopted {
+        package static let undotted: Swift.String = """
+
+            #if os(Linux)
+            for target in package.targets where target.type == .test && target.name.contains(".") {
+                target.path = target.path ?? "Tests/\\(target.name)"
+                target.name = target.name.split(separator: ".", omittingEmptySubsequences: false).joined(separator: "_")
+            }
+            #endif
+
+            """
+
         private static func target(_ target: JSON, known: Swift.Set<Swift.String>, on platform: Swift.String) -> Swift.String {
             let dependencies = (target["dependencies"].array ?? []).compactMap { dependency -> Swift.String? in
                 guard let parts = dependency["target"].array ?? dependency["byName"].array, let name = parts.first.map({ Swift.String($0) }),

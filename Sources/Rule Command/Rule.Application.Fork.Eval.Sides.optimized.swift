@@ -29,7 +29,7 @@
                 log: "\(work)/fork-tests"
             )
             _ = try await Rule.Application.Compose.blocking { () throws(Rule::Rule.Error) in
-                try Rule.Application.Fork.Oracle.lay(subject.upstream, at: subject.matches, to: clone, without: compiled.aside)
+                try Rule.Application.Fork.Oracle.lay(subject.upstream, at: subject.matches, to: clone, without: compiled.aside.map(\.file))
             }
             _ = try await Rule.Application.Fork.Oracle.compile(
                 File.Directory(try Rule.Application.Compose.path(clone)),
