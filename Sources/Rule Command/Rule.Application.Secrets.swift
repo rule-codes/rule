@@ -106,16 +106,17 @@
             guard !objects.isEmpty else {
                 throw .configuration("no release object files under \(build)/out/Intermediates.noindex: run swift build -c release first")
             }
-            guard objects.contains(where: { Rule.Application.Allocations.package(of: $0.label) == package }) else {
-                throw .configuration("no object file under \(build)/out/Intermediates.noindex belongs to a package named as this directory, \(package)")
-            }
+            let built = try Rule.Application.Allocations.built(at: root, objects: objects.map(\.label))
             let verdicts: [`Object Code`.Secret.Verdict]
             do throws(`Object Code`.Error) {
                 verdicts = try `Object Code`.Secret.verdicts(reading: objects)
             } catch {
                 throw .filesystem("cannot read the object files: \(error)")
             }
-            let owned = Swift.Dictionary(grouping: verdicts) { Rule.Application.Allocations.package(of: $0.object) }
+            let owned = Swift.Dictionary(grouping: verdicts) { verdict in
+                let folder = Rule.Application.Allocations.package(of: verdict.object)
+                return folder == built ? package : folder
+            }
             let shown = all ? Swift.Set(owned.keys).union([package]).sorted() : [package]
             let mangled = shown.flatMap { owned[$0] ?? [] }.flatMap { verdict in
                 [verdict.function] + verdict.findings.flatMap { [$0.function] + Entry.symbols($0.kind) }

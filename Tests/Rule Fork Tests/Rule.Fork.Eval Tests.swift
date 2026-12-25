@@ -139,6 +139,18 @@
         }
 
         @Test
+        func `instructions are counted of the slowest task first, and of each task census holds a count of`() {
+            let held = JSON.object([
+                ("measures", .array([.object([("suite", "known"), ("metric", "instructions"), ("platform", "linux"), ("load", "benchmarks"), ("reached", 1_000)])]))
+            ])
+            let measures = [
+                Self.measure("known", .wall, from: 10, to: 9), Self.measure("near", .wall, from: 10, to: 12), Self.measure("slow", .wall, from: 10, to: 20),
+                Self.measure("slowest", .wall, from: 10, to: 90), Self.measure("many", from: 1, to: 9),
+            ]
+            #expect(Measure.slower(measures, known: .init(comparison: held, on: "linux", under: .benchmarks)) == ["slowest", "slow", "known"])
+        }
+
+        @Test
         func `each suite of the listed tests is measured by itself, in the library that runs it`() {
             let listed = """
                 Building for production...

@@ -115,7 +115,11 @@
             } catch {
                 throw .filesystem("cannot read the object files: \(error)")
             }
-            let owners = graph.functions.map { Rule.Application.Allocations.package(of: $0.object) }
+            let built = try Rule.Application.Allocations.built(at: root, objects: objects.map(\.label))
+            let owners = graph.functions.map { function in
+                let folder = Rule.Application.Allocations.package(of: function.object)
+                return folder == built ? package : folder
+            }
             var counts: [Swift.String: Count] = [:]
             var entries: [Entry] = []
             for (index, verdict) in `Object Code`.Hidden.verdicts(of: graph).enumerated()

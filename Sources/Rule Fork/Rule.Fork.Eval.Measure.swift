@@ -33,6 +33,11 @@
             .object([("suite", .string(suite)), ("metric", .string(metric.rawValue)), ("before", .number(before)), ("after", .number(after))])
         }
 
+        package static func slower(_ measures: [Rule.Fork.Eval.Measure], known: Rule.Fork.Eval.Reached) -> [Swift.String] {
+            measures.filter { $0.metric == .wall && ($0.factor > 1_200 || known.holds($0.suite)) }
+                .sorted { ($1.factor, $0.suite) < ($0.factor, $1.suite) }.map(\.suite)
+        }
+
         package static func all(
             before: [Swift.String: Rule.Fork.Eval.Amounts],
             after: [Swift.String: Rule.Fork.Eval.Amounts]
