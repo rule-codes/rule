@@ -51,12 +51,24 @@ extension Rule.Inventory {
                     depth: Swift.Int(row["depth"]).flatMap(Swift.UInt.init(exactly:)).map(Cardinal.init),
                     vendor: Swift.String(row["vendor"] as JSON?),
                     clash: Swift.String(row["clash"] as JSON?),
+                    later: try Self.later(row["later"].array ?? [], of: repository),
                     platform: Swift.Bool(row["platform"]) ?? false,
                     layer: Swift.String(row["layer"] as JSON?).flatMap(Rule.Repository.Layer.init(rawValue:))
                 )
             )
         }
         self.init(rows: rows)
+    }
+
+    private static func later(_ stated: [JSON], of repository: Rule.Repository.Slug) throws(Rule.Error) -> [Row.Later] {
+        var later: [Row.Later] = []
+        for item in stated {
+            guard let document = Swift.String(item["document"] as JSON?), let follows = Swift.Bool(item["follows"]),
+                let reason = Swift.String(item["reason"] as JSON?)
+            else { throw .configuration("\(repository) states a later document in rule.codes' inventory that is no document, follows and reason") }
+            later.append(.init(document: document, follows: follows, reason: reason))
+        }
+        return later
     }
 
     public subscript(repository: Swift.String) -> Row? {

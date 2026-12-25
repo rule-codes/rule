@@ -35,6 +35,8 @@ extension Rule.Inventory {
         public let vendor: Swift.String?
         @Default(nil)
         public let clash: Swift.String?
+        @Default([])
+        public let later: [Later]
         @Default(false)
         public let platform: Swift.Bool
         @Default(nil)

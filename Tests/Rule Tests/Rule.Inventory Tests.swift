@@ -10,7 +10,8 @@
                 {"placement": [
                   {"repository": "rule-codes/byte", "owner": "rule-codes", "visibility": "public", "archived": false,
                    "class": "atom", "vendor": "Stripe", "clash": "Stripe's own iOS SDK", "readme": "E", "platforms": ["apple", "linux"], "embedded-target": "Byte",
-                   "ci": "per-issue", "depth": 0},
+                   "ci": "per-issue", "depth": 0,
+                   "later": [{"document": "RFC 9846", "follows": false, "reason": "Peers still speak it."}]},
                   {"repository": "rule-forks/swift-case-paths", "owner": "rule-forks", "visibility": "public",
                    "archived": true, "class": "fork", "upstream": "https://github.com/pointfreeco/swift-case-paths",
                    "matches": "1.7.0"},
@@ -34,7 +35,8 @@
                             ci: "per-issue",
                             depth: 0,
                             vendor: "Stripe",
-                            clash: "Stripe's own iOS SDK"
+                            clash: "Stripe's own iOS SDK",
+                            later: [.init(document: "RFC 9846", follows: false, reason: "Peers still speak it.")]
                         )
                 )
                 let fork = try #require(inventory["rule-forks/swift-case-paths"])
@@ -68,6 +70,11 @@
                 #expect(throws: Rule.Error.self) { try Rule.Inventory(Swift.Array(#"{"rows": []}"#.utf8)) }
                 #expect(throws: Rule.Error.self) { try Rule.Inventory(Swift.Array("not json".utf8)) }
                 #expect(throws: Rule.Error.self) { try Rule.Inventory(Swift.Array(#"{"placement": [{"class": "atom"}]}"#.utf8)) }
+            }
+
+            @Test func `a later document without its reason is refused`() {
+                let row = #"{"placement": [{"repository": "rule-codes/byte", "later": [{"document": "RFC 9846", "follows": false}]}]}"#
+                #expect(throws: Rule.Error.self) { try Rule.Inventory(Swift.Array(row.utf8)) }
             }
         }
     }

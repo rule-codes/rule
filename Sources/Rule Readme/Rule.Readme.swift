@@ -59,6 +59,7 @@
                 }
             }
             section("Laws", laws.functions.map { code($0.name) })
+            section("Later documents", (row?.later ?? []).map(answer))
             for kept in Kept.allCases {
                 if let text = kept.section(in: existing) ?? kept.section(in: earlier) { lines += [text, ""] }
             }
@@ -124,6 +125,10 @@
 
         package static func beside(module: Swift.String, _ clash: Swift.String) -> Swift.String {
             "Module \(code(module)) cannot be linked into one app beside \(clash)."
+        }
+
+        package static func answer(_ later: Rule.Inventory.Row.Later) -> Swift.String {
+            "\(later.follows ? "Follows" : "Does not follow") \(later.document): \(later.reason)"
         }
 
         package static func install(repository: Swift.String, package: Swift.String, manifest: Manifest) -> [Swift.String] {

@@ -606,6 +606,41 @@
         }
 
         @Test
+        func `the later documents a statement answers have one line each, above what is left out`() {
+            let readme = Rule.Readme.render(
+                repository: "rule-codes/ietf-rfc-3339",
+                row: .init(
+                    repository: .init(owner: "rule-codes", name: "ietf-rfc-3339"),
+                    later: [
+                        .init(document: "RFC 9557", follows: true, reason: "The offset suffix is read."),
+                        .init(document: "RFC 9999", follows: false, reason: "No peer writes it."),
+                    ]
+                ),
+                manifest: .init(),
+                interface: nil,
+                laws: .init(sources: []),
+                existing: "# old\n\n## Later documents\n\n- Follows RFC 1: by hand.\n\n## Left out\n\n- A part.\n"
+            )
+            #expect(
+                readme == """
+                    # ietf-rfc-3339
+
+                    Licence: AGPL 3.0 only, or the [commercial licence](https://rule.codes/licence).
+
+                    ## Later documents
+
+                    - Follows RFC 9557: The offset suffix is read.
+                    - Does not follow RFC 9999: No peer writes it.
+
+                    ## Left out
+
+                    - A part.
+
+                    """
+            )
+        }
+
+        @Test
         func `a private repository's README states no licence, and its vendor and clash come from its metadata`() {
             let metadata = Rule.Readme.Metadata(yaml: "vendor: Stripe\nclash: Stripe's own iOS SDK\n")
             let row = metadata.row(repository: .init(owner: "private-owner", name: "ledger"), manifest: .init())

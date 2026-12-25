@@ -62,7 +62,10 @@
                     names a vendor (vendor) is a vendor interface: its README starts by saying that it is unofficial \
                     and not affiliated with the vendor. Where the statement names other software that declares the \
                     module of the first library product (clash), the README says under the install lines that the two \
-                    cannot be linked into one app. --check prints \
+                    cannot be linked into one app. Where the statement answers the later documents that replaced or \
+                    changed the one the package implements (later), the section `## Later documents` has one line for \
+                    each: `- Follows RFC 9557: ` or `- Does not follow RFC 9846: `, then the reason. The answer is \
+                    stated with the signed-in tool census_state, never written in README.md. --check prints \
                     README-GENERATED when README.md is not the generated text, README-INTERFACE-STALE in its place when \
                     Sources or Package.swift changed since the commit of rule.codes' interface record (without --check \
                     the command then stops and writes nothing), and README-LEFT-OUT or \
