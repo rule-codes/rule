@@ -30,17 +30,14 @@
                 "isEqual", "makeIterator", "next", "appendInterpolation", "appendLiteral", "success", "failure", "some", "none",
                 "assumingMemoryBound", "withCheckedContinuation", "withCheckedThrowingContinuation", "withUnsafeContinuation",
                 "withTaskCancellationHandler", "withThrowingTaskGroup", "withTaskGroup", "withDiscardingTaskGroup", "addTask", "cancelAll",
-                "waitForAll", "yield", "finish", "now", "isCancelled", "take", "deallocate", "duration", "cancel",
+                "waitForAll", "yield", "finish", "now", "<<=", ">>=", "encode", "decode", "container", "dataCorruptedError", "asUnownedSerialExecutor", "isCancelled", "take", "deallocate", "duration",
+                "cancel",
                 "checkCancellation", "_overrideLifetime", "encodeAtomicRepresentation", "decodeAtomicRepresentation",
             ]
         }
 
-        static var eager: Swift.Set<Swift.String> {
-            [
-                "map", "compactMap", "flatMap", "filter", "reduce", "forEach", "sorted", "contains", "allSatisfy", "elementsEqual", "starts",
-                "first", "last", "firstIndex", "lastIndex", "isEmpty", "dropFirst", "dropLast", "prefix", "suffix", "min", "max", "split",
-                "lexicographicallyPrecedes", "firstRange", "reversed", "shuffled", "randomElement", "popFirst", "removeFirst", "removeLast",
-            ]
+        static var values: [Swift.String: Rule.Trap.Interval] {
+            ["asciiValue": .init(0, 127), "hexDigitValue": .init(0, 15)]
         }
 
         static var suspends: Swift.Set<Swift.String> {
@@ -77,6 +74,39 @@
                 "fatalError": .fatal, "preconditionFailure": .precondition, "precondition": .precondition, "assert": .assertion,
                 "assertionFailure": .assertion,
             ]
+        }
+
+        static func demands(_ usr: Swift.String, _ name: Swift.String, _ labels: [Swift.String]) -> Swift.Bool {
+            if usr.hasPrefix("s:SF") || usr.hasPrefix("s:SB") { return false }
+            switch name {
+            case "init": return labels == [""] && usr.hasPrefix("s:Sz")
+            case "insert": return labels.last == "at"
+
+            case "index", "formIndex", "subscript", "remove", "removeFirst", "removeLast", "removeSubrange", "replaceSubrange", "swapAt",
+                "advanced", "distance", "duration", "negate", "quotientAndRemainder", "dividingFullWidth":
+                return !usr.hasPrefix("s:Sh") && !usr.hasPrefix("s:s10SetAlgebra")
+
+            default: return arithmetic.contains(name)
+            }
+        }
+
+        static var requirements: Swift.Set<Swift.String> {
+            let names: Swift.Set<Swift.String> = [
+                "hash", "encode", "next", "makeIterator", "makeAsyncIterator", "formIndex", "distance", "advanced", "append", "insert", "remove",
+                "removeFirst", "removeLast", "removeSubrange", "removeAll", "replaceSubrange", "reserveCapacity", "swapAt", "partition", "reverse",
+                "negate", "quotientAndRemainder", "isMultiple", "signum", "addingReportingOverflow", "subtractingReportingOverflow",
+                "multipliedReportingOverflow", "dividedReportingOverflow", "remainderReportingOverflow", "multipliedFullWidth", "dividingFullWidth",
+                "round", "formRemainder", "formTruncatingRemainder", "formSquareRoot", "addProduct", "isEqual", "isLess", "isLessThanOrEqualTo",
+                "isTotallyOrdered", "contains", "union", "intersection", "symmetricDifference", "update", "formUnion", "formIntersection",
+                "formSymmetricDifference", "subtracting", "subtract", "isSubset", "isDisjoint", "isSuperset", "write", "appendLiteral",
+                "appendInterpolation", "duration", "sleep", "enqueue", "asUnownedSerialExecutor", "asUnownedTaskExecutor", "isSameExclusiveExecutionContext",
+                "checkIsolated", "isIsolatingCurrentContext", "withContiguousStorageIfAvailable", "withContiguousMutableStorageIfAvailable",
+                "encodeAtomicRepresentation", "decodeAtomicRepresentation", "relative", "run", "stop", "callAsFunction", "dynamicallyCall",
+                "unkeyedContainer", "singleValueContainer", "container", "superEncoder", "superDecoder", "nestedContainer", "nestedUnkeyedContainer",
+                "encodeNil", "decodeNil", "decode", "encodeIfPresent", "decodeIfPresent",
+            ]
+            return names.union(arithmetic).union(comparisons).union(["~=", "...", "..<", "&+", "&-", "&*", "<<", ">>", "&<<", "&>>", "<<=", ">>=", "&", "|", "^", "~"])
+                .union(["&=", "|=", "^=", "&<<=", "&>>=", "&+=", "&-=", "&*=", "!"])
         }
 
         static func syntax(_ usr: Swift.String, _ name: Swift.String) -> Swift.Bool {

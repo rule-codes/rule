@@ -8,6 +8,7 @@
             var texts: [Swift.String: Swift.String] = [:]
             var flags: Swift.Set<Swift.String> = []
             var numbers: [Swift.String: Swift.Int] = [:]
+            var conforms: Swift.Set<Swift.String> = []
             var parts: [(key: Swift.String, node: Node)] = []
 
             init(kind: Swift.String) {
@@ -41,6 +42,9 @@
                 kind = Swift.String(member.value as JSON?) ?? ""
             }
             let node = Rule.Trap.Node(kind: kind)
+            for (key, value) in members where key == "inherits" {
+                for one in value["conformances"].array ?? [] { Swift.String(one["protocol"] as JSON?).map { _ = node.conforms.insert($0) } }
+            }
             for (key, value) in members where key != "_kind" && !unread.contains(key) {
                 node.take(value, as: key)
             }

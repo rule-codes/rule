@@ -108,7 +108,8 @@
         func reach(_ node: Rule.Trap.Node, _ facts: Rule.Trap.Facts) -> Rule.Trap.Reach? {
             let bare = Self.bare(node)
             if let literal = Self.literal(bare) { return .init(low: literal.low, high: literal.high, roots: []) }
-            let spelled = Self.exact(bare) ? Swift.String(bare.type.dropLast(3)) + "D" : bare.type
+            let optional = Self.exact(bare) || bare.type.hasSuffix("SgD") && carried(bare, facts) != nil
+            let spelled = optional ? Swift.String(bare.type.dropLast(3)) + "D" : bare.type
             guard let type = Rule.Trap.Interval.of(type: spelled) else { return nil }
             if let source = source(bare, facts) {
                 let counts = bare.reference?.name == "count" && Rule.Trap.Standard.declares(bare.reference?.usr ?? "")
@@ -129,6 +130,9 @@
                 guard reference.name == "max" || reference.name == "min", base.kind == "type_expr" else { return nil }
                 let value = reference.name == "max" ? type.high : type.low
                 return .init(low: value, high: value, roots: [])
+            }
+            if let known = carried(bare, facts), let domain = domain(bare), let roots = open(known.argument, facts) {
+                return Rule.Trap.Reach(low: domain.low, high: domain.high, roots: roots).clipped(known.summary.range ?? type).clipped(type)
             }
             guard let callee = Self.callee(bare)?.reference, Rule.Trap.Standard.declares(callee.usr) else { return nil }
             let arguments = Self.arguments(bare)

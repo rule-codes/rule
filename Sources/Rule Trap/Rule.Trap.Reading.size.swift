@@ -21,6 +21,28 @@
             case "subscript_expr": element(node, &facts)
             case "force_value_expr": unwrap(node, &facts)
 
+            case "return_stmt":
+                let read = descend(node, &facts)
+                if let result = node["result"] { conclude(result, facts) }
+                check(facts)
+                return read
+
+            case "fail_stmt": if nested == 0 { outcomes.append(.init(absent: true, holds: facts.unless)) }
+
+            case "rebind_self_in_constructor_expr":
+                descend(node, &facts)
+                if let made = node["sub_expr"] { conclude(made, facts) }
+
+            case "inout_expr":
+                storing = true
+                let read = descend(node, &facts)
+                storing = false
+                return read
+
+            case "throw_stmt":
+                descend(node, &facts)
+                check(facts)
+
             case "force_try_expr":
                 add(.try, node, "an error ends the program", shown: thrown(node, facts))
                 return descend(node, &facts)
@@ -35,9 +57,18 @@
             case "var_decl":
                 if node.all("attrs").contains(where: { $0.flags.contains("unowned") }) { unowned.insert(node.name) }
 
-            case "try_expr", "optional_try_expr":
+            case "optional_try_expr", "optional_evaluation_expr":
+                let before = facts
+                let read = descend(node, &facts)
+                if node.kind == "optional_try_expr" { test(node, &facts) }
+                facts.fall(back: before, changed(node))
+                check(facts)
+                return read
+
+            case "try_expr":
                 let read = descend(node, &facts)
                 test(node, &facts)
+                check(facts)
                 return read
 
             case "capture_list_expr":
@@ -53,7 +84,7 @@
                     closure(body, facts)
                 }
 
-            case "load_expr", "paren_expr", "inout_expr", "coerce_expr", "inject_into_optional", "return_stmt", "erasure_expr":
+            case "load_expr", "paren_expr", "coerce_expr", "inject_into_optional", "erasure_expr":
                 return descend(node, &facts)
 
             default:
@@ -74,14 +105,17 @@
         mutating func values(_ node: Rule.Trap.Node, _ facts: inout Rule.Trap.Facts) -> Rule.Trap.Interval? {
             let read = value(node, &facts)
             let type = Rule.Trap.Interval.of(type: node.type)
-            if let key = key(node, facts), let known = facts.ranges[key] { return known }
+            if let key = key(node, facts), let known = facts.ranges[key] { return type.map { known.clipped($0) } ?? known }
             if let read { return read }
             return type
         }
 
         private mutating func reference(_ node: Rule.Trap.Node, _ facts: inout Rule.Trap.Facts) -> Rule.Trap.Interval? {
+            let stores = storing
             if let base = node["base"] { value(base, &facts) }
+            storing = false
             guard let reference = node.reference else { return nil }
+            if index.closed[reference.usr] != nil { referred.insert(reference.usr) }
             if node.kind == "declref_expr" { facts.fresh.remove(reference.name) }
             if index.declarations[reference.usr]?.unowned == true || (reference.usr.isEmpty && unowned.contains(reference.name)) {
                 add(.unowned, node, "the object may be gone", shown: index.free.contains(reference.usr) ? [] : nil)
@@ -91,38 +125,36 @@
                     let witnesses = index.witnesses(declaration.name, on: node["base"]?.type ?? "")
                     if let start = node.start, let end = node.end, !witnesses.isEmpty {
                         pass(node, declaration.name, witnesses, [], node["base"], facts, start, end)
-                    } else {
-                        let generic = Self.abstract(node["base"]?.type ?? "") && !declaration.hiddenProtocol
-                        add(.unseen, node, "a protocol requirement", shown: generic ? [] : nil)
                     }
-                } else if declaration.overridable {
-                    add(.unseen, node, "a property a subclass can override", shown: declaration.opened ? [] : nil)
                 } else if let start = node.start, let end = node.end, !node.implicit {
-                    pass(node, declaration.name, [reference.usr], [], node["base"], facts, start, end)
+                    pass(node, declaration.name, [reference.usr], stores ? [stored ?? node] : [], node["base"], facts, start, end, stores: stores)
+                    if !stores { for relation in told(node, true, facts) where node.type != "$sSbD" && !node.type.hasSuffix("SgD") { facts.take(relation) } }
                 }
-            } else if Self.requirement(reference.usr), !node.implicit, let base = node["base"], Self.abstract(base.type) {
-                add(.unseen, node, "a protocol requirement", shown: [])
             }
-            if let key = key(node, facts), let known = facts.ranges[key] { return known }
+            if let key = key(node, facts), let known = facts.ranges[key] {
+                return Rule.Trap.Interval.of(type: node.type).map { known.clipped($0) } ?? known
+            }
             if node.kind == "member_ref_expr", let property = property(node, reference.name, reference.usr) { return property }
-            return Rule.Trap.Interval.of(type: node.type)
+            return interval(node, facts)
         }
 
         func property(_ node: Rule.Trap.Node, _ name: Swift.String, _ usr: Swift.String) -> Rule.Trap.Interval? {
             let type = Rule.Trap.Interval.of(type: node.type)
-            guard type != nil else { return nil }
+            guard let type else { return nil }
+            if let known = index.constants[usr] { return known.clipped(type) }
+            if index.floors.contains(usr) { return .init(0, Swift.max(type.high, 0)) }
             switch name {
             case "bitWidth": return .init(1, 128)
             case "nonzeroBitCount", "leadingZeroBitCount", "trailingZeroBitCount": return .init(0, 128)
             default: break
             }
-            if name == "count", type.map({ $0.high > Swift.Int128(Swift.Int32.max) }) == true { return .count }
             guard Rule.Trap.Standard.declares(usr) else { return nil }
+            if name == "count", type.high > Swift.Int128(Swift.Int32.max) { return .count }
             switch name {
             case "count", "underestimatedCount", "capacity", "size", "startIndex", "endIndex": return .count
             case "stride", "alignment": return .init(1, Rule.Trap.Interval.bound)
-            case "max": return type.map { .exactly($0.high) }
-            case "min": return type.map { .exactly($0.low) }
+            case "max": return .exactly(type.high)
+            case "min": return .exactly(type.low)
             case "zero": return .exactly(0)
             default: return nil
             }
@@ -152,7 +184,7 @@
             for argument in arguments { values.append(self.values(argument, &facts)) }
             if let declaration = index.declarations[usr] {
                 if declaration.requirement {
-                    add(.unseen, node, "a protocol requirement", shown: Self.abstract(base.type) && !declaration.hiddenProtocol ? [] : nil)
+                    meet(node, usr, arguments, base, facts)
                 } else if let start = node.start, let end = node.end {
                     pass(node, "subscript", [usr], arguments, base, facts, start, end)
                 }
@@ -163,8 +195,7 @@
             if usr.hasPrefix("s:SD"), labels.contains("default") { return }
             if usr.hasPrefix("s:SP") || usr.hasPrefix("s:Sp") { return }
             if Self.requirement(usr), Self.abstract(base.type) {
-                add(.unseen, node, "a protocol requirement", shown: [])
-                if !found.isEmpty { found[found.count - 1].filled = true }
+                demand(node, "subscript", usr, arguments, labels, base, &facts)
                 return
             }
             guard Rule.Trap.Standard.declares(usr) else {
@@ -175,11 +206,26 @@
                 let slice = Self.bare(base).kind == "subscript_expr" || base.type.hasPrefix("$ss10ArraySliceV")
                 if within(arguments[0], values[0], collection, slice: slice, facts) { return }
             }
-            add(.index, node, "the index may be out of bounds", shown: arguments.count == 1 ? missing(base, arguments[0], facts) : nil)
+            if let size = Self.size(base.type), arguments.count == 1, let place = values[0], place.low >= 0, place.high < size { return }
+            let needs = within(base, arguments, facts)
+            if let needs, needs.allSatisfy({ proven($0, arguments[0], facts) }) { return }
+            add(.index, node, "the index may be out of bounds", shown: arguments.count == 1 ? missing(base, arguments[0], facts) : nil, needs: steady(needs, facts))
             for argument in arguments { test(argument, &facts) }
+            survive(node, &facts)
         }
 
-        private func within(
+        static func size(_ type: Swift.String) -> Swift.Int128? {
+            guard type.hasPrefix("$ss11InlineArrayVy$") else { return nil }
+            let digits = type.dropFirst("$ss11InlineArrayVy$".count).prefix { $0.isNumber }
+            return digits.isEmpty ? 0 : Swift.Int128(digits).map { Rule.Trap.Interval.sum($0, 1) }
+        }
+
+        private func proven(_ relation: Rule.Trap.Relation, _ place: Rule.Trap.Node, _ facts: Rule.Trap.Facts) -> Swift.Bool {
+            if case .from(_, let bound) = relation, bound == 0, let known = interval(place, facts), known.low >= 0 { return true }
+            return facts.proves(relation)
+        }
+
+        func within(
             _ argument: Rule.Trap.Node,
             _ values: Rule.Trap.Interval?,
             _ collection: Swift.String,
@@ -250,8 +296,8 @@
         func ordered(_ low: Rule.Trap.Node, _ high: Rule.Trap.Node, _ facts: Rule.Trap.Facts) -> Swift.Bool {
             let lower = key(low, facts)
             let upper = key(high, facts)
-            let lowest = lower.flatMap { facts.ranges[$0] } ?? Self.literal(low) ?? Rule.Trap.Interval.of(type: low.type)
-            var highest = upper.flatMap { facts.ranges[$0] } ?? Self.literal(high) ?? Rule.Trap.Interval.of(type: high.type)
+            let lowest = lower.flatMap { facts.ranges[$0] } ?? interval(low, facts)
+            var highest = upper.flatMap { facts.ranges[$0] } ?? interval(high, facts)
             if let upper, upper.hasSuffix(".count"), highest?.low ?? -1 < 0 { highest = .count }
             if Self.bare(high).kind == "member_ref_expr", Self.bare(high).reference?.name == "count" { highest = highest ?? .count }
             if let lowest, let highest, lowest.high <= highest.low { return true }

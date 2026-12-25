@@ -184,7 +184,7 @@
             #expect(places == ["precondition precondition(a > 0)", "call checked(a)"])
         }
 
-        @Test func `a closure, a protocol requirement, an overridable method and unrecorded code are places`() throws {
+        @Test func `a call of a closure, a protocol requirement or an overridable method is no place by itself`() throws {
             let places = try Self.places(
                 """
                 protocol P { func need() }
@@ -198,7 +198,7 @@
                 }
                 """
             )
-            #expect(places == ["unseen g()", "unseen p.need()", "unseen c.over()"])
+            #expect(places == [])
         }
 
         @Test func `an index found by a search, a removed suffix and a delegating initializer are no places`() throws {
@@ -349,7 +349,7 @@
             )
             #expect(
                 split.findings == [
-                    "unwrap o!", "cast x as! Int", "try try! g()", "unseen g()", "index d[a]", "precondition precondition(d.count > 3)",
+                    "unwrap o!", "cast x as! Int", "try try! g()", "index d[a]", "precondition precondition(d.count > 3)",
                     "range 0..<a", "conversion UInt8(b)", "conversion Int(c)", "fatal fatalError()",
                 ]
             )
@@ -381,10 +381,10 @@
                 """
             )
             #expect(split.findings == ["precondition precondition(a > 0)", "call checked(a)", "precondition precondition(!r.overflow)"])
-            #expect(split.undecided == ["call checked(n)", "conversion Int(a)", "precondition precondition(n > 0)", "call h.check()"])
+            #expect(split.undecided == ["call checked(n)", "precondition precondition(n > 0)", "call h.check()"])
         }
 
-        @Test func `a requirement of a standard protocol on a generic value, and a loop over a generic sequence, are findings`() throws {
+        @Test func `a total requirement on a generic value, and a loop over a generic sequence, are no places`() throws {
             let split = try Self.split(
                 """
                 func f<T: BinaryInteger>(_ v: T, _ n: T) -> T { v << n }
@@ -394,7 +394,7 @@
                 func j(_ a: (some Equatable)?) { _ = a.map { _ in 1 } }
                 """
             )
-            #expect(split.findings == ["unseen v << n", "unseen s", "unseen c.count"])
+            #expect(split.findings == [])
             #expect(split.undecided == [])
         }
 
@@ -447,8 +447,8 @@
                 over: source
             )
             let listing = Rule.Trap.Listing.of([.init(name: "low", own: false, files: low.files), user])
-            #expect(listing.places.map(\.code) == [])
-            #expect(listing.undecided.map(\.code) == ["pile.pop()", "element(a, place)", "sum(a, 1)"])
+            #expect(listing.places.map(\.code) == ["sum(a, 1)"])
+            #expect(listing.undecided.map(\.code) == ["pile.pop()", "element(a, place)"])
         }
 
         @Test func `values at the ends of the widest integers are read without an overflow of the tool's own`() throws {
@@ -492,7 +492,7 @@
                 """
             )
             #expect(split.findings == ["conversion UInt(a)"])
-            #expect(split.undecided == ["conversion UInt(a)", "index a[0]", "conversion UInt(a)", "conversion UInt(a)"])
+            #expect(split.undecided == ["conversion UInt(a)", "conversion UInt(a)"])
         }
 
         @Test func `a value a type keeps is an input of an internal method only where a caller did not test it`() throws {
@@ -514,7 +514,7 @@
             #expect(split.undecided == ["arithmetic n + 1"])
         }
 
-        @Test func `a comparison of generic values inside an optional, a tuple or an array is a finding, and one with nil is not`() throws {
+        @Test func `a comparison of generic values, also inside an optional, a tuple or an array, is no place`() throws {
             let split = try Self.split(
                 """
                 public struct Box<Value: Comparable>: Equatable { public static func == (l: Self, r: Self) -> Bool { true } }
@@ -533,17 +533,254 @@
                 }
                 """
             )
-            #expect(split.findings == ["unseen a == b", "unseen (b, n) < (b, n)", "unseen d == d", "unseen e != e", "unseen c.startIndex", "unseen c.startIndex != c.endIndex", "unseen c.endIndex"])
+            #expect(split.findings == [])
             #expect(split.undecided == [])
         }
 
-        @Test(arguments: [
-            ("$sxSgD", true), ("$sx_SitD", true), ("$sSi_xtD", true), ("$sSayxGD", true), ("$ss10ArraySliceVyq_GD", true),
-            ("$s7ElementSTQzSgD", true), ("$sSDySSqd__GSgD", true), ("$sSiSgD", false), ("$s3box3BoxVyxGSgD", false),
-            ("$sSay3box3BoxVyxGGD", false), ("$s4text0A3BoxVyxG_SitD", false), ("$sSi_SitD", false), ("$sSS5IndexVSgD", false), ("Int", false),
-            ("$s99999999999999999999999xSgD", true), ("$sSpyxGD", false), ("$sSRyxGSgD", false), ("$ss7KeyPathCyxSiGD", false),
-        ]) func `the mangled name of a type says whether it holds a generic value`(_ type: Swift.String, _ holds: Swift.Bool) {
-            #expect(Rule.Trap.Mangled.holdsGeneric(type) == holds)
+        @Test func `a closure or a conformance that traps is listed where it is written, and the call of it is not`() throws {
+            let low = """
+                public protocol Named { var name: String { get }; func at(_ i: Int) -> Int }
+                public func run(_ f: (Int) -> Int, _ n: some Named) -> String { _ = f(3); return n.name }
+                """
+            let user = """
+                import low
+                public struct Loud: Named, CustomStringConvertible {
+                    let a: [Int]
+                    public init(_ a: [Int]) { self.a = a }
+                    public var name: String { a.isEmpty ? "" : "\\(a.first!)\\(a[1])" }
+                    public var description: String { "\\(a[0])" }
+                    public func at(_ i: Int) -> Int { a[i] }
+                }
+                public func use(_ a: [Int]) -> String { run({ a[$0] }, Loud(a)) }
+                """
+            let below = try Self.module(low, named: "low")
+            let alone = Rule.Trap.Listing.of([.init(name: "low", own: true, files: below.files)])
+            #expect((alone.places + alone.undecided).isEmpty)
+            let listing = Rule.Trap.Listing.of([.init(name: "low", own: false, files: below.files), try Self.module(user, over: low)])
+            #expect((listing.places + listing.undecided).map(\.code).sorted() == ["a[$0]", "a[0]", "a[1]", "a[i]"])
+        }
+
+        @Test func `a generic function that hands over a bad value of its own is a finding, and one that hands on its argument is not`() throws {
+            let split = try Self.split(
+                """
+                public func first<C: Collection>(_ c: C) -> C.Element { c[c.startIndex] }
+                public func at<C: Collection>(_ c: C, _ i: C.Index) -> C.Element { c[i] }
+                public func beyond<C: Collection>(_ c: C, _ i: C.Index) -> C.Element { c[c.index(after: i)] }
+                public func plus<T: Numeric>(_ a: T, _ b: T) -> T { a + b }
+                public func raised<T: Numeric>(_ a: T) -> T { a + 1 }
+                public func total<T: Numeric>(_ a: [T]) -> T { a.reduce(.zero, +) }
+                public func sum(_ a: Int) -> Int { plus(a, 1) }
+                public func every<C: Collection>(_ c: C) -> [C.Element] {
+                    var all: [C.Element] = []
+                    var i = c.startIndex
+                    while i < c.endIndex { all.append(c[i]); c.formIndex(after: &i) }
+                    return all
+                }
+                public func narrow<T: BinaryInteger>(_ v: T) -> UInt8 { UInt8(v) }
+                public func moved<C: MutableCollection>(_ c: inout C, _ i: UInt) where C.Index == Int {
+                    guard let index = Int(exactly: i) else { return }
+                    c.swapAt(index, index)
+                }
+                """
+            )
+            #expect(split.findings == ["index c[c.startIndex]", "arithmetic a + 1", "call plus(a, 1)", "conversion UInt8(v)"])
+            #expect(split.undecided == ["index c[c.index(after: i)]", "arithmetic +", "index c.swapAt(index, index)"])
+        }
+
+        @Test func `a requirement of our own given a value of the caller's own is undecided where a conformance can trap on it`() throws {
+            let split = try Self.split(
+                """
+                public protocol Store { associatedtype E; var count: Int { get }; func at(slot i: Int) -> E; func plain(_ i: Int) -> Int }
+                public struct Box: Store {
+                    let a: [Int]
+                    public init(_ a: [Int]) { self.a = a }
+                    public var count: Int { a.count }
+                    public func at(slot i: Int) -> Int { a[i] }
+                    public func plain(_ i: Int) -> Int { i &+ 1 }
+                }
+                public func past<S: Store>(_ s: S) -> S.E { s.at(slot: s.count) }
+                public func same<S: Store>(_ s: S, _ i: Int) -> S.E { s.at(slot: i) }
+                public func total<S: Store>(_ s: S) -> Int { s.plain(s.count) }
+                """
+            )
+            #expect(split.findings == ["index a[i]"])
+            #expect(split.undecided == ["call s.at(slot: s.count)"])
+        }
+
+        static let scanner = """
+            public struct Scan {
+                @usableFromInline var offset = 0
+                let source: [UInt8]
+                public init(_ source: [UInt8]) { self.source = source }
+                var isAtEnd: Bool { offset == source.count }
+                public func peek() -> UInt8? { isAtEnd ? nil : source[offset] }
+                public mutating func advance() { precondition(offset < source.count); offset += 1 }
+                public var position: UInt { UInt(offset) }
+            }
+
+            """
+
+        @Test func `a step of a scanner is safe right after it showed an element, and undecided after a change`() throws {
+            let split = try Self.split(
+                Self.scanner + """
+                    public func one(_ s: inout Scan) { while let b = s.peek() { _ = b; s.advance() } }
+                    public func other(_ s: inout Scan) { while s.peek() != nil { s.advance() } }
+                    public func past(_ s: inout Scan) { while let b = s.peek() { guard b < 128 else { s.advance(); continue }; s.advance() } }
+                    public func stays(_ s: inout Scan) { if let b = s.peek() { if b > 9 { s.advance() }; s.advance(/* if */) } }
+                    public func two(_ s: inout Scan) { while let b = s.peek() { _ = b; s.advance(); s.advance( ) } }
+                    public func given(_ s: inout Scan, _ f: (inout Scan) -> Void) { if let b = s.peek() { _ = b; f(&s); s.advance(/* f */) } }
+                    public func set(_ s: inout Scan, _ o: Scan) { if let b = s.peek() { _ = b; s = o; s.advance(/* o */) } }
+                    public func kept(_ s: inout Scan) { if let b = s.peek() { _ = b; let g = { s.advance(/* g */) }; g(); g() } }
+                    """
+            )
+            #expect(split.findings == ["precondition precondition(offset < source.count)"])
+            #expect(split.undecided == ["call s.advance(/* if */)", "call s.advance( )", "call s.advance(/* f */)", "call s.advance(/* o */)", "call s.advance(/* g */)"])
+        }
+
+        @Test func `what a call shows holds only where the call ran to its end`() throws {
+            let places = try Self.places(
+                """
+                enum Refused: Error { case one }
+                func checked(_ a: [Int], _ i: Int) throws -> Int { guard i >= 0, i < a.count else { throw Refused.one }; return 1 }
+                struct Asked { func sure(_ a: [Int], _ i: Int) -> Int { precondition(i >= 0 && i < a.count); return 1 } }
+                public func done(_ a: [Int], _ i: Int) throws -> Int { _ = try checked(a, i); return a[i] }
+                public func dropped(_ a: [Int], _ i: Int) -> Int { _ = try? checked(a, i); return a[ i] }
+                public func caught(_ a: [Int], _ i: Int) -> Int { do { _ = try checked(a, i) } catch {}; return a[i ] }
+                public func left(_ a: [Int], _ i: Int) -> Int { do { _ = try checked(a, i) } catch { return 0 }; return a[i] }
+                func chained(_ q: Asked?, _ a: [Int], _ i: Int) -> Int { _ = q?.sure(a, i); return a[ i ] }
+                public func taken(_ a: [Int]) -> Int { var b = a; guard b.count > 1 else { return 0 }; let c = b.removeLast(); return c + b[1] }
+                """
+            )
+            #expect(places.filter { $0.hasPrefix("index") } == ["index a[ i]", "index a[i ]", "index a[ i ]", "index b[1]"])
+        }
+
+        @Test func `a method that moves on when it returns, and one a subclass can override, show nothing of the state after`() throws {
+            let places = try Self.places(
+                """
+                public struct Walk {
+                    var at = 0
+                    let all: [Int]
+                    public init(_ all: [Int]) { self.all = all }
+                    mutating func step() -> Bool { defer { at += 1 }; return at < all.count }
+                    public mutating func next() -> Int { step() ? all[at] : 0 }
+                }
+                open class Guarded {
+                    public init() {}
+                    open func fits(_ a: [Int], _ i: Int) -> Bool { i >= 0 && i < a.count }
+                    public final func sure(_ a: [Int], _ i: Int) -> Bool { i >= 0 && i < a.count }
+                }
+                public func open(_ g: Guarded, _ a: [Int], _ i: Int) -> Int { g.fits(a, i) ? a[ i] : 0 }
+                public func final(_ g: Guarded, _ a: [Int], _ i: Int) -> Int { g.sure(a, i) ? a[i] : 0 }
+                """
+            )
+            #expect(places == ["index all[at]", "index a[ i]"])
+        }
+
+        @Test func `a position that one of its own writes can take out of bounds stays a place`() throws {
+            let back = Self.scanner.replacing("offset += 1 }", with: "offset += 1 }\n    public mutating func back() { offset -= 1 }")
+            #expect(try Self.places(back).filter { $0.contains("[offset]") || $0.contains("UInt(offset)") } == ["index source[offset]", "conversion UInt(offset)"])
+            let shorter = Self.scanner.replacing("let source", with: "var source").replacing("offset += 1 }", with: "offset += 1 }\n    public mutating func cut() { source = [] }")
+            #expect(try Self.split(shorter).undecided == ["index source[offset]"])
+            let open = Self.scanner.replacing("@usableFromInline var offset", with: "public var offset")
+            #expect(try Self.split(open).undecided.contains("index source[offset]"))
+            let elsewhere = Self.scanner + "func move(_ s: inout Scan, _ n: Int) { s.offset = n }"
+            #expect(try Self.places(elsewhere).filter { $0.contains("[offset]") || $0.contains("UInt(offset)") } == ["index source[offset]", "conversion UInt(offset)"])
+        }
+
+        @Test func `an internal function is judged by the values its callers hand on, and not where a caller may be unseen`() throws {
+            let places = try Self.places(
+                """
+                func seen(_ a: Int) -> UInt { UInt(a) }
+                public func loop() { for i in 0..<8 { _ = seen(i) }; _ = seen(3) }
+                func both(_ a: Int) -> Int8 { Int8(a) }
+                public func small() { _ = both(3); _ = both(300) }
+                func passed(_ a: Int) -> UInt { UInt( a) }
+                public func map(_ x: [Int]) -> [UInt] { _ = passed(3); return x.map(passed) }
+                package func shared(_ a: Int) -> UInt { UInt(a ) }
+                public func share() { _ = shared(3) }
+                struct Mark: Hashable { let n: Int; func hash(into h: inout Hasher) { h.combine(UInt(n)) } }
+                """
+            )
+            #expect(places == ["conversion Int8(a)", "conversion UInt( a)", "conversion UInt(a )", "conversion UInt(n)"])
+        }
+
+        @Test func `a value followed through a conversion of ours is a finding where the caller hands it on`() throws {
+            let split = try Self.split(
+                """
+                public struct Place { public let raw: UInt; public init(_ raw: UInt) { self.raw = raw } }
+                extension Int { public init?(exactly p: Place) { guard p.raw <= UInt(Self.max) else { return nil }; self = Int(p.raw) } }
+                public func at(_ a: [Int], _ p: Place) -> Int {
+                    guard let index = Int(exactly: p) else { preconditionFailure() }
+                    return a[index]
+                }
+                public func make(_ p: Place) -> [UInt] {
+                    guard let n = Int(exactly: p) else { return [] }
+                    return (0..<n).map { UInt($0) }
+                }
+                """
+            )
+            #expect(split.findings == ["precondition preconditionFailure()", "index a[index]"])
+            #expect(split.undecided == [])
+        }
+
+        @Test func `a pointer step, a cast between words and a duration of 64 bits are no places, and what the library checks is`() throws {
+            let split = try Self.split(
+                """
+                public func f(_ p: UnsafeMutablePointer<Int>, _ q: UnsafePointer<Int>, _ n: Int, _ s: Int64, _ w: Int128, _ a: [Int], _ r: Range<Int>) {
+                    _ = p.advanced(by: n)
+                    _ = p.move()
+                    p.initialize(to: 1)
+                    p.deinitialize(count: 1)
+                    p.deinitialize(count: n)
+                    p.update(from: q, count: 3)
+                    _ = unsafeBitCast(n, to: UInt.self)
+                    _ = Duration.seconds(s) + .nanoseconds(s)
+                    _ = Duration.seconds(w)
+                    _ = a.index(after: n)
+                    _ = a.span.extracting(r)
+                    _ = UnsafeMutablePointer<Int>.allocate(capacity: n)
+                }
+                public func g(_ a: Duration, _ b: Duration) -> Duration { a + b }
+                """
+            )
+            #expect(
+                split.findings == [
+                    "precondition p.deinitialize(count: n)", "precondition p.update(from: q, count: 3)", "arithmetic Duration.seconds(w)",
+                    "arithmetic a.index(after: n)", "index a.span.extracting(r)", "precondition UnsafeMutablePointer<Int>.allocate(capacity: n)",
+                    "arithmetic a + b",
+                ]
+            )
+            #expect(split.undecided == [])
+        }
+
+        @Test func `a value put in an output span is no place where the span is seen not to be full`() throws {
+            let split = try Self.split(
+                """
+                public func f(_ output: inout OutputSpan<Int>, _ a: [Int]) {
+                    var rest = a[...]
+                    while !output.isFull, let one = rest.popFirst() { output.append(one) }
+                    output.append(3)
+                    if !output.isFull { output.append(4); output.append(5) }
+                }
+                """
+            )
+            #expect(split.findings + split.undecided == ["precondition output.append(3)", "precondition output.append(5)"])
+        }
+
+        @Test func `a range that contains a value bounds it, and a fixed array knows its size`() throws {
+            let split = try Self.split(
+                """
+                public func f(_ n: Int, _ a: InlineArray<4, Int>) -> Int {
+                    guard (0..<9).contains(n) else { fatalError() }
+                    _ = UInt8(n)
+                    _ = a[3]
+                    _ = a[n & 3]
+                    return a[n]
+                }
+                """
+            )
+            #expect(split.findings == ["fatal fatalError()"])
+            #expect(split.undecided == ["index a[n]"])
         }
 
         static func agreed(_ place: Rule.Reason.Place, _ claim: Rule.Reason.Claim, reader: Swift.Int? = 2) throws -> [Rule.Reason] {

@@ -14,6 +14,8 @@
             var limits: [Swift.String: Rule.Trap.Limit] = [:]
             var reaches: [Swift.String: Rule.Trap.Reach] = [:]
             var path: Swift.Set<Swift.String>? = []
+            var touched: Swift.Set<Swift.String> = []
+            var unless: Swift.Set<Rule.Trap.Relation>?
         }
     }
 
@@ -59,6 +61,7 @@
         }
 
         mutating func shadow(_ names: Swift.Set<Swift.String>) {
+            touched.formUnion(names)
             for name in names {
                 open[name] = nil
                 reaches[name] = nil
@@ -67,10 +70,11 @@
             }
         }
 
-        mutating func forget(_ changed: Swift.Set<Swift.String>) {
+        mutating func forget(_ changed: Swift.Set<Swift.String>, fresh: Swift.Bool = false) {
             guard !changed.isEmpty else { return }
+            touched.formUnion(changed)
             func gone(_ key: Swift.String) -> Swift.Bool {
-                changed.contains { key == $0 || key.hasPrefix("\($0).") || key.hasPrefix("\($0)+") || key.hasPrefix("\($0)-") }
+                !fresh && key.contains("()") || changed.contains { key == $0 || key.hasPrefix("\($0).") || key.hasPrefix("\($0)+") || key.hasPrefix("\($0)-") }
             }
             ranges = ranges.filter { !gone($0.key) }
             present = present.filter { !gone($0) }

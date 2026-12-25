@@ -7,6 +7,69 @@
             var index = Rule.Trap.Index()
             var bodies: [Rule.Trap.Body] = []
             var owners: [Swift.String: [Swift.Int]] = [:]
+            var broken: Swift.Set<Swift.String> = []
+            var referred: Swift.Set<Swift.String> = []
+        }
+    }
+
+    extension Rule.Trap.Listing.Gathering {
+        mutating func gather(_ module: Rule.Trap.Module) {
+            let trees = module.files.map(\.tree)
+            index.count(trees)
+            index.release(trees)
+            for _ in 0..<2 {
+                for tree in trees { index.add(tree, module: module.name, own: module.own) }
+            }
+            index.suppose(trees)
+            index.close(trees)
+            let before = (bodies: bodies.count, owners: owners)
+            func again(_ gathering: inout Self) {
+                gathering.bodies.removeLast(gathering.bodies.count - before.bodies)
+                gathering.owners = before.owners
+                gathering.broken = []
+                for file in module.files { gathering.gather(file.tree.all("items"), file: file.path, module: module) }
+            }
+            again(&self)
+            while index.drop(broken) { again(&self) }
+            for _ in 0..<3 {
+                let changed = learn(from: before.bodies)
+                if !changed { break }
+                again(&self)
+            }
+            index.caps = []
+            index.entries = [:]
+            index.closed = [:]
+            referred = []
+        }
+
+        private mutating func learn(from first: Swift.Int) -> Swift.Bool {
+            var changed = false
+            var entries: [Swift.String: Rule.Trap.Entry] = [:]
+            var barred = referred
+            for body in bodies[first...] {
+                for symbol in body.symbols {
+                    let open = index.declarations[symbol]?.overridable ?? false
+                    let summary = open ? Rule.Trap.Summary(parameters: body.summary.parameters, needs: body.summary.needs) : body.summary
+                    guard index.summaries[symbol] != summary else { continue }
+                    index.summaries[symbol] = summary
+                    changed = true
+                }
+                for call in body.calls {
+                    for usr in call.callees where index.closed[usr] != nil {
+                        guard let entry = call.entry else {
+                            barred.insert(usr)
+                            continue
+                        }
+                        entries[usr] = entries[usr].map { $0.met(entry) } ?? entry
+                    }
+                }
+            }
+            for usr in barred { entries[usr] = nil }
+            if entries != index.entries {
+                index.entries = entries
+                changed = true
+            }
+            return changed
         }
     }
 
@@ -83,7 +146,9 @@
             var reading = Rule.Trap.Reading(index: index, parameters: .init(Self.parameters(node) + given))
             reading.making = node.kind == "constructor_decl"
             reading.hidden = node.kind == "destructor_decl" || Rule.Trap.Index.closed(node)
-            reading.read(body)
+            reading.read(body, usr: symbols.first ?? "")
+            broken.formUnion(reading.broken)
+            referred.formUnion(reading.referred)
             let found = reading.found
             let calls = reading.calls
             var made = Rule.Trap.Body(
@@ -99,18 +164,54 @@
             made.found = found
             made.calls = calls
             made.parameters = Self.parameters(node) + given
+            made.summary = .of(reading.outcomes, parameters: made.parameters, needs: Self.needs(reading))
+            made.symbols = Self.symbols(node, symbols)
             for symbol in symbols { owners[symbol, default: []].append(bodies.count) }
             bodies.append(made)
         }
 
-        private func trapping(passed: Swift.Bool) -> [Swift.Bool] {
-            var trapping = bodies.map { body in body.found.contains { ($0.kind != .unseen || $0.filled) && ($0.passed || !passed) } }
+        private static func symbols(_ node: Rule.Trap.Node, _ symbols: [Swift.String]) -> [Swift.String] {
+            guard node.kind == "accessor_decl" else { return symbols }
+            return symbols.dropFirst().map { node.flags.contains("get") ? $0 : "set \($0)" }
+        }
+
+        private static func needs(_ reading: Rule.Trap.Reading) -> Swift.Set<Rule.Trap.Relation>? {
+            var needs: Swift.Set<Rule.Trap.Relation> = []
+            for asked in reading.found.filter({ $0.kind != .unseen || $0.filled }).map(\.needs) + reading.calls.map(\.needs) {
+                guard let asked else { return nil }
+                needs.formUnion(asked)
+            }
+            return needs.count > 16 ? nil : needs
+        }
+
+        private func carrying(_ trapping: [Swift.Bool]) -> [Swift.Bool] {
+            var carrying = bodies.map { body in
+                body.found.contains(where: \.carried)
+                    || body.calls.contains { call in call.vague && call.handed && call.callees.contains { (owners[$0] ?? []).contains { trapping[$0] } } }
+            }
+            var changed = true
+            while changed {
+                changed = false
+                for (number, body) in bodies.enumerated() where !carrying[number] {
+                    guard body.calls.contains(where: { call in call.handed && call.callees.contains { (owners[$0] ?? []).contains { carrying[$0] } } }) else { continue }
+                    carrying[number] = true
+                    changed = true
+                }
+            }
+            return carrying
+        }
+
+        private func trapping(passed: Swift.Bool, carrying: [Swift.Bool]? = nil) -> [Swift.Bool] {
+            var trapping = bodies.map { body in body.found.contains { (carrying == nil || !$0.carried) && ($0.kind != .unseen || $0.filled) && ($0.passed || !passed) } }
             var changed = true
             while changed {
                 changed = false
                 for (number, body) in bodies.enumerated() where !trapping[number] {
                     let reaches = body.calls.contains { call in
-                        (call.passed || !passed) && call.callees.contains { (owners[$0] ?? []).contains { trapping[$0] } }
+                        call.needs != [] && (call.passed || !passed)
+                            && call.callees.contains { usr in
+                                (owners[usr] ?? []).contains { trapping[$0] || !call.handed && carrying?[$0] ?? false }
+                            }
                     }
                     if reaches {
                         trapping[number] = true
@@ -141,7 +242,7 @@
         }
 
         private func reached(_ call: Rule.Trap.Found, _ shown: [[Swift.Set<Swift.String>]]) -> [Swift.Set<Swift.String>] {
-            guard call.shown != nil else { return [] }
+            guard call.shown != nil, call.needs != [] else { return [] }
             return call.callees.flatMap { owners[$0] ?? [] }.flatMap { callee in
                 shown[callee].compactMap { mapped($0, call, bodies[callee].parameters) }
             }
@@ -215,6 +316,8 @@
         func listing(texts: [Swift.String: Rule.Trap.Text], reasons: [Rule.Reason]) -> Rule.Trap.Listing {
             let trapping = trapping(passed: true)
             let traps = self.trapping(passed: false)
+            let carrying = carrying(trapping)
+            let own = self.trapping(passed: false, carrying: carrying)
             let shown = shown()
             let callers = callers()
             let agreed = reasons.filter { $0.unagreed == nil }
@@ -223,6 +326,7 @@
             var stated = bodies.map { body in
                 body.found.contains(where: \.stated)
             }
+            var recorded: Swift.Set<Swift.Int> = []
             var places: [Rule.Trap] = []
             var undecided: [Rule.Trap] = []
             var answered: [Rule.Trap] = []
@@ -235,10 +339,13 @@
                 for (number, body) in bodies.enumerated() where body.own {
                     guard let text = texts[body.file] else { continue }
                     let declaration = text.quoted(body.start, body.end)
-                    var found = body.found
+                    var found = body.found.filter { !$0.carried }
                     for call in body.calls {
                         let callees = call.callees.flatMap { owners[$0] ?? [] }
-                        let needs = callees.contains { bodies[$0].own ? stated[$0] : trapping[$0] }
+                        if call.needs == [], recorded.isDisjoint(with: callees) { continue }
+                        if call.idle, callees.allSatisfy({ !bodies[$0].own && (call.given.isEmpty || !stated[$0]) }) { continue }
+                        if call.handed, call.vague || !callees.contains(where: { bodies[$0].own ? stated[$0] : own[$0] }) { continue }
+                        let needs = callees.contains { bodies[$0].own && !call.vague ? stated[$0] || carrying[$0] : trapping[$0] }
                         let holds = callees.contains { !bodies[$0].own && !trapping[$0] && traps[$0] }
                         guard needs || holds else { continue }
                         var place = call
@@ -281,7 +388,10 @@
                         } else {
                             undecided.append(place)
                         }
-                        if round == 0, preconditions.contains(spot) { stated[number] = true }
+                        if round == 0, preconditions.contains(spot) {
+                            stated[number] = true
+                            recorded.insert(number)
+                        }
                     }
                 }
             }

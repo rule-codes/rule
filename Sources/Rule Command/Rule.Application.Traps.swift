@@ -34,16 +34,21 @@
                     tree of each module, the rule-codes dependencies included. A place is a force unwrap, try!, \
                     as!, fatalError, precondition, assert, an index, integer arithmetic or a conversion that can \
                     overflow, a range whose bounds can cross, a read of an unowned reference, a call to a function \
-                    with a stated precondition (in another package: any function that can trap), and a call the \
-                    reading cannot see through: a closure, a protocol requirement, an overridable method, or code \
-                    with no recorded precondition. A place is a finding when the source shows an input that \
-                    reaches the trap: an argument, a value an initializer takes untested, a closure the caller \
-                    gives or a requirement another type fills in, with no test of it before the place. A place that \
+                    with a stated precondition (in another package: any function that can trap), and code with no \
+                    recorded precondition. A call of a closure, of a protocol requirement or of a method a subclass \
+                    overrides is no place by itself: the trap is listed where it is written, in the closure or in the \
+                    conformance, in the package that holds it. It is a place where a generic function hands over a \
+                    value of its own that the requirement may not accept, such as an index past the end; a function \
+                    that hands on its own arguments unchanged passes the question on to its callers. A place is a \
+                    finding when the source shows an input that reaches the trap: an argument, a value an initializer \
+                    takes untested or a closure the caller gives, with no test of it before the place. A place that \
                     is shown neither to trap nor to be safe is listed apart as undecided. A place is left out when \
-                    the guards, loop ranges and value ranges around it show it cannot trap, and so is a stored counter \
-                    that starts at a literal and only moves by literal steps. A parameter of a function that is not \
-                    public is an input only where a caller in the package hands on an untested input of its own; \
-                    else the place is undecided. What is not read: the branches of #if that this platform \
+                    the source proves it cannot trap: by the guards, loop ranges and value ranges around it, by what \
+                    a function it calls needs and gives, by what holds after every write of a stored property that \
+                    only its module can write, or by the values every caller of an internal function hands on. A \
+                    stored counter that starts at a literal and only moves by literal steps is left out too. A \
+                    parameter of a function that is not public is an input only where a caller in the package hands on \
+                    an untested input of its own; else the place is undecided. What is not read: the branches of #if that this platform \
                     does not compile, test targets, macro expansions and synthesized code. Exhausted memory and \
                     stack are not counted.
 

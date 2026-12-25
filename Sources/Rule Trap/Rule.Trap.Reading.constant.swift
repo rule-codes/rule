@@ -12,6 +12,7 @@
             }
             guard let callee = Self.callee(bare)?.reference else { return nil }
             let arguments = Self.arguments(bare)
+            if let range = Self.ranged(bare), Self.arguments(range).allSatisfy(Self.constant) { return open(arguments[0], facts) }
             if callee.name == "!", arguments.count == 1 { return reaches(arguments[0], !truth, facts) }
             if arguments.count == 2, callee.name == "&&" || callee.name == "||" {
                 let first = reaches(arguments[0], truth, facts)
@@ -180,9 +181,21 @@
             }.first
         }
 
+        func opened(_ parts: [Rule.Trap.Node], _ facts: Rule.Trap.Facts) -> Swift.Set<Swift.String>? {
+            var roots: Swift.Set<Swift.String> = []
+            for part in parts {
+                guard let open = open(part, facts) else { return nil }
+                roots.formUnion(open)
+            }
+            return roots.isEmpty ? nil : roots
+        }
+
         static func abstract(_ type: Swift.String) -> Swift.Bool {
             guard type.hasPrefix("$s") else { return false }
             var name = type.dropFirst(2)
+            if name.hasSuffix("D") { name = name.dropLast() }
+            if name.hasSuffix("Qzz") || name.hasSuffix("Qzm") { name = name.dropLast() }
+            if name.hasSuffix("Qz") { return !name.contains("G") }
             while let last = name.last, last == "D" || last == "z" || last == "m" { name = name.dropLast() }
             if name == "x" || name.hasSuffix("_p") { return true }
             if name.hasPrefix("q"), name.dropFirst().allSatisfy({ $0 == "d" || $0 == "_" || $0.isNumber }) { return true }

@@ -16,8 +16,10 @@
             _ receiver: Rule.Trap.Node?,
             _ facts: Rule.Trap.Facts,
             _ start: Swift.Int,
-            _ end: Swift.Int
+            _ end: Swift.Int,
+            stores: Swift.Bool = false
         ) {
+            if callees.contains(where: index.bodied.contains) { check(arguments, receiver, facts) }
             var call = Rule.Trap.Found(kind: .call, start: start, end: end, reason: name, callees: callees, passed: passes(node))
             if !caught {
                 call.given = arguments.map { whole($0, facts) }
@@ -28,7 +30,60 @@
                 call.tested = tested(facts)
                 call.shown = []
             }
+            call.needs = needs(callees, arguments, receiver, facts, stores: stores)
+            call.entry = callees.count == 1 ? entry(callees[0], arguments, receiver, facts) : nil
+            call.idle = arguments.allSatisfy { ["default_argument_expr", "type_expr", "dot_self_expr"].contains($0.kind) } && receiver.map { $0.kind == "type_expr" } ?? true
+            call.handed = handsOn(arguments, receiver, facts)
             calls.append(call)
+        }
+
+        mutating func meet(_ node: Rule.Trap.Node, _ usr: Swift.String, _ arguments: [Rule.Trap.Node], _ receiver: Rule.Trap.Node?, _ facts: Rule.Trap.Facts) {
+            guard !arguments.allSatisfy({ $0.kind == "default_argument_expr" }), let start = node.start, let end = node.end else { return }
+            let known = index.conformers(of: usr)
+            guard !known.isEmpty else { return }
+            pass(node, index.declarations[usr]?.name ?? "", known, arguments, receiver, facts, start, end)
+            calls[calls.count - 1].shown = nil
+            calls[calls.count - 1].vague = true
+        }
+
+        private mutating func check(_ arguments: [Rule.Trap.Node], _ receiver: Rule.Trap.Node?, _ facts: Rule.Trap.Facts) {
+            guard !capped.isEmpty, (arguments + (receiver.map { [$0] } ?? [])).contains(where: Self.isSelf) else { return }
+            check(facts)
+        }
+
+        private func needs(
+            _ callees: [Swift.String],
+            _ arguments: [Rule.Trap.Node],
+            _ receiver: Rule.Trap.Node?,
+            _ facts: Rule.Trap.Facts,
+            stores: Swift.Bool
+        ) -> Swift.Set<Rule.Trap.Relation>? {
+            var needs: Swift.Set<Rule.Trap.Relation> = []
+            for usr in callees where index.bodied.contains(usr) {
+                guard let summary = index.summaries[stores ? "set \(usr)" : usr], let asked = summary.needs else { return nil }
+                for relation in asked {
+                    let named = relation.renamed { name in
+                        if name == "self" { return receiver.flatMap { $0.kind == "type_expr" ? nil : key($0, facts) } }
+                        guard let place = summary.parameters.firstIndex(of: name), place < arguments.count else { return nil }
+                        if let literal = Self.literal(arguments[place]) { return "\(literal.low)" }
+                        return key(arguments[place], facts)
+                    }
+                    if let named, facts.proves(named) { continue }
+                    if case .from(let name, let bound) = relation, let place = summary.parameters.firstIndex(of: name), place < arguments.count,
+                        let known = interval(arguments[place], facts), known.low >= bound
+                    {
+                        continue
+                    }
+                    if case .upTo(let name, let bound) = relation, let place = summary.parameters.firstIndex(of: name), place < arguments.count,
+                        let known = interval(arguments[place], facts), known.high <= bound
+                    {
+                        continue
+                    }
+                    guard let named, steady([named], facts) != nil else { return nil }
+                    needs.insert(named)
+                }
+            }
+            return needs
         }
 
         private func tested(_ facts: Rule.Trap.Facts) -> Swift.Set<Swift.String> {
@@ -108,6 +163,9 @@
             guard let type, !keys.contains(where: { limit($0, facts).step }) else { return nil }
             let first = reach(left, facts)
             guard let first, let second else { return nil }
+            if sign != "-" || type.low < 0, first.covers(type), second.covers(type), first.roots.isDisjoint(with: second.roots) {
+                return first.roots.union(second.roots)
+            }
             if let result = first.applying(sign, second) { return result.leaves(type) ? result.roots : nil }
             return nil
         }
@@ -151,7 +209,7 @@
         func take(_ pattern: Rule.Trap.Node, from initial: Rule.Trap.Node, _ before: Rule.Trap.Facts, _ facts: inout Rule.Trap.Facts) {
             let names = Self.names(pattern)
             facts.shadow(names)
-            if Self.exact(Self.bare(initial)), let name = names.first {
+            if Self.exact(Self.bare(initial)) || carried(initial, before) != nil, let name = names.first {
                 if !changing.contains(name) { facts.reaches[name] = reach(initial, before) }
                 return
             }
@@ -196,7 +254,7 @@
         }
 
         func vanishes(_ node: Rule.Trap.Node, _ facts: Rule.Trap.Facts) -> Swift.Set<Swift.String>? {
-            if let open = open(node, facts) { return open }
+            if let open = open(node, facts) ?? vanished(node, facts) { return open }
             let bare = Self.bare(node)
             guard Self.exact(bare), let type = Rule.Trap.Interval.of(type: "\(bare.type.dropLast(3))D"),
                 let reach = reach(Self.arguments(bare)[0], facts), reach.leaves(type)
@@ -235,20 +293,17 @@
                 if let body = item["body"] { value(body, &inside) }
                 caught = outer
             }
-            facts.forget(changed(node))
+            let through = node.all("catch_stmts").allSatisfy { $0["body"].map(leaves) ?? false }
+            if through { facts.forget(changed(node)) } else { facts.fall(back: before, changed(node)) }
             for key in facts.limits.keys where before.limits[key] != facts.limits[key] { facts.limits[key]?.tested = true }
         }
 
         mutating func traverse(_ node: Rule.Trap.Node, _ sequence: Rule.Trap.Node, _ facts: Rule.Trap.Facts) {
             let type = sequence.type
-            if Self.abstract(type) { return add(.unseen, sequence, "the iterator of a generic sequence", shown: []) }
+            if Self.abstract(type) { return }
             let steps = index.witnesses("makeIterator", on: type) + index.witnesses("next", on: type)
             if let start = sequence.start, let end = sequence.end, !steps.isEmpty {
                 return pass(sequence, "the iterator", steps, [], sequence, facts, start, end)
-            }
-            let wraps = ["$ss18EnumeratedSequence", "$ss18ReversedCollection", "$ss12Zip2Sequence", "$ss4Lazy", "$ss5Slice", "$ss12LazySequence"]
-            if wraps.contains(where: { type.hasPrefix($0) }), type.contains("x") || type.contains("Q") {
-                add(.unseen, sequence, "the iterator of a generic sequence")
             }
         }
     }

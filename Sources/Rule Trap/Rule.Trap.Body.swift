@@ -14,6 +14,8 @@
             var found: [Found] = []
             var calls: [Found] = []
             var parameters: [Swift.String] = []
+            var summary = Summary()
+            var symbols: [Swift.String] = []
         }
     }
 #endif

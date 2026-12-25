@@ -4,11 +4,19 @@
     extension Rule.Trap.Reading {
         mutating func block(_ node: Rule.Trap.Node, _ facts: inout Rule.Trap.Facts) {
             for element in node.all("elements") {
-                let changes = changed(element)
+                let changes = lasting(element)
                 value(element, &facts)
                 let assigns = element.kind == "assign_expr" || element.kind == "binary_expr" || element.kind == "pattern_binding_decl"
                 if !assigns { keep(&facts, across: element, changes) }
+                if element.kind == "pattern_binding_decl" { facts.forget(changes) }
+                if element.kind == "binary_expr", let last = Self.arguments(element).last { facts.forget(changed(last)) }
             }
+        }
+
+        private func lasting(_ node: Rule.Trap.Node) -> Swift.Set<Swift.String> {
+            guard node.kind == "guard_stmt" || node.kind == "if_stmt" else { return changed(node) }
+            let ways = [node["body"], node["then_stmt"], node["else_stmt"]].compactMap { $0 }.filter { !leaves($0) }
+            return (node.all("conditions") + ways).reduce(into: []) { $0.formUnion(changed($1)) }
         }
 
         private func keep(_ facts: inout Rule.Trap.Facts, across node: Rule.Trap.Node, _ changes: Swift.Set<Swift.String>) {
@@ -63,15 +71,23 @@
         private mutating func condition(_ node: Rule.Trap.Node, _ facts: inout Rule.Trap.Facts) {
             if node.kind == "pattern" {
                 guard let initial = node["initializer"] else { return }
+                let first = facts
                 let values = values(initial, &facts)
                 let before = facts
+                let needed = told(initial, true, facts)
                 facts.path = open(initial, facts).flatMap { roots in facts.path.map { $0.union(roots) } }
                 test(initial, &facts)
-                if let pattern = node["pattern"] { take(pattern, from: initial, before, &facts) }
+                if let pattern = node["pattern"] { take(pattern, from: initial, carried(initial, before) == nil ? before : first, &facts) }
                 guard let pattern = node["pattern"], let name = Self.bound(pattern) else { return }
                 let known = bounds(of: initial, facts)
-                facts.forget([name])
+                facts.forget([name], fresh: true)
                 take(known, for: name, &facts)
+                for relation in needed + (Self.exact(Self.bare(initial)) ? Swift.Array(present(initial, before) ?? []) : []) { facts.take(relation) }
+                if !changing.contains(name), carried(initial, before) != nil || Self.exact(Self.bare(initial)), let same = key(initial, before) {
+                    facts.aliases[name] = same
+                } else if let known = summary(of: initial, before)?.summary.range {
+                    facts.ranges[name] = known
+                }
                 if pattern.kind == "pattern_optional_some" {
                     found(name, in: initial, &facts)
                     if let spelled = key(initial, facts) { facts.present.insert(spelled) }
@@ -82,7 +98,11 @@
                         raise("\(collection).count", to: 1, &facts)
                     }
                 }
-                if let values { facts.ranges[name] = values }
+                if let values, facts.aliases[name] == nil { facts.ranges[name] = values }
+                let read = Self.bare(initial)
+                if read.kind == "member_ref_expr", let member = read.reference, Rule.Trap.Standard.declares(member.usr), let known = Rule.Trap.Standard.values[member.name] {
+                    facts.ranges[name] = known
+                }
                 return
             }
             value(node, &facts)
@@ -144,6 +164,10 @@
             for element in conditions { condition(element, &taken) }
             var other = facts
             untaken(conditions, &other)
+            if conditions.count == 1, conditions[0].kind != "pattern" {
+                taken.unless = steady(relations(conditions[0], false, facts), facts)
+            }
+            other.unless = steady(avoided(conditions, facts), facts)
             let then = node["then_stmt"]
             let otherwise = node["else_stmt"]
             if let then { value(then, &taken) }
@@ -151,9 +175,11 @@
             let thenLeaves = then.map(leaves) ?? false
             let elseLeaves = otherwise.map(leaves) ?? false
             if thenLeaves, !elseLeaves {
+                other.unless = facts.unless
                 facts = other
                 if let otherwise { keep(&facts, across: otherwise, changed(otherwise)) }
             } else if elseLeaves, !thenLeaves {
+                taken.unless = facts.unless
                 facts = taken
                 if let then { keep(&facts, across: then, changed(then)) }
             } else {
@@ -167,8 +193,25 @@
             for element in conditions { condition(element, &taken) }
             var other = facts
             untaken(conditions, &other)
+            other.unless = steady(avoided(conditions, facts), facts)
             if let body = node["body"] { value(body, &other) }
             facts = taken
+        }
+
+        private func avoided(_ conditions: [Rule.Trap.Node], _ facts: Rule.Trap.Facts) -> Swift.Set<Rule.Trap.Relation>? {
+            var inside = facts
+            var all: Swift.Set<Rule.Trap.Relation> = []
+            for condition in conditions {
+                guard condition.kind == "pattern" else {
+                    guard let known = relations(condition, true, inside) else { return nil }
+                    all.formUnion(known)
+                    continue
+                }
+                guard let initial = condition["initializer"], let known = present(initial, inside) else { return nil }
+                all.formUnion(known)
+                if let name = condition["pattern"].flatMap(Self.bound), !changing.contains(name), let same = key(initial, inside) { inside.aliases[name] = same }
+            }
+            return all
         }
 
         private mutating func invariants(_ node: Rule.Trap.Node, _ facts: Rule.Trap.Facts) -> [(name: Swift.String, bound: Swift.String)] {
@@ -219,9 +262,27 @@
             depth += 1
             defer { depth -= 1 }
             let kept = invariants(node, facts)
+            let lows = changed(node).filter { rises($0, in: node) }.flatMap { name in
+                facts.atMost.filter { $0.key.hasSuffix(".startIndex") && $0.value.contains(name) }.map { (low: $0.key, name: name) }
+            }
             keep(&facts, across: node, changed(node))
             for fact in kept { facts.set(fact.name, atMost: fact.bound) }
+            for fact in lows where facts.untouched(fact.low) { facts.set(fact.low, atMost: fact.name) }
             round(node, &facts)
+        }
+
+        private func rises(_ name: Swift.String, in node: Rule.Trap.Node) -> Swift.Bool {
+            func written(_ node: Rule.Trap.Node?) -> Swift.Bool { node.flatMap { key($0, .init(), plain: true) } == name }
+            func step(_ node: Rule.Trap.Node) -> Swift.Bool {
+                let bare = Self.bare(node)
+                return Self.callee(bare)?.reference?.name == "index" && Self.labels(bare) == ["after"] && written(Self.arguments(bare).first)
+            }
+            if node.kind == "call_expr", Self.callee(node)?.reference?.name == "formIndex", Self.labels(node) == ["after"], written(Self.arguments(node)[0]["sub_expr"]) {
+                return true
+            }
+            if node.kind == "assign_expr", written(node["dest"]) { return node["src"].map(step) ?? false }
+            if node.kind == "inout_expr", written(node["sub_expr"]) { return false }
+            return node.children.allSatisfy { rises(name, in: $0) }
         }
 
         private mutating func round(_ node: Rule.Trap.Node, _ facts: inout Rule.Trap.Facts) {
@@ -250,22 +311,9 @@
             if let source = source(sequence, facts), Self.sized(sequence.type), let name = Self.bound(pattern) { inside.open[name] = source.root }
             let sign = Self.callee(bare)?.reference?.name
             if let name = Self.bound(pattern) {
-                inside.forget([name])
+                inside.forget([name], fresh: true)
                 if sign == "..<" || sign == "..." {
-                    let bounds = Self.arguments(bare)
-                    if bounds.count == 2 {
-                        let low = values(bounds[0], &inside)
-                        let high = values(bounds[1], &inside)
-                        if let low, let high { inside.ranges[name] = .init(low.low, sign == "..<" ? Rule.Trap.Interval.sum(high.high, -1) : high.high) }
-                        if let upper = key(bounds[1], inside) {
-                            if sign == "..<" {
-                                inside.set(name, below: upper)
-                            } else {
-                                inside.set(name, atMost: upper)
-                                if upper.hasSuffix("-1") { inside.set(name, below: Swift.String(upper.dropLast(2))) }
-                            }
-                        }
-                    }
+                    span(bare, name, &inside)
                 } else if bare.kind == "member_ref_expr", bare.reference?.name == "indices", let base = bare["base"],
                     let collection = key(base, inside)
                 {
@@ -296,6 +344,21 @@
                 inside.path = nil
             }
             if let body = node["body"] { value(body, &inside) }
+        }
+
+        func span(_ range: Rule.Trap.Node, _ name: Swift.String, _ facts: inout Rule.Trap.Facts) {
+            let bounds = Self.arguments(range)
+            guard bounds.count == 2, let sign = Self.callee(range)?.reference?.name, sign == "..<" || sign == "..." else { return }
+            if let low = interval(bounds[0], facts), let high = interval(bounds[1], facts) {
+                facts.ranges[name] = .init(low.low, Swift.max(low.low, sign == "..<" ? Rule.Trap.Interval.sum(high.high, -1) : high.high))
+            }
+            guard let upper = key(bounds[1], facts) else { return }
+            if sign == "..<" {
+                facts.set(name, below: upper)
+            } else {
+                facts.set(name, atMost: upper)
+                if upper.hasSuffix("-1") { facts.set(name, below: Swift.String(upper.dropLast(2))) }
+            }
         }
 
         mutating func choose(_ node: Rule.Trap.Node, _ facts: inout Rule.Trap.Facts) {
@@ -351,6 +414,8 @@
             depth += 1
             defer { depth -= 1 }
             if node.kind != "autoclosure_expr" { inside.path = nil }
+            nested += 1
+            defer { nested -= 1 }
             once = false
             if let body = node["body"] ?? node["single_expr_body"] ?? (node.kind == "brace_stmt" ? node : nil) { value(body, &inside) }
         }
@@ -366,12 +431,17 @@
                     continue
                 }
                 let known = initial.map { bounds(of: $0, facts) }
-                facts.forget([name])
+                let same = initial.flatMap { index.numeric($0.type) || Self.abstract($0.type) || Rule.Trap.Interval.of(type: $0.type) != nil ? key($0, facts) : nil }
+                facts.forget([name], fresh: true)
                 facts.shadow([name])
                 if let initial, !changing.contains(name), Self.plain(initial), !Rule.Trap.Facts.uses(initial, name) { facts.made[name] = initial }
                 if let values { facts.ranges[name] = values }
                 guard let initial else { continue }
                 if let known { take(known, for: name, &facts) }
+                if let same, Swift.Int128(same) == nil, same != name, !same.hasPrefix("\(name)."), !same.contains("+"), !same.contains("-") {
+                    facts.set(name, atMost: same)
+                    facts.set(same, atMost: name)
+                }
                 if !changing.contains(name) { found(name, in: initial, &facts) }
                 let bare = Self.bare(initial)
                 if Self.callee(bare)?.reference?.name == "%", let values, values.low >= 0, let divisor = Self.arguments(bare).last,
@@ -405,15 +475,21 @@
         mutating func assign(_ node: Rule.Trap.Node, _ facts: inout Rule.Trap.Facts) {
             guard let source = node["src"], let target = node["dest"] else { return }
             let values = values(source, &facts)
+            store(target, values)
+            if nested == 0, Self.isSelf(target) || making && index.sole.contains(Self.bare(target).reference?.usr ?? "") { conclude(source, facts) }
             let before = found.count
+            storing = true
+            stored = source
             value(target, &facts)
+            storing = false
+            stored = nil
             found = Swift.Array(found.prefix(before)) + found.dropFirst(before).filter { $0.kind != .unowned || $0.start != target.start }
             guard let name = key(target, facts) else { return }
             let known = bounds(of: source, facts)
-            facts.forget([name])
+            facts.forget(changed(node))
             take(known, for: name, &facts)
             if Self.bare(target).kind == "declref_expr" { assigned.append((name, known.atMost.union(known.below))) }
-            if Self.bare(target).kind == "declref_expr", let values { facts.ranges[name] = values }
+            if ["declref_expr", "member_ref_expr"].contains(Self.bare(target).kind), let values { facts.ranges[name] = values }
         }
     }
 #endif

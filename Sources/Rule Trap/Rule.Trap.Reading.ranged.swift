@@ -18,11 +18,14 @@
         func interval(_ node: Rule.Trap.Node, _ facts: Rule.Trap.Facts) -> Rule.Trap.Interval? {
             if let literal = Self.literal(node) { return literal }
             let bare = Self.bare(node)
-            if let spelled = key(bare, facts), let known = facts.ranges[spelled] { return known }
+            if let spelled = key(bare, facts), let known = facts.ranges[spelled] {
+                return Rule.Trap.Interval.of(type: bare.type).map { known.clipped($0) } ?? known
+            }
             if bare.kind == "member_ref_expr", let reference = bare.reference, let known = property(bare, reference.name, reference.usr) {
                 return known
             }
-            let whole = Rule.Trap.Interval.of(type: bare.type)
+            var whole = Rule.Trap.Interval.of(type: bare.type)
+            if let type = whole, let known = summary(of: bare, facts)?.summary.range { whole = known.clipped(type) }
             let arguments = Self.arguments(bare)
             if Self.callee(bare)?.reference?.name == "??", arguments.count == 2,
                 Self.callee(Self.bare(arguments[0]))?.reference?.name == "map",
@@ -50,12 +53,20 @@
             if bare.kind == "autoclosure_expr", let body = bare["single_expr_body"] ?? bare["body"] {
                 return learn(body, truth, &facts)
             }
+            for relation in told(bare, truth, facts) { facts.take(relation) }
+            if !truth, bare.kind == "member_ref_expr", let member = bare.reference, member.name == "isFull", Rule.Trap.Standard.declares(member.usr),
+                let span = bare["base"].flatMap({ key($0, facts) })
+            {
+                facts.take(.from("\(span).freeCapacity", 1))
+                return
+            }
             if bare.kind == "member_ref_expr", bare.reference?.name == "isEmpty", let base = bare["base"], let collection = key(base, facts) {
                 if truth { facts.ranges["\(collection).count"] = .exactly(0) } else { raise("\(collection).count", to: 1, &facts) }
                 return
             }
             guard let sign = Self.callee(bare)?.reference?.name else { return }
             let arguments = Self.arguments(bare)
+            if truth, let range = Self.ranged(bare), let name = key(arguments[0], facts), Swift.Int128(name) == nil { return bounded(name, range, &facts) }
             if truth, sign == "hasSuffix" || sign == "hasPrefix", let text = arguments.first.flatMap({ Self.bare($0).texts["value"] }) {
                 var receiver = bare["fn"]
                 while let applied = receiver, Self.arguments(applied).isEmpty { receiver = applied["fn"] }
@@ -80,6 +91,7 @@
             if Self.bare(right).kind == "nil_literal_expr" || Self.bare(left).kind == "nil_literal_expr" {
                 let value = Self.bare(right).kind == "nil_literal_expr" ? left : right
                 if relation == "!=", let spelled = key(value, facts) { facts.present.insert(spelled) }
+                if relation == "!=" { for relation in told(value, true, facts) { facts.take(relation) } }
                 return
             }
             if relation == ">" || relation == ">=" {
@@ -115,6 +127,7 @@
                 if let b, let x, let y, Self.literal(right) == nil { facts.ranges[b] = .init(Swift.max(x.low, y.low), Swift.min(x.high, y.high)) }
 
             default:
+                if let a, let b { facts.take(.apart(a, b)) }
                 for (name, own, other) in [(a, x, y), (b, y, x)] {
                     guard let name, let own, let other, other.low == other.high else { continue }
                     if own.low == other.low {
@@ -125,9 +138,31 @@
             }
         }
 
+        static func ranged(_ node: Rule.Trap.Node) -> Rule.Trap.Node? {
+            guard callee(node)?.reference?.name == "contains", labels(node) == [""], let range = receiver(node).map(bare), range.kind == "binary_expr",
+                Rule.Trap.Interval.of(type: arguments(node)[0].type) != nil, let sign = callee(range)?.reference?.name, sign == "..<" || sign == "..."
+            else { return nil }
+            return range
+        }
+
+        private func bounded(_ name: Swift.String, _ range: Rule.Trap.Node, _ facts: inout Rule.Trap.Facts) {
+            let bounds = Self.arguments(range)
+            var inside = facts
+            span(range, name, &inside)
+            if let known = inside.ranges[name] {
+                facts.take(.from(name, known.low))
+                facts.take(.upTo(name, known.high))
+            }
+            if let high = key(bounds[1], facts), Swift.Int128(high) == nil {
+                facts.take(Self.callee(range)?.reference?.name == "..<" ? .below(name, high) : .most(name, high))
+            }
+            if let low = key(bounds[0], facts), Swift.Int128(low) == nil { facts.take(.most(low, name)) }
+        }
+
         func holds(_ node: Rule.Trap.Node, _ facts: Rule.Trap.Facts) -> Swift.Bool {
             let bare = Self.bare(node)
             if bare.kind == "boolean_literal_expr" { return bare.flags.contains("value") || bare.texts["value"] == "true" }
+            if let needs = relations(bare, true, facts), needs.allSatisfy(facts.proves) { return true }
             guard let sign = Self.callee(bare)?.reference?.name else { return false }
             let arguments = Self.arguments(bare)
             guard arguments.count == 2 else { return false }

@@ -17,6 +17,14 @@
             var writes: [Swift.String: Swift.Int] = [:]
             var depth = 0
             var writable: Swift.String?
+            var nested = 0
+            var deferred: Swift.Set<Swift.String> = []
+            var storing = false
+            var stored: Rule.Trap.Node?
+            var outcomes: [Outcome] = []
+            var broken: Swift.Set<Swift.String> = []
+            var capped: [Index.Cap] = []
+            var referred: Swift.Set<Swift.String> = []
             var assigned: [(name: Swift.String, atMost: Swift.Set<Swift.String>)] = []
 
             init(index: Index, parameters: Swift.Set<Swift.String> = []) {
@@ -27,12 +35,26 @@
     }
 
     extension Rule.Trap.Reading {
-        mutating func read(_ body: Rule.Trap.Node, facts: Rule.Trap.Facts = .init()) {
+        mutating func read(_ body: Rule.Trap.Node, usr: Swift.String = "", facts: Rule.Trap.Facts = .init()) {
             var facts = facts
-            changing = changed(body)
+            changing = changed(body, plain: true)
             writes = written(body)
             for name in parameters { facts.open[name] = name }
+            if let entry = index.entries[usr] {
+                for (name, range) in entry.ranges { facts.ranges[name] = range }
+                for relation in entry.relations { facts.take(relation) }
+            }
+            if !making, let owner = index.owner(of: usr) {
+                for cap in index.caps where cap.owner == owner { facts.take(cap.relation) }
+            }
+            deferred = Self.deferred(body).reduce(into: []) { $0.formUnion(changed($1)) }
+            prepare(body, usr: usr, &facts)
             _ = value(body, &facts)
+            if !leaves(body) { check(facts) }
+        }
+
+        private static func deferred(_ node: Rule.Trap.Node) -> [Rule.Trap.Node] {
+            node.kind == "defer_stmt" ? [node] : node.children.flatMap(deferred)
         }
 
         func passes(_ node: Rule.Trap.Node) -> Swift.Bool {
@@ -44,10 +66,18 @@
             return bare.children.contains { passes($0) }
         }
 
-        mutating func add(_ kind: Rule.Trap.Kind, _ node: Rule.Trap.Node, _ reason: Swift.String, stated: Swift.Bool = false, shown: Swift.Set<Swift.String>? = nil) {
+        mutating func add(
+            _ kind: Rule.Trap.Kind,
+            _ node: Rule.Trap.Node,
+            _ reason: Swift.String,
+            stated: Swift.Bool = false,
+            shown: Swift.Set<Swift.String>? = nil,
+            needs: Swift.Set<Rule.Trap.Relation>? = nil
+        ) {
             guard let start = node.start, let end = node.end else { return }
             var place = Rule.Trap.Found(kind: kind, start: start, end: end, reason: reason, passed: stated || passes(node), stated: stated)
             place.shown = caught ? nil : shown
+            place.needs = needs
             found.append(place)
         }
 
@@ -55,7 +85,7 @@
             var count: [Swift.String: Swift.Int] = [:]
             func visit(_ node: Rule.Trap.Node) {
                 if node.kind == "assign_expr" || node.kind == "inout_expr", let target = node["dest"] ?? node["sub_expr"],
-                    let name = key(target, .init())
+                    let name = key(target, .init(), plain: true)
                 {
                     count[name, default: 0] += 1
                 }
@@ -66,7 +96,7 @@
         }
 
         func sole(_ node: Rule.Trap.Node) -> Swift.String? {
-            guard depth == 0, let name = key(node, .init()), writes[name] == 1 else { return nil }
+            guard depth == 0, let name = key(node, .init(), plain: true), writes[name] == 1 else { return nil }
             return name
         }
 
@@ -83,7 +113,7 @@
             }
         }
 
-        func key(_ node: Rule.Trap.Node, _ facts: Rule.Trap.Facts) -> Swift.String? {
+        func key(_ node: Rule.Trap.Node, _ facts: Rule.Trap.Facts, plain: Swift.Bool = false) -> Swift.String? {
             let node = Self.bare(node)
             switch node.kind {
             case "declref_expr":
@@ -91,8 +121,21 @@
                 return facts.resolved(name)
 
             case "member_ref_expr":
-                guard let base = node["base"], let name = node.reference?.name, let prefix = key(base, facts) else { return nil }
-                return facts.resolved("\(prefix).\(name)")
+                guard let base = node["base"], let (name, usr) = node.reference, let prefix = key(base, facts, plain: plain) else { return nil }
+                if plain { return facts.resolved("\(prefix).\(name)") }
+                if index.sole.contains(usr), index.numeric(node.type) { return prefix }
+                if counts(node, facts), let known = summary(of: node, facts), let result = known.summary.key.flatMap({ Rule.Trap.Summary.renamed($0, known.name) }) {
+                    return facts.resolved(result)
+                }
+                let computed = index.declarations[usr] != nil && !index.stored.contains(usr)
+                return facts.resolved("\(prefix).\(name)\(computed ? "()" : "")")
+
+            case "call_expr":
+                guard !plain else { return nil }
+                if let argument = Self.converted(node) { return key(argument, facts) }
+                guard counts(node, facts) else { return nil }
+                return summary(of: node, facts).flatMap { found in found.summary.key.flatMap { Rule.Trap.Summary.renamed($0, found.name) } }
+                    .map(facts.resolved)
 
             case "integer_literal_expr":
                 return Self.literal(node).map { "\($0.low)" }
@@ -100,7 +143,7 @@
             case "binary_expr":
                 let arguments = Self.arguments(node)
                 guard let sign = Self.callee(node)?.reference?.name, sign == "+" || sign == "-", arguments.count == 2,
-                    let left = key(arguments[0], facts), let right = key(arguments[1], facts)
+                    let left = key(arguments[0], facts, plain: plain), let right = key(arguments[1], facts, plain: plain)
                 else { return nil }
                 return "\(left)\(sign)\(right)"
 
@@ -167,11 +210,23 @@
             return ([], [])
         }
 
-        func changed(_ node: Rule.Trap.Node) -> Swift.Set<Swift.String> {
+        func changed(_ node: Rule.Trap.Node, plain: Swift.Bool = false) -> Swift.Set<Swift.String> {
             var names: Swift.Set<Swift.String> = []
+            func add(_ target: Rule.Trap.Node) {
+                if let name = key(target, .init(), plain: true) { names.insert(name) }
+                guard !plain else { return }
+                if let name = key(target, .init()) { names.insert(name) }
+                let bare = Self.bare(target)
+                if bare.kind == "tuple_expr" { bare.all("elements").forEach(add) }
+                if bare.kind == "member_ref_expr", let usr = bare.reference?.usr, index.declarations[usr] != nil, !index.stored.contains(usr),
+                    let base = bare["base"]
+                {
+                    add(base)
+                }
+            }
             func visit(_ node: Rule.Trap.Node) {
-                if node.kind == "assign_expr", let target = node["dest"], let name = key(target, .init()) { names.insert(name) }
-                if node.kind == "inout_expr", let inner = node["sub_expr"], let name = key(inner, .init()) { names.insert(name) }
+                if node.kind == "assign_expr", let target = node["dest"] { add(target) }
+                if node.kind == "inout_expr", let inner = node["sub_expr"] { add(inner) }
                 if node.kind == "subscript_expr", let base = node["base"] {
                     for child in Self.bare(base).children { visit(child) }
                     for part in node.parts where part.key != "base" { visit(part.node) }

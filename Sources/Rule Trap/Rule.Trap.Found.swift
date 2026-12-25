@@ -15,6 +15,12 @@
             var given: [Swift.Set<Swift.String>?] = []
             var tested: Swift.Set<Swift.String> = []
             var receiver: Swift.String?
+            var needs: Swift.Set<Relation>?
+            var carried = false
+            var idle = false
+            var handed = false
+            var vague = false
+            var entry: Entry?
         }
     }
 #endif

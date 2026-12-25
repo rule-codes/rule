@@ -36,6 +36,7 @@
             case "s6UInt32V": return .init(0, Swift.Int128(Swift.UInt32.max))
             case "s6Int128V": return .init(Swift.Int128.min, Swift.Int128.max)
             case "s7UInt128V": return .init(0, Swift.Int128.max)
+            case "s8DurationV": return .init(Swift.Int128.min, Swift.Int128.max)
             default: return nil
             }
         }
@@ -55,6 +56,11 @@
 
         func within(_ other: Self) -> Swift.Bool {
             low >= other.low && high <= other.high
+        }
+
+        func clipped(_ other: Self) -> Self {
+            let least = Swift.min(Swift.max(low, other.low), other.high)
+            return .init(least, Swift.max(least, Swift.min(high, other.high)))
         }
 
         func joined(_ other: Self) -> Self {
