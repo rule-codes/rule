@@ -55,8 +55,9 @@
             try await Rule.Application.Conformances.copy(folder, to: "\(directory)/Sources", build: ".build", following: true)
             for platform in ["linux", "macos", "windows"] { Rule.Application.Sweep.remove("\(directory)/Sources/original-\(platform).patch") }
             try Rule.Application.Compose.write(Program.source + "\n", at: "\(directory)/Sources/\(Program.support)")
+            let traits = member.manifest.traits.filter { "\($0.name)" == "default" }.flatMap { $0.enabledTraits.map { "\($0)" } }.sorted()
             try Rule.Application.Compose.write(
-                Program.manifest(of: package, named: identity, products: products.map { "\($0.name)" }),
+                Program.manifest(of: package, named: identity, products: products.map { "\($0.name)" }, traits: traits),
                 at: "\(directory)/Package.swift"
             )
         }

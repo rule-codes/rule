@@ -75,5 +75,12 @@
             #expect(manifest.contains(#"dependencies: [.product(name: "Box", package: "Box"), .product(name: "Box Lid", package: "Box")]"#))
             #expect(Input.Program.names("cause", in: "operation\tread\ncause\ta tab\n") == ["a tab"])
         }
+
+        @Test func `the program's manifest asks for the package's default traits by name`() {
+            let manifest = Input.Program.manifest(of: "/work/Box", named: "Box", products: ["Box"], traits: ["Lid"])
+            #expect(manifest.hasPrefix("// swift-tools-version: 6.1\n"))
+            #expect(manifest.contains(#".package(path: "/work/Box", traits: ["Lid"])"#))
+            #expect(manifest.contains("swiftLanguageModes: [.v5]"))
+        }
     }
 #endif

@@ -10,18 +10,25 @@
 
         package static let support = "Rule.Same.swift"
 
-        package static func manifest(of package: Swift.String, named identity: Swift.String, products: [Swift.String]) -> Swift.String {
+        package static func manifest(
+            of package: Swift.String,
+            named identity: Swift.String,
+            products: [Swift.String],
+            traits: [Swift.String] = []
+        ) -> Swift.String {
+            let asked = traits.isEmpty ? "" : ", traits: [\(traits.map(\.debugDescription).joined(separator: ", "))]"
+            let (tools, mode) = traits.isEmpty ? ("5.9", "") : ("6.1", ",\n    swiftLanguageModes: [.v5]")
             let taken = products.map { ".product(name: \($0.debugDescription), package: \(identity.debugDescription))" }.joined(separator: ", ")
             return """
-                // swift-tools-version: 5.9
+                // swift-tools-version: \(tools)
 
                 import PackageDescription
 
                 let package = Package(
                     name: "same",
                     platforms: [.macOS("27.0")],
-                    dependencies: [.package(path: \(package.debugDescription))],
-                    targets: [.executableTarget(name: "\(name)", dependencies: [\(taken)], path: "Sources")]
+                    dependencies: [.package(path: \(package.debugDescription)\(asked))],
+                    targets: [.executableTarget(name: "\(name)", dependencies: [\(taken)], path: "Sources")]\(mode)
                 )
 
                 """
