@@ -5,7 +5,7 @@
         @Memberwise
         package struct Binding: Hashable, Sendable {
             package let identity: Swift.String
-            package let digest: NIST.FIPS.`180-4`.Digest
+            package let digest: NIST.FIPS.`180`.Digest
         }
     }
 

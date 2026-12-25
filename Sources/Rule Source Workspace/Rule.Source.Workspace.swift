@@ -3,7 +3,7 @@
     package import File_System
     package import Git
     package import Git_Client
-    internal import NIST_FIPS_180_4
+    internal import NIST_FIPS_180
     internal import Package_Manager_Model
     package import Rule
     internal import Rule_Source_Policy
@@ -201,7 +201,7 @@
                     return result
                 }
             } catch { throw .filesystem("cannot read source artifact \(file): \(error)") }
-            return .init(NIST.FIPS.`180-4`.SHA256.digest(bytes).hex)
+            return .init(NIST.FIPS.`180`.SHA256.digest(bytes).hex)
         }
     }
 #endif

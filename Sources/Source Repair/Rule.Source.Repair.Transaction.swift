@@ -214,7 +214,7 @@
         }
 
         private func digest(_ contents: [UInt8]) -> Swift.String {
-            NIST.FIPS.`180-4`.SHA256.digest(contents.map(Byte.init(_:))).hex
+            NIST.FIPS.`180`.SHA256.digest(contents.map(Byte.init(_:))).hex
         }
     }
 #endif

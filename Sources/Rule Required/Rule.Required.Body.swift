@@ -1,6 +1,6 @@
 #if Command
     internal import Byte
-    package import NIST_FIPS_180_4
+    package import NIST_FIPS_180
     internal import Rule
     import SwiftSyntax
 
@@ -21,7 +21,7 @@
     }
 
     extension Rule.Required.Body {
-        package var digest: NIST.FIPS.`180-4`.Digest { NIST.FIPS.`180-4`.SHA256.digest(tokens.utf8.map(Byte.init(_:))) }
+        package var digest: NIST.FIPS.`180`.Digest { NIST.FIPS.`180`.SHA256.digest(tokens.utf8.map(Byte.init(_:))) }
     }
 
     extension Rule.Required.Body {

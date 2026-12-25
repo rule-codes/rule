@@ -1,5 +1,5 @@
 #if Command
-    import NIST_FIPS_180_4
+    import NIST_FIPS_180
     import Rule
     import Rule_Required
     import Testing

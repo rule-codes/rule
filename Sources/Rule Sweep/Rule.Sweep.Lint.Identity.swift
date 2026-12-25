@@ -1,6 +1,6 @@
 #if Command
     internal import Byte
-    internal import NIST_FIPS_180_4
+    internal import NIST_FIPS_180
     internal import Rule
 
     extension Rule.Sweep.Lint {
@@ -28,7 +28,7 @@
             var text = title
             for line in lines { text += "\n" + line }
             let bytes = text.utf8.map(Byte.init(_:))
-            return NIST.FIPS.`180-4`.SHA256.digest(bytes).hex
+            return NIST.FIPS.`180`.SHA256.digest(bytes).hex
         }
     }
 #endif

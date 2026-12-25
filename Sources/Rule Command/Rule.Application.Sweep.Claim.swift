@@ -4,7 +4,7 @@
     import Console
     import Environment
     import IETF_RFC_4648
-    import ISO_8601
+    import ISO_8601_1
     import JSON
     import Process
     import Process_Current
@@ -68,9 +68,9 @@
 
         package static func seconds(_ text: Swift.String) -> Swift.Int? {
             let trimmed = Swift.String(text.filter { !$0.isWhitespace })
-            let value: ISO.`8601`.DateTime
-            do throws(ISO.`8601`.DateTime.Parser.Error) {
-                value = try ISO.`8601`.DateTime(trimmed)
+            let value: ISO.`8601`.`1`.DateTime
+            do throws(ISO.`8601`.`1`.DateTime.Parser.Error) {
+                value = try ISO.`8601`.`1`.DateTime(trimmed)
             } catch {
                 return nil
             }

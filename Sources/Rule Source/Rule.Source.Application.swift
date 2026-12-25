@@ -4,7 +4,7 @@
     package import File_System
     package import Git
     import JSON
-    import NIST_FIPS_180_4
+    import NIST_FIPS_180
     import Process
     package import Rule
     package import Rule_Source_Policy
@@ -320,7 +320,7 @@
                         purpose: artifact.purpose,
                         provenance: artifact.provenance,
                         digest: .init(
-                            NIST.FIPS.`180-4`.SHA256.digest((contents[artifact.path] ?? []).map(Byte.init(_:))).hex
+                            NIST.FIPS.`180`.SHA256.digest((contents[artifact.path] ?? []).map(Byte.init(_:))).hex
                         )
                     )
                 }
@@ -978,7 +978,7 @@
             let profileBytes = preparation.profiles.keys.sorted()
                 .compactMap { preparation.profiles[$0]?.hex }
                 .joined(separator: ":").utf8.map(Byte.init(_:))
-            let digest = Rule::Rule.Source.Profile.Digest(NIST.FIPS.`180-4`.SHA256.digest(profileBytes).hex)
+            let digest = Rule::Rule.Source.Profile.Digest(NIST.FIPS.`180`.SHA256.digest(profileBytes).hex)
             return .init(
                 scope: scope,
                 profile: digest,
@@ -1105,7 +1105,7 @@
                 bundle.rawValue,
                 policy.linter(bundle: bundle, rules: rules).digest.hex,
             ].joined(separator: "\u{0}")
-            return NIST.FIPS.`180-4`.SHA256.digest(Swift.Array(text.utf8).map(Byte.init(_:))).hex
+            return NIST.FIPS.`180`.SHA256.digest(Swift.Array(text.utf8).map(Byte.init(_:))).hex
         }
     }
 

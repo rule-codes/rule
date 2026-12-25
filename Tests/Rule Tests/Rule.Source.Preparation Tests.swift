@@ -19,7 +19,7 @@
     func `Rule source preparation round trips its parse receipt`() throws {
         let preparation = Rule.Source.Preparation(
             policyRevision: "source-enforcement-v3",
-            binding: .package(.init(identity: "rule-codes/example@revision", digest: NIST.FIPS.`180-4`.SHA256.digest([]))),
+            binding: .package(.init(identity: "rule-codes/example@revision", digest: NIST.FIPS.`180`.SHA256.digest([]))),
             format: .init(executable: "/tools/swift-format", tool: .init("format-tool"), xcode: "27A9275"),
             lint: .init(executable: "/tools/swiftlint", tool: .init(origin: .published(asset: "swiftlint"), digest: .init("swiftlint-tool"))),
             linter: .init(executable: "/tools/swift-linter", tool: .init(origin: .published(asset: "swift-linter-macos-arm64"), digest: .init("linter-tool"))),
@@ -54,7 +54,7 @@
     @Test
     func `Rule source preparation binds one exact package subject`() throws {
         let binding = Rule.Source.Preparation.Binding.package(
-            .init(identity: "rule-codes/iso-639@revision", digest: NIST.FIPS.`180-4`.SHA256.digest([]))
+            .init(identity: "rule-codes/iso-639@revision", digest: NIST.FIPS.`180`.SHA256.digest([]))
         )
         let preparation = Rule.Source.Preparation(
             policyRevision: "source-enforcement-v3",
@@ -80,7 +80,7 @@
     func `Rule source preparation rejects receipts without a parse verdict`() throws {
         let preparation = Rule.Source.Preparation(
             policyRevision: "source-enforcement-v3",
-            binding: .package(.init(identity: "rule-codes/example@revision", digest: NIST.FIPS.`180-4`.SHA256.digest([]))),
+            binding: .package(.init(identity: "rule-codes/example@revision", digest: NIST.FIPS.`180`.SHA256.digest([]))),
             format: .init(executable: "/tools/swift-format", tool: .init("format-tool")),
             lint: .init(executable: "/tools/swiftlint", tool: .init(origin: .local, digest: .init("swiftlint-tool"))),
             linter: .init(executable: "/tools/swift-linter", tool: .init(origin: .local, digest: .init("linter-tool"))),
@@ -278,7 +278,7 @@
         #expect(observed == build)
         let preparation = Rule.Source.Preparation(
             policyRevision: "source-enforcement-v3",
-            binding: .package(.init(identity: "rule-codes/example@revision", digest: NIST.FIPS.`180-4`.SHA256.digest([]))),
+            binding: .package(.init(identity: "rule-codes/example@revision", digest: NIST.FIPS.`180`.SHA256.digest([]))),
             format: .init(executable: tool.description, tool: digest, xcode: observed),
             lint: .init(executable: "/tools/swiftlint", tool: .init(origin: .local, digest: .init("swiftlint-tool"))),
             linter: .init(executable: "/tools/swift-linter", tool: .init(origin: .local, digest: .init("linter-tool"))),
@@ -350,7 +350,7 @@
         )
         let preparation = Rule.Source.Preparation(
             policyRevision: "source-enforcement-v3",
-            binding: .package(.init(identity: "rule-codes/example@revision", digest: NIST.FIPS.`180-4`.SHA256.digest([]))),
+            binding: .package(.init(identity: "rule-codes/example@revision", digest: NIST.FIPS.`180`.SHA256.digest([]))),
             format: .init(executable: "/tools/swift-format", tool: .init("format-tool")),
             lint: .init(executable: "/tools/swiftlint", tool: .init(origin: .local, digest: .init("swiftlint-tool"))),
             linter: .init(executable: snapshot.file.description, tool: .init(origin: .local, digest: snapshot.digest)),

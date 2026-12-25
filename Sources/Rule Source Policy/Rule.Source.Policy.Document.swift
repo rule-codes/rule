@@ -1,7 +1,7 @@
 #if Command
     internal import Byte
     package import Git
-    internal import NIST_FIPS_180_4
+    internal import NIST_FIPS_180
     package import Rule
     package import Source_Profile
 
@@ -17,7 +17,7 @@
                 self.contents = contents
                 self.schema = schema
                 self.digest = .init(
-                    NIST.FIPS.`180-4`.SHA256.digest(contents.utf8.map(Byte.init(_:))).hex
+                    NIST.FIPS.`180`.SHA256.digest(contents.utf8.map(Byte.init(_:))).hex
                 )
             }
         }

@@ -15,7 +15,7 @@
 
         package func parse(_ input: inout JSON.Span.Stream) throws(JSON.Error) -> Rule::Rule.Source.Subject.Binding {
             let (identity, digest) = try object.parse(&input)
-            guard let parsed = NIST.FIPS.`180-4`.Digest(hex: digest) else {
+            guard let parsed = NIST.FIPS.`180`.Digest(hex: digest) else {
                 throw .typeMismatch(expected: "lowercase hex digest", got: "other")
             }
             return Rule::Rule.Source.Subject.Binding(identity: identity, digest: parsed)

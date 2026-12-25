@@ -2,7 +2,7 @@
     import Byte
     import File_System
     package import Git
-    import NIST_FIPS_180_4
+    import NIST_FIPS_180
     package import Rule
     package import Rule_Source_Policy
     internal import Rule_Source_Profile
@@ -569,7 +569,7 @@
         }
 
         private static func digest(_ contents: [Swift.UInt8]) -> Swift.String {
-            NIST.FIPS.`180-4`.SHA256.digest(contents.map(Byte.init(_:))).hex
+            NIST.FIPS.`180`.SHA256.digest(contents.map(Byte.init(_:))).hex
         }
 
         private static func digest(of state: [Swift.String: [Swift.UInt8]]) -> Swift.String {

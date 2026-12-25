@@ -39,7 +39,7 @@
             return Rule.Source.Preparation(
                 policyRevision: policy.revision,
                 binding: .package(
-                    .init(identity: "rule-codes/example@revision", digest: NIST.FIPS.`180-4`.SHA256.digest([]))
+                    .init(identity: "rule-codes/example@revision", digest: NIST.FIPS.`180`.SHA256.digest([]))
                 ),
                 format: .init(executable: "/tools/swift-format", tool: .init("format-tool")),
                 lint: .init(executable: "/tools/swiftlint", tool: .init(origin: .published(asset: "swiftlint"), digest: .init("swiftlint-tool"))),

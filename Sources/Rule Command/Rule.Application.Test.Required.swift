@@ -6,7 +6,7 @@
     import File_System
     import Git
     import JSON
-    import NIST_FIPS_180_4
+    import NIST_FIPS_180
     import Path
     import Rule
     import Rule_Counted

@@ -1,5 +1,5 @@
 #if Command
-    import NIST_FIPS_180_4
+    import NIST_FIPS_180
     public import Rule
     import Rule_Command
     import Rule_Repository_Policy

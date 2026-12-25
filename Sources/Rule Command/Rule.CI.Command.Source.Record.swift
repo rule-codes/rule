@@ -1,7 +1,7 @@
 #if Command
     import Byte
     import File_System
-    import NIST_FIPS_180_4
+    import NIST_FIPS_180
     import Rule
 
     extension Rule.CI.Command.Source {
@@ -17,7 +17,7 @@
             measurer: Swift.String
         ) -> Swift.String {
             let text = ["\(repository)", revision, measurer].joined(separator: "\u{0}")
-            return NIST.FIPS.`180-4`.SHA256.digest(Swift.Array(text.utf8).map(Byte.init(_:))).hex
+            return NIST.FIPS.`180`.SHA256.digest(Swift.Array(text.utf8).map(Byte.init(_:))).hex
         }
 
         static func counts(

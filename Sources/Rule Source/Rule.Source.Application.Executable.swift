@@ -1,7 +1,7 @@
 #if Command
     package import File_System
     import Git
-    import NIST_FIPS_180_4
+    import NIST_FIPS_180
     package import Rule
     import Rule_Source_Policy
     internal import Rule_Source_Profile
@@ -264,7 +264,7 @@
                     return result
                 }
             } catch { throw .filesystem("cannot read source tool \(path): \(error)") }
-            return .init(NIST.FIPS.`180-4`.SHA256.digest(bytes).hex)
+            return .init(NIST.FIPS.`180`.SHA256.digest(bytes).hex)
         }
 
         static func matches(
