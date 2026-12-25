@@ -551,7 +551,7 @@
         }
 
         @Test
-        func `a vendor interface starts as unofficial, and the licence stands above the install lines and the clash`() throws {
+        func `a vendor interface starts as unofficial, and the licence stands above the install lines`() throws {
             let manifest = Rule.Readme.Manifest(
                 """
                 let package = Package(
@@ -570,8 +570,7 @@
                 row: .init(
                     repository: .init(owner: "rule-codes", name: "stripe"),
                     description: "Use this package when a program takes payments through Stripe.",
-                    vendor: "Stripe",
-                    clash: "Stripe's own iOS SDK"
+                    vendor: "Stripe"
                 ),
                 manifest: manifest,
                 interface: nil,
@@ -593,8 +592,6 @@
                     - `.package(url: "https://github.com/rule-codes/stripe", branch: "main")`
                     - `.product(name: "Stripe", package: "stripe")`
                     - `.product(name: "Stripe HTTP Client", package: "stripe")`
-
-                    Module `Stripe` cannot be linked into one app beside Stripe's own iOS SDK.
 
                     ## Products
 
@@ -642,12 +639,91 @@
 
         @Test
         func `a private repository's README states no licence, and its vendor and clash come from its metadata`() {
-            let metadata = Rule.Readme.Metadata(yaml: "vendor: Stripe\nclash: Stripe's own iOS SDK\n")
+            let metadata = Rule.Readme.Metadata(yaml: "vendor: Stripe\nclash: stripe/stripe-ios Stripe -\n")
             let row = metadata.row(repository: .init(owner: "private-owner", name: "ledger"), manifest: .init())
             #expect(row.vendor == "Stripe")
-            #expect(row.clash == "Stripe's own iOS SDK")
+            #expect(row.clash == "stripe/stripe-ios Stripe -")
             let readme = Rule.Readme.render(repository: "private-owner/ledger", row: row, manifest: .init(), interface: nil, laws: .init(sources: []))
             #expect(readme == "# ledger\n\nAn unofficial interface for the Stripe API. Not affiliated with Stripe.\n")
+        }
+
+        private static func readme(
+            of repository: Swift.String,
+            clashes: Swift.String? = nil,
+            carried: [Rule.Readme.Clash] = []
+        ) throws -> Swift.String {
+            let product = repository.split(separator: "/").last.map(Swift.String.init) ?? repository
+            return Rule.Readme.render(
+                repository: repository,
+                row: nil,
+                manifest: .init(#"let package = Package(name: "p", products: [.library(name: "\#(product)", targets: [])])"#),
+                interface: nil,
+                laws: .init(sources: []),
+                clashes: try Rule.Readme.Clash.stated(clashes, of: repository),
+                carried: carried
+            )
+        }
+
+        @Test
+        func `a clash that an alias solves gives the line of their product`() throws {
+            let readme = try Self.readme(of: "rule-codes/tagged", clashes: "pointfreeco/swift-tagged Tagged PointFreeTagged")
+            #expect(readme.contains("Module `Tagged` here has the same name as the one of pointfreeco/swift-tagged; to use both, write:\n\n"))
+            #expect(readme.contains(#"`.product(name: "Tagged", package: "swift-tagged", moduleAliases: ["Tagged": "PointFreeTagged"])`"#))
+        }
+
+        @Test
+        func `the line names their product where it is not named as the module`() throws {
+            let readme = try Self.readme(of: "rule-codes/lazy", clashes: "guillermomuntaner/Burritos Lazy BurritosLazy Burritos")
+            #expect(readme.contains(#"`.product(name: "Burritos", package: "Burritos", moduleAliases: ["Lazy": "BurritosLazy"])`"#))
+        }
+
+        @Test
+        func `an alias on ours names this package's product`() throws {
+            let readme = try Self.readme(of: "rule-codes/shared", clashes: "peripheryapp/periphery Shared ours:RuleShared")
+            #expect(readme.contains(#"`.product(name: "shared", package: "shared", moduleAliases: ["Shared": "RuleShared"])`"#))
+        }
+
+        @Test
+        func `a clash that no alias is known to solve says so, without a line`() throws {
+            let readme = try Self.readme(of: "rule-codes/command", clashes: "mxcl/swift-sh Command -")
+            #expect(readme.contains("Module `Command` here has the same name as the one of mxcl/swift-sh, and no alias is known to build both into one app."))
+            #expect(!readme.contains("moduleAliases"))
+        }
+
+        @Test
+        func `a package carries the module clash of one beneath it, and not its package name clash`() throws {
+            let takes = ["rule-codes/a": ["rule-codes/b"], "rule-codes/b": ["rule-codes/tagged", "rule-codes/time"]]
+            let stated = [
+                "rule-codes/tagged": "pointfreeco/swift-tagged Tagged PointFreeTagged",
+                "rule-codes/time": "davedelong/time Time DaveTime",
+            ]
+            let carried = try Rule.Readme.Clash.carried(by: "rule-codes/a", takes: takes) { stated[$0] }
+            #expect(carried == [.init(other: "pointfreeco/swift-tagged", module: "Tagged", alias: .theirs("PointFreeTagged"))])
+            #expect(try Self.readme(of: "rule-codes/a", carried: carried).contains(#"package: "swift-tagged""#))
+        }
+
+        @Test
+        func `a package without a clash says nothing of one`() throws {
+            #expect(try Rule.Readme.Clash.carried(by: "rule-codes/a", takes: ["rule-codes/a": ["rule-codes/b"]]) { _ in nil }.isEmpty)
+            #expect(try !Self.readme(of: "rule-codes/a").contains("same name"))
+        }
+
+        @Test
+        func `two other packages of the same package name have one sentence each`() throws {
+            let readme = try Self.readme(of: "rule-codes/time", clashes: "davedelong/time Time x;dreymonde/Time Time x")
+            #expect(readme.contains("also wants davedelong/time must take davedelong/time as a copy or fork under another name and give its `Time` module an alias with `moduleAliases`."))
+            #expect(readme.contains("also wants dreymonde/Time must take dreymonde/Time as a copy or fork"))
+        }
+
+        @Test
+        func `a package of the same name whose module differs names no alias`() throws {
+            let readme = try Self.readme(of: "rule-codes/skip", clashes: "skiptools/skip - -")
+            #expect(readme.contains("must take skiptools/skip as a copy or fork under another name.\n"))
+        }
+
+        @Test
+        func `a clash statement that is no entry is refused`() {
+            #expect(throws: Rule.Error.self) { try Rule.Readme.Clash.stated("Stripe's own iOS SDK", of: "rule-codes/stripe") }
         }
 
         static let notice = """

@@ -17,6 +17,8 @@
             contracts: [Contract] = [],
             offer: Offer? = nil,
             laws: Laws,
+            clashes: [Clash] = [],
+            carried: [Clash] = [],
             existing: Swift.String? = nil,
             earlier: Swift.String? = nil
         ) -> Swift.String {
@@ -31,7 +33,10 @@
             }
             if row?.visibility != "private" { lines += [licence(offer), ""] }
             section("Install", install(repository: repository, package: name, manifest: manifest))
-            if let clash = row?.clash, !clash.isEmpty, let module = manifest.module { lines += [beside(module: module, clash), ""] }
+            var said: Swift.Set<Clash> = []
+            for clash in clashes + carried where said.insert(clash).inserted {
+                lines += beside(clash, repository: repository, package: name, manifest: manifest)
+            }
             section("Products", manifest.products.map { "\(code($0.name)) (\($0.kind))" })
             section("Traits", manifest.traits.map { code($0) })
             section("Platforms", manifest.platforms)
@@ -123,8 +128,26 @@
             "An unofficial interface for the \(vendor) API. Not affiliated with \(vendor)."
         }
 
-        package static func beside(module: Swift.String, _ clash: Swift.String) -> Swift.String {
-            "Module \(code(module)) cannot be linked into one app beside \(clash)."
+        package static func beside(_ clash: Clash, repository: Swift.String, package: Swift.String, manifest: Manifest) -> [Swift.String] {
+            guard !clash.shares(packageNameOf: repository) else {
+                let alias = clash.module.map { " and give its \(code($0)) module an alias with `moduleAliases`" } ?? ""
+                return [
+                    "SwiftPM knows a package by the last part of its address, so an app that takes this package, directly or through "
+                        + "another, and also wants \(clash.other) must take \(clash.other) as a copy or fork under another name\(alias).",
+                    "",
+                ]
+            }
+            guard let module = clash.module else { return [] }
+            let opening = "Module \(code(module)) here has the same name as the one of \(clash.other)"
+            func line(_ product: Swift.String, _ package: Swift.String, _ new: Swift.String) -> [Swift.String] {
+                let line = ".product(name: \"\(product)\", package: \"\(package)\", moduleAliases: [\"\(module)\": \"\(new)\"])"
+                return ["\(opening); to use both, write:", "", code(line), ""]
+            }
+            switch clash.alias {
+            case .theirs(let new): return line(clash.product ?? module, clash.package, new)
+            case .ours(let new): return line(manifest.libraries.first ?? module, package, new)
+            case .unknown: return ["\(opening), and no alias is known to build both into one app.", ""]
+            }
         }
 
         package static func answer(_ later: Rule.Inventory.Row.Later) -> Swift.String {

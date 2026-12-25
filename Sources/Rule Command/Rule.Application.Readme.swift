@@ -21,6 +21,7 @@
             package var inventory: Swift.String = ""
             package var interface: Swift.String = ""
             package var offer: Swift.String = ""
+            package var catalogue: Swift.String = ""
             package var local: Swift.Bool = false
             package var check: Swift.Bool = false
             package var write: Swift.Bool = false
@@ -61,9 +62,13 @@
                     figure of the published offer, https://rule.codes/licence.json, or of the local copy --offer \
                     names; with --local and no --offer the line names no price. A repository whose inventory statement \
                     names a vendor (vendor) is a vendor interface: its README starts by saying that it is unofficial \
-                    and not affiliated with the vendor. Where the statement names other software that declares the \
-                    module of the first library product (clash), the README says under the install lines that the two \
-                    cannot be linked into one app. Where the statement answers the later documents that replaced or \
+                    and not affiliated with the vendor. Where the statement names well-known Swift packages that share a \
+                    module or a package name with this one (clash), the README says under the install lines what a user \
+                    who wants both writes, and it says so too for a module clash of any package beneath this one, by \
+                    census's catalogue (--catalogue names a local copy; with --inventory and without it, and with \
+                    --local, nothing beneath is read). The field holds `owner/repo Module Alias [Product]` entries separated by \
+                    `;`: `-` for Module where only the package name is shared, and for Alias the new name of their \
+                    module, `ours:Name` for the new name of ours, or `-` where no alias is known to work. Where the statement answers the later documents that replaced or \
                     changed the one the package implements (later), the section `## Later documents` has one line for \
                     each: `- Follows RFC 9557: ` or `- Does not follow RFC 9846: `, then the reason. The answer is \
                     stated with the signed-in tool census_state, never written in README.md. --check prints \
@@ -103,6 +108,12 @@
                     name: .long(.literal("interface")),
                     placeholder: "path",
                     help: .init(abstract: "A local copy of the interface record, as rule.codes serves it or census interface writes it (default: fetched from rule.codes).")
+                )
+                Command::Command.Option(
+                    \.catalogue,
+                    name: .long(.literal("catalogue")),
+                    placeholder: "path",
+                    help: .init(abstract: "A local copy of census's catalogue of packages (default: fetched from rule.codes).")
                 )
                 Command::Command.Option(
                     \.offer,
@@ -154,6 +165,7 @@
             let manifest = Rule::Rule.Readme.Manifest(package)
             let row: Rule::Rule.Inventory.Row?
             let interface: Rule::Rule.Readme.Interface?
+            var carried: [Rule::Rule.Readme.Clash] = []
             let published: Swift.String? =
                 if !offer.isEmpty {
                     try Rule.Application.Rename.text(at: Rule.Application.Compose.path(offer))
@@ -168,7 +180,14 @@
                 row = try Self.metadata().row(repository: slug, manifest: manifest)
                 interface = try await Self.built(Rule::Rule.Counted.Manifest(package))
             } else {
-                row = try await Rule.Inventory.obtain(inventory)[repository]
+                let rows = try await Rule.Inventory.obtain(inventory)
+                row = rows[repository]
+                if inventory.isEmpty || !catalogue.isEmpty {
+                    let takes = try Self.takes(
+                        try await Rule.Inventory.text(catalogue, from: Rule.Inventory.catalogue, as: "census's catalogue", option: "--catalogue")
+                    )
+                    carried = try Rule::Rule.Readme.Clash.carried(by: repository, takes: takes) { rows[$0]?.clash }
+                }
                 let record = try await Self.record(of: repository, at: self.interface)
                 interface = try record.map { text throws(Rule::Rule.Error) in try Rule::Rule.Readme.Interface(json: text) }
             }
@@ -203,6 +222,8 @@
                 contracts: Rule::Rule.Readme.contracts(in: declarations),
                 offer: terms,
                 laws: laws,
+                clashes: try Rule::Rule.Readme.Clash.stated(row?.clash, of: repository),
+                carried: carried,
                 existing: existing,
                 earlier: earlier
             )
@@ -233,6 +254,22 @@
                 for finding in findings { print("\(repository)\t\(finding.code)\t\(finding.message)") }
             }
             return findings.isEmpty ? 0 : 1
+        }
+
+        static func takes(_ text: Swift.String) throws(Rule::Rule.Error) -> [Swift.String: [Swift.String]] {
+            let document: JSON
+            do throws(JSON.Error) {
+                document = try JSON.parse(text)
+            } catch {
+                throw .configuration("census's catalogue is not JSON: \(error)")
+            }
+            guard let entries = document["entries"].array else { throw .configuration("census's catalogue holds no entries array") }
+            var takes: [Swift.String: [Swift.String]] = [:]
+            for entry in entries {
+                guard let repository = Swift.String(entry["repository"] as JSON?) else { continue }
+                takes[repository] = (entry["takes"].array ?? []).compactMap { Swift.String($0 as JSON?) }
+            }
+            return takes
         }
 
         private static func earlier(_ kept: Rule::Rule.Readme.Kept) -> Swift.String? {
