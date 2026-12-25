@@ -1,4 +1,5 @@
 #if Command
+    import Kernel
     import Console
     import DWARF
     import File_System
@@ -107,8 +108,20 @@
             guard let processor = Rule::Rule.Limits.Cost.processor(try Rule.Application.Rename.text(at: Rule.Application.Compose.path(times))) else {
                 throw .unmeasured("bash gave no processor time for \(runner.path)")
             }
-            let stopped = code > 128 && processor >= .milliseconds(runaway * 1000 - 100)
+            let stopped = Self.isRunaway(code: code, processor: processor, runaway: runaway)
             return (.init(try Self.records(events), root: root), processor, code, stopped)
+        }
+
+        static func isRunaway(code: Swift.Int32, processor: Swift.Duration, runaway: Swift.Int) -> Swift.Bool {
+            #if os(Windows)
+                return false
+            #else
+                switch code - 128 {
+                case Kernel.Signal.Number.cpuLimit.rawValue: return true
+                case Kernel.Signal.Number.kill.rawValue: return processor >= .seconds(runaway)
+                default: return false
+                }
+            #endif
         }
 
         static func records(_ events: Swift.String) throws(Rule::Rule.Error) -> [JSON] {

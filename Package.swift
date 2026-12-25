@@ -939,6 +939,7 @@ let package = Package(
             name: "Rule Command Tests",
             dependencies: [
                 .target(name: "Rule Break"),
+                .product(name: "Kernel", package: "kernel", condition: .when(traits: ["Command"])),
                 .target(name: "Rule Checkout"),
                 .target(name: "Rule Compare"),
                 .target(name: "Rule Coverage"),

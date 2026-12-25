@@ -1,5 +1,6 @@
 #if Command
     #if os(Linux)
+        import Kernel
         import Rule
         import Rule_Limits
         import Testing
@@ -40,6 +41,17 @@
                 import Testing
                 @Test func waits() async throws { try await Task.sleep(for: .milliseconds(300)) }
                 """
+
+            @Test func `a run ended by the processor limit ran away, whatever time was measured`() {
+                func ran(_ signal: Kernel.Signal.Number, for processor: Duration) -> Bool {
+                    Rule.Application.Test.Limits.isRunaway(code: 128 + signal.rawValue, processor: processor, runaway: 3)
+                }
+                #expect(ran(.cpuLimit, for: .milliseconds(2889)))
+                #expect(ran(.kill, for: .seconds(8)))
+                #expect(!ran(.kill, for: .milliseconds(2889)))
+                #expect(!ran(.segmentation, for: .seconds(8)))
+                #expect(!Rule.Application.Test.Limits.isRunaway(code: 1, processor: .seconds(8), runaway: 3))
+            }
 
             @Test(.timeLimit(.minutes(2)))
             func `a slow, a waiting and a runaway test and a sleep behind an alias are each found, and a live target is let be`() async throws {
