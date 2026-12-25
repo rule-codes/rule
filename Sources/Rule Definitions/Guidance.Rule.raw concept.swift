@@ -123,6 +123,11 @@
                         "extension ISO.`9945`.Kernel.Socket.Address.Info.List {\n"
                             + "    public static func get(host: String, service: String? = nil) {}\n}"
                     ),
+                    .passes(
+                        "the server a Windows UNC path names",
+                        at: "Sources/Ledger/Root.swift",
+                        "struct WindowsRootInfo {\n    var host: String?\n    init(host: String?) {}\n}"
+                    ),
                     .breach(
                         "a host on another declaration",
                         at: "Sources/Ledger/Get.swift",
