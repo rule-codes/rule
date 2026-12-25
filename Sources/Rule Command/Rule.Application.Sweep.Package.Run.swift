@@ -90,7 +90,9 @@
                 }
             }
             guard resolve.status == .exited(code: 0) else {
-                if let kind = Rule::Rule.Sweep.Outage.kind(in: resolve.text) {
+                if Rule::Rule.Sweep.Outage.refused(in: resolve.text) {
+                    say(name, .notrun, "its resolve needs \(Rule.Application.Compose.Reading.unreadable)", since: t0, kind: .failed)
+                } else if let kind = Rule::Rule.Sweep.Outage.kind(in: resolve.text) {
                     say(name, .notrun, "the resolve needed the \(kind) and failed: \(Self.firstError(in: resolve.text) ?? "")", since: t0, kind: kind)
                 } else {
                     judge(name, step: "resolve", run: resolve, since: t0)

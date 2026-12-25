@@ -18,6 +18,10 @@
 
         static let machine = ["No space left on device", memory, "Input/output error", "Resource temporarily unavailable"]
 
+        package static func refused(in text: Swift.String) -> Swift.Bool {
+            text.contains("could not read Username for")
+        }
+
         package static func kind(in text: Swift.String) -> Sweep::Sweep.Attempt.Kind? {
             if machine.contains(where: { text.contains($0) }) { return .machine }
             if network.contains(where: { text.contains($0) }) { return .network }

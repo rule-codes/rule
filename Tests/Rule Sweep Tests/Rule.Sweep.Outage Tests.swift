@@ -12,6 +12,12 @@
             #expect(Rule.Sweep.Outage.kind(in: "✘ Test a() failed after 0.1 seconds") == nil)
         }
 
+        @Test func `a repository that asks for a login is refused, one that did not answer is not`() {
+            let asked = "error: Failed to clone repository https://example.org/a:\n    fatal: could not read Username for 'https://example.org': terminal prompts disabled"
+            #expect(Rule.Sweep.Outage.refused(in: asked))
+            #expect(!Rule.Sweep.Outage.refused(in: "error: Failed to clone repository https://example.org/a:\n    fatal: unable to access: Connection reset"))
+        }
+
         @Test func `a compiler that crashed is told from a compiler that found an error`() {
             #expect(Rule.Sweep.Outage.crash(in: "x\nerror: compile command failed due to signal 6 (use -v to see invocation)\n") != nil)
             #expect(Rule.Sweep.Outage.crash(in: "/w/a.swift:1:2: error: no such module 'B'") == nil)
