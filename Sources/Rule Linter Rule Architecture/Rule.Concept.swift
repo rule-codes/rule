@@ -16,7 +16,6 @@
             "folder": "File.Directory",
             "iban": "ISO_13616.IBAN",
             "url": "RFC_3986.URI",
-            "href": "RFC_3986.URI",
             "digest": "NIST.FIPS.`180-4`.Digest",
             "sha256": "NIST.FIPS.`180-4`.Digest",
             "email": "EmailAddress",
@@ -59,6 +58,7 @@
         ]
 
         package static let text: Swift::Set<Swift::String> = [
+            "ContentDisposition.filename",
             "Diagnostic.File.filename",
             "ISO.`9945`.Kernel.Socket.Address.Info.List.host",
             "WHATWG.HTML.Download.Attribute.filename",

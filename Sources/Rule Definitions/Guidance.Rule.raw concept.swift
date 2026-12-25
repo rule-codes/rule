@@ -101,6 +101,11 @@
                             + "extension MCP.Server {\n    public init(version: String) {}\n}"
                     ),
                     .passes(
+                        "the filename a content disposition suggests",
+                        at: "Sources/Ledger/Disposition.swift",
+                        "struct ContentDisposition {\n    var filename: String? { nil }\n}"
+                    ),
+                    .passes(
                         "a file as an engine names it",
                         at: "Sources/Ledger/Evidence.swift",
                         "extension Rule.Source.Repair {\n    package struct Evidence {\n        package let file: Swift.String\n"
@@ -161,6 +166,11 @@
                             + "extension Symbol.Graph {\n    public init(path: String) {}\n    public func add(files: Int, paths: [String]) {}\n}\n"
                             + "extension Glob.Error {\n    init(from error: Directory.Error, path: String) {}\n}\n"
                             + "public struct List {\n    public var directory: [String]\n    public var filePath: [String]\n}"
+                    ),
+                    .passes(
+                        "a link as a page writes it",
+                        at: "Sources/Ledger/Page.swift",
+                        "static func web(_ href: String) -> Bool { true }"
                     ),
                     .passes(
                         "call-site default",
