@@ -59,6 +59,7 @@
                         inhabited: kind == .struct || Self.hasCase(members.members),
                         condition: conditions.isEmpty ? nil : conditions.joined(separator: " && "),
                         holdsWeakly: Self.holdsWeakly(members.members),
+                        deinitializes: Self.deinitializes(members.members),
                         declared: declared,
                         sendableWritten: sendable
                     )
@@ -208,6 +209,17 @@
                     return config.clauses.contains { clause in
                         guard case .decls(let decls) = clause.elements else { return false }
                         return holdsWeakly(decls)
+                    }
+                }
+            }
+
+            static func deinitializes(_ members: MemberBlockItemListSyntax) -> Swift.Bool {
+                members.contains { item in
+                    if item.decl.is(DeinitializerDeclSyntax.self) { return true }
+                    guard let config = item.decl.as(IfConfigDeclSyntax.self) else { return false }
+                    return config.clauses.contains { clause in
+                        guard case .decls(let decls) = clause.elements else { return false }
+                        return deinitializes(decls)
                     }
                 }
             }

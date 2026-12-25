@@ -122,6 +122,32 @@
         }
 
         @Test
+        func `a type with a deinit is asked Sendable alone`() {
+            let subjects = Rule.Conformance.Reading(
+                """
+                public struct Token: ~Copyable {
+                    var id: Int
+                    deinit {}
+                }
+                public struct Guarded: ~Copyable {
+                    #if os(Linux)
+                        deinit {}
+                    #endif
+                }
+                public struct Outer {
+                    public struct Inner: ~Copyable { deinit {} }
+                }
+                """,
+                file: "Sources/Held.swift"
+            ).resolved
+            for subject in subjects {
+                let asked = Rule.Conformance.Name.allCases.filter(subject.asks)
+                #expect(asked == (subject.name == "Outer" ? Rule.Conformance.Name.allCases : [.sendable]), "\(subject.name)")
+            }
+            #expect(subjects.map(\.name) == ["Token", "Guarded", "Outer", "Outer.Inner"])
+        }
+
+        @Test
         func `a type under a platform clause keeps its condition`() throws {
             let shown = try #require(Self.reading.resolved.first { $0.name == "Shown" })
             #expect(shown.condition == "(canImport(SwiftUI))")

@@ -18,6 +18,8 @@
             package let condition: Swift.String?
             @Default(false)
             package let holdsWeakly: Swift.Bool
+            @Default(false)
+            package let deinitializes: Swift.Bool
             package var declared: Swift.Set<Swift.String> = []
             package var sendableWritten: Swift.Bool = false
         }
@@ -31,7 +33,7 @@
         }
 
         package func asks(_ conformance: Rule.Conformance.Name) -> Swift.Bool {
-            !holdsWeakly || conformance == .sendable
+            !(holdsWeakly || deinitializes) || conformance == .sendable
         }
 
         package func declares(_ conformance: Rule.Conformance.Name) -> Swift.Bool {
