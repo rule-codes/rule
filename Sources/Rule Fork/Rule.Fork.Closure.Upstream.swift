@@ -50,7 +50,7 @@
         package func fork(under licence: Swift.String?) -> Swift.String {
             let words = (licence ?? "").lowercased().split(whereSeparator: \.isWhitespace).joined(separator: " ")
             let isBSD = words.contains("redistributions of source code") && words.contains("neither the name")
-            return owner.lowercased() == "apple" || isBSD ? "\(Rule.forks)/\(name)" : "\(Rule.forks)/\(owner)-\(name)"
+            return Rule::Rule.Repository.Slug(owner: owner, name: name).fork(licensed: isBSD ? "BSD-3-Clause" : nil).description
         }
     }
 #endif

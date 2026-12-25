@@ -15,6 +15,24 @@
             func `a text that is not owner/name is no slug`(text: Swift.String) {
                 #expect(Rule.Repository.Slug(text) == nil)
             }
+
+            @Test(arguments: [("groue/GRDB.swift", "rule-forks/groue-GRDB.swift"), ("apple/swift-log", "rule-forks/apple-swift-log")])
+            func `a fork is named for its source's owner and name, as the source spells both`(source: Swift.String, fork: Swift.String) {
+                #expect(Rule.Repository.Slug(source)?.fork == Rule.Repository.Slug(fork))
+            }
+
+            @Test(
+                arguments: [
+                    ("apple/swift-nio", "Apache-2.0", "rule-forks/swift-nio"), ("Apple/swift-nio", nil, "rule-forks/swift-nio"),
+                    ("groue/GRDB.swift", "MIT", "rule-forks/groue-GRDB.swift"), ("groue/GRDB.swift", nil, "rule-forks/groue-GRDB.swift"),
+                    ("weichsel/Zip", "BSD-3-Clause", "rule-forks/Zip"), ("weichsel/Zip", "BSD-2-Clause", "rule-forks/weichsel-Zip"),
+                ] as [(Swift.String, Swift.String?, Swift.String)]
+            )
+            func `a new fork of Apple's or of BSD-3 code is named without the owner`(source: Swift.String, licence: Swift.String?, fork: Swift.String) throws {
+                let source = try #require(Rule.Repository.Slug(source))
+                #expect(source.fork(licensed: licence).description == fork)
+                #expect(source.forks.contains(source.fork(licensed: licence)))
+            }
         }
     }
 #endif

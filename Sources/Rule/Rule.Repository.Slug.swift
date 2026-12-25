@@ -19,3 +19,13 @@ extension Rule.Repository {
 extension Rule.Repository.Slug: Swift.CustomStringConvertible {
     public var description: Swift.String { "\(owner)/\(name)" }
 }
+
+extension Rule.Repository.Slug {
+    public var fork: Self { .init(owner: Rule.forks, name: "\(owner)-\(name)") }
+
+    public var forks: [Self] { [fork, .init(owner: Rule.forks, name: name)] }
+
+    public func fork(licensed spdx: Swift.String?) -> Self {
+        owner.lowercased() == "apple" || spdx == "BSD-3-Clause" ? .init(owner: Rule.forks, name: name) : fork
+    }
+}
