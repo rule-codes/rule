@@ -17,7 +17,7 @@
                             + "Git.Path. If it is something else, as a URL's path is, suppress this with a reason."
                     )
                 ],
-                applies: .always,
+                applies: .not(.path(containing: "/Generated/")),
                 check: .detector(
                     sees: "parameters and stored properties that hold a string or a number under a name that has an owner; "
                         + "leaf targets, local variables, listed free text and the stored properties of a `Words` target are passed over",
@@ -191,6 +191,11 @@
                         "call-site default",
                         at: "Sources/Ledger/Expect.swift",
                         "public func expect(filePath: String = #filePath) {}"
+                    ),
+                    .outside(
+                        "in a generated file",
+                        at: "Sources/Vendor/Generated/Vendor.Types.1.swift",
+                        "public struct Entry {\n    public var path: Swift.String?\n}"
                     ),
                 ]
             )

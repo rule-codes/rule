@@ -37,7 +37,7 @@
                             + "or, to split it further, for the first static member it declares"
                     ),
                 ],
-                applies: .always,
+                applies: .not(.path(containing: "/Generated/")),
                 check: .detector(
                     sees: "the name of a file under `Sources/` against the types it extends and declares; an upstream package, entry points "
                         + "and names that the nested-path rule reports are passed over",
@@ -133,6 +133,11 @@
                         "test scope",
                         at: "Tests/Structure Tests/Array.Dynamic.swift",
                         "extension Array.Dynamic { func iterate() {} }"
+                    ),
+                    .outside(
+                        "in a generated file",
+                        at: "Sources/Vendor/Generated/Vendor.Types.1.swift",
+                        "extension Vendor.Order { func iterate() {} }"
                     ),
                 ]
             )

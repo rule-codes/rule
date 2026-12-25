@@ -32,7 +32,7 @@
                             + "type name] [API-NAME-001]: \(statement) \(reason)"
                     )
                 ],
-                applies: .always,
+                applies: .not(.path(containing: "/Generated/")),
                 check: .detector(
                     sees: "the names of structs, enums, actors, protocols and classes without a superclass that run words together; "
                         + "`package`, private, local, escaped and known brand names and a `Package.swift` manifest are passed over",
@@ -73,6 +73,11 @@
                         "spec namespace",
                         at: "Sources/Naming Core/SpecNamespace.swift",
                         "public enum RFC_4122 {}"
+                    ),
+                    .outside(
+                        "in a generated file",
+                        at: "Sources/Vendor/Generated/Vendor.Types.1.swift",
+                        "extension Vendor { public struct OrderLine {} }"
                     ),
                 ]
             )

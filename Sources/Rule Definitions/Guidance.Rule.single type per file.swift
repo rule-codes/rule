@@ -12,7 +12,7 @@
                     + "type's nested path.",
                 basis: .judgement("API-IMPL-005"),
                 fix: nil,
-                applies: .always,
+                applies: .not(.path(containing: "/Generated/")),
                 check: .detector(
                     sees: "the second and later file-level types that are not private in a file; `Tests`, `Experiments` and `Examples` are "
                         + "passed over",
@@ -38,6 +38,11 @@
                     .passes(
                         "test scope",
                         at: "Tests/Structure Tests/First Tests.swift",
+                        "struct First {}\nstruct Second {}"
+                    ),
+                    .outside(
+                        "in a generated file",
+                        at: "Sources/Vendor/Generated/Vendor.Types.1.swift",
                         "struct First {}\nstruct Second {}"
                     ),
                 ]

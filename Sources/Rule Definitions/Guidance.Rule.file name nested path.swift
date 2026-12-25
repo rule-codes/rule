@@ -15,7 +15,7 @@
                         "file name '‹file›.swift' does not match the declared type's nested path '‹path›'; rename to '‹path›.swift'"
                     )
                 ],
-                applies: .always,
+                applies: .not(.path(containing: "/Generated/")),
                 check: .detector(
                     sees: "the name of a file under `Sources/` that declares one type, against that type's nested path; an upstream package, "
                         + "entry points and names with `+` or ` where ` are passed over",
@@ -71,6 +71,11 @@
                         "test scope",
                         at: "Tests/Structure Tests/Array.swift",
                         "enum Array { struct Dynamic {} }"
+                    ),
+                    .outside(
+                        "in a generated file",
+                        at: "Sources/Vendor/Generated/Vendor.Types.1.swift",
+                        "extension Vendor { struct Order {} }"
                     ),
                 ]
             )

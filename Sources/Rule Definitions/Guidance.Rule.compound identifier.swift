@@ -45,7 +45,7 @@
                     ),
                     .init("repeats", "property `‹name›` repeats `‹word›`, a word of its type `‹owner›`. Drop the repeated word. \(reason)"),
                 ],
-                applies: .always,
+                applies: .not(.path(containing: "/Generated/")),
                 check: .detector(
                     sees: "the names of public and package functions and properties; local declarations, escaped names, test "
                         + "scaffolding, a `Package.swift` manifest and the names the message lists are passed over",
@@ -214,6 +214,11 @@
                         "boolean prefix",
                         at: "Sources/Naming Core/BooleanPrefix.swift",
                         "public var isEmpty: Bool { false }"
+                    ),
+                    .outside(
+                        "in a generated file",
+                        at: "Sources/Vendor/Generated/Vendor.Types.1.swift",
+                        "public func openWrite() {}"
                     ),
                 ]
             )
