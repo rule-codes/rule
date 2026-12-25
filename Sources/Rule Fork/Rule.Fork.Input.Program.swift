@@ -84,6 +84,12 @@
                 }
 
                 func run(_ arguments: [String] = CommandLine.arguments) {
+                    // A stop is an answer here. A core limit of 1 makes the kernel start no crash reporter
+                    // for it, which on a hosted runner costs more than all the rest of the run.
+                    #if canImport(Glibc)
+                        var core = rlimit(rlim_cur: 1, rlim_max: 1)
+                        _ = setrlimit(__rlimit_resource_t(RLIMIT_CORE.rawValue), &core)
+                    #endif
                     func value(_ name: String) -> String? {
                         arguments.firstIndex(of: "--\(name)").flatMap { $0 + 1 < arguments.count ? arguments[$0 + 1] : nil }
                     }
