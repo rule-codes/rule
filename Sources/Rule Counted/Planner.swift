@@ -92,7 +92,7 @@
         }
 
         static func made(_ type: Swift.String) -> Swift.Int {
-            let type = type.trimmingPrefix(while: \.isWhitespace)
+            let type = Rule.Counted.unqualified(type).trimmingPrefix(while: \.isWhitespace)
             let trimmed = Swift.String(type.reversed().drop(while: \.isWhitespace).reversed())
             if trimmed == "String" || trimmed.hasPrefix("[") { return 1 }
             if trimmed == "Mirror" { return 3 }
@@ -344,6 +344,9 @@
             let owner = binding.owner ?? declaration.owner ?? ""
             let attempt = (declaration.throwing ? "try? " : "") + (declaration.isAsync ? "await " : "")
             let result = declaration.kind == .initializer ? owner : declaration.result.map(rewrite)
+            if declaration.kind != .initializer, let result, isNonescapable(result) {
+                return .failure(.init(declaration: entry(declaration), reason: "returns a nonescapable value, which a count cannot keep"))
+            }
             let isOfClass = declaration.isOfClass || declaration.owner.flatMap { shapes[Planner.key(of: $0)]?.isClass } == true
             let expected = Rule.Counted.expected(kind: declaration.kind, isOfClass: isOfClass, result: result)
             var uses = made.uses
@@ -363,7 +366,7 @@
                 expression = "\(attempt)\(declaration.name)(\(list))"
 
             case .instanceFunction, .instanceProperty, .instanceSubscript:
-                guard let receiver = value(of: owner, depth: 0) else {
+                guard let receiver = value(of: selecting(owner), depth: 0) else {
                     return .failure(.init(declaration: entry(declaration), reason: "no value of \(declaration.owner ?? owner) to call it on"))
                 }
                 var base = "Self.\(receiver)"
@@ -772,7 +775,7 @@
                 }
                 return found
             }
-            return [.init(subject: requirement.subject, protocols: protocols, same: requirement.same)] + associated
+            return [.init(subject: requirement.subject, protocols: protocols, same: requirement.same.map(selecting))] + associated.map(selecting)
         }
 
         func lineage(_ name: Swift.String) -> Swift.Set<Swift.String> {
@@ -948,7 +951,7 @@
             if let literal = Rule.Counted.Standard.literals[normalized] {
                 return made(normalized, type: written, expression: literal, uses: [])
             }
-            if let atom = Rule.Counted.Standard.atom(written) {
+            if !types.shadowing.contains(where: { written.contains("\($0.value)::\($0.key)") }), let atom = Rule.Counted.Standard.atom(written) {
                 return made(normalized, type: written, expression: atom, uses: [])
             }
             if let (base, arguments) = Planner.generic(normalized), !declared.contains(base) {
@@ -1044,15 +1047,33 @@
             return bound == normalized ? nil : bound
         }
 
+        func selecting(_ requirement: Rule.Counted.Requirement) -> Rule.Counted.Requirement {
+            .init(subject: requirement.subject, protocols: requirement.protocols, same: requirement.same.map(selecting))
+        }
+
+        func selecting(_ type: Swift.String) -> Swift.String {
+            let shadowing = types.shadowing
+            guard !shadowing.isEmpty else { return type }
+            return Planner.substitute(type, bases: true) { path in shadowing[path].map { "\($0)::\(path)" } }
+        }
+
+        func isNonescapable(_ result: Swift.String) -> Swift.Bool {
+            let base = Planner.key(of: Rule.Counted.unqualified(result))
+            let spans: Swift.Set<Swift.String> = ["Span", "RawSpan", "MutableSpan", "MutableRawSpan", "OutputSpan", "OutputRawSpan", "UTF8Span"]
+            return spans.contains(base) || shapes[base]?.isNonescapable == true
+        }
+
         func rewriting(_ declaration: Rule.Counted.Declaration, binding: Binding) -> (Swift.String) -> Swift.String {
             let (aliases, declared) = (types.aliases, declared)
             return { type in
                 let rewritten = Planner.rewrite(type, declaration: declaration, binding: binding)
-                return Planner.qualified(
-                    enclosed(scoped(rewritten, from: declaration.owner), binding: binding),
-                    from: declaration.owner,
-                    among: aliases,
-                    declared: declared
+                return selecting(
+                    Planner.qualified(
+                        enclosed(scoped(rewritten, from: declaration.owner), binding: binding),
+                        from: declaration.owner,
+                        among: aliases,
+                        declared: declared
+                    )
                 )
             }
         }

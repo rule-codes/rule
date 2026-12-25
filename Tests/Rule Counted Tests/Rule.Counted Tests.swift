@@ -1287,6 +1287,42 @@
         }
 
         @Test
+        func `a package's own type with a standard name is counted as its own, and a span is counted by hand`() {
+            let source = """
+                public struct String: ~Copyable {
+                    public init(ascii: StaticString) {}
+                    public var count: Int { 0 }
+                    public var span: Swift.Span<UInt8> { fatalError() }
+                }
+                """
+            var types = Rule.Counted.types(in: source)
+            types.shadowing = Rule.Counted.Types.shadowing(in: source, module: "Kit")
+            let plan = Rule.Counted.plan(Rule.Counted.declarations(in: source), types: types)
+            #expect(plan.values.map(\.type) == ["StaticString", "Kit::String"])
+            #expect(Rule.Counted.qualified("Kit::String") == "Kit::String")
+            #expect(plan.calls.map(\.declaration).sorted() == ["String.count", "String.init(ascii:)"])
+            #expect(plan.refusals.map(\.declaration) == ["String.span"])
+            #expect(plan.refusals.map(\.reason) == ["returns a nonescapable value, which a count cannot keep"])
+        }
+
+        @Test
+        func `a tagged value of a package's own String is built by its initializer, not from a literal`() {
+            let source = """
+                public struct Tagged<Tag: ~Copyable, Underlying: ~Copyable> {}
+                public struct String: ~Copyable {}
+                extension Tagged where Underlying == String, Tag: ~Copyable {
+                    public init(ascii: StaticString) { fatalError() }
+                    public var count: Int { 0 }
+                }
+                """
+            var types = Rule.Counted.types(in: source)
+            types.shadowing = Rule.Counted.Types.shadowing(in: source, module: "Kit")
+            let plan = Rule.Counted.plan(Rule.Counted.declarations(in: source), types: types)
+            #expect(plan.values.map(\.type) == ["StaticString", "Tagged<Int, Kit::String>"])
+            #expect(plan.values.map(\.expression).last == "Tagged<Int, Kit::String>(ascii: Self.value1)")
+        }
+
+        @Test
         func `an alias to a type of its own name in another module ends`() {
             let source = """
                 public enum ISO { public enum `9899` {} }

@@ -231,7 +231,8 @@
                     parameters: parameters,
                     requirements: self.requirements,
                     isClass: isClass || isActor,
-                    isHeldNowhere: scope.isNoncopyable || scope.isNonescapable
+                    isHeldNowhere: scope.isNoncopyable || scope.isNonescapable,
+                    isNonescapable: scope.isNonescapable
                 )
                 let protocols = inherited.flatMap(Self.protocols)
                 if !protocols.isEmpty { conformances.append(.init(type: Rule.Counted.unqualified(owner), protocols: protocols, scope: outer)) }

@@ -14,6 +14,7 @@
             package var declarations: [Declaration] = []
             package var modules: [Swift.String: Swift.String] = [:]
             package var values: [Swift.String: Swift.String] = [:]
+            package var shadowing: [Swift.String: Swift.String] = [:]
         }
     }
 
@@ -60,6 +61,12 @@
             declarations += other.declarations
             modules.merge(other.modules) { first, _ in first }
             values.merge(other.values) { first, _ in first }
+            shadowing.merge(other.shadowing) { first, _ in first }
+        }
+
+        package static func shadowing(in text: Swift.String, module: Swift.String) -> [Swift.String: Swift.String] {
+            let names = Rule.Counted.standardNames.intersection(Rule.Counted.types(in: text).shapes.keys)
+            return Swift.Dictionary(uniqueKeysWithValues: names.map { ($0, module) })
         }
 
         package static func known(in text: Swift.String, module: Swift.String, traits: Swift.Set<Swift.String> = []) -> Self {

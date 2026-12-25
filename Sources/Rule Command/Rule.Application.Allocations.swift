@@ -773,13 +773,18 @@
                 for text in texts[library.target] ?? [] {
                     declarations += Rule::Rule.Counted.declarations(in: text, traits: Swift.Set(traits), flags: true)
                     types.merge(Rule::Rule.Counted.types(in: text))
+                    let module = Package::Package.Module(of: library.target).name
+                    types.shadowing.merge(Rule::Rule.Counted.Types.shadowing(in: text, module: module)) { first, _ in first }
                     imports.formUnion(Rule::Rule.Counted.imports(in: text))
                     guarded.formUnion(Rule::Rule.Counted.guarded(in: text))
                 }
                 types.merge(stated)
                 for (target, others) in texts.sorted(by: { $0.key < $1.key }) where target != library.target {
                     let module = Package::Package.Module(of: target).name
-                    for text in others { types.merge(.known(in: text, module: module, traits: Swift.Set(traits))) }
+                    for text in others {
+                        types.merge(.known(in: text, module: module, traits: Swift.Set(traits)))
+                        types.shadowing.merge(Rule::Rule.Counted.Types.shadowing(in: text, module: module)) { first, _ in first }
+                    }
                 }
                 let written = try Self.swiftFiles(under: inside("Tests/Allocations/\(library.target)"))
                 var recorded: Swift.Set<Swift.String> = []

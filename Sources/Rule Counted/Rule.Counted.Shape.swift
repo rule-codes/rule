@@ -7,12 +7,14 @@
             package let requirements: [Requirement]
             package let isClass: Swift.Bool
             package let isHeldNowhere: Swift.Bool
+            package let isNonescapable: Swift.Bool
 
-            package init(parameters: [Swift.String], requirements: [Requirement], isClass: Swift.Bool = false, isHeldNowhere: Swift.Bool = false) {
+            package init(parameters: [Swift.String], requirements: [Requirement], isClass: Swift.Bool = false, isHeldNowhere: Swift.Bool = false, isNonescapable: Swift.Bool = false) {
                 self.parameters = parameters
                 self.requirements = requirements
                 self.isClass = isClass
                 self.isHeldNowhere = isHeldNowhere
+                self.isNonescapable = isNonescapable
             }
         }
     }
