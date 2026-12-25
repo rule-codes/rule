@@ -38,6 +38,10 @@
             return nil
         }
 
+        package static func other(in comparison: JSON, than version: Swift.String) -> Swift.String? {
+            Swift.String(comparison["version"] as JSON?).flatMap { $0 == version ? nil : $0 }
+        }
+
         private static func build(in comparison: JSON, on platform: Swift.String) -> JSON? {
             (comparison["builds"].array ?? []).first { Swift.String($0["platform"]) == platform }
         }

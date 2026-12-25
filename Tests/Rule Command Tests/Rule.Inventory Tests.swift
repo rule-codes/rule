@@ -20,6 +20,13 @@
                 )
             }
 
+            @Test func `the baseline read of a fork is that of the version it matches now, not of an earlier one`() throws {
+                let (first, second) = (Swift.String(repeating: "a", count: 40), Swift.String(repeating: "b", count: 40))
+                let text =
+                    #"{"placement":[{"repository":"rule-forks/kit","class":"fork","matches":"6.1.0","baseline":"\#(second)","baselines":[{"version":"6.0.1","commit":"\#(first)"},{"version":"6.1.0","commit":"\#(second)"}]}]}"#
+                #expect(try Rule.Inventory(Swift.Array(text.utf8))["rule-forks/kit"]?.baseline == second)
+            }
+
             @Test(.timeLimit(.minutes(1))) func `a fetch that answers 503 once and then answers well succeeds`() async throws {
                 var answers = 0
                 let text = try await Self.retrying { () async throws(Rule.Error) -> Answer in

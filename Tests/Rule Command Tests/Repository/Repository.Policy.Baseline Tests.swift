@@ -15,6 +15,12 @@
         }
 
         @Test
+        func `a fork whose matched version has no baseline is a finding that names the version`() throws {
+            let row = Rule.Inventory.Row(repository: try #require(Rule.Repository.Slug("rule-forks/kit")), kind: "fork", matches: "6.1.0")
+            #expect(Rule.Repository.Policy.Baseline.finding(in: row)?.contains("6.1.0") == true)
+        }
+
+        @Test
         func `a fork with its baseline, and a package that is no fork, give none`() throws {
             #expect(Rule.Repository.Policy.Baseline.finding(in: try row("fork", baseline: "82440fa0a8b1c381a6d1e8e0fc7bbba53ec63204")) == nil)
             #expect(Rule.Repository.Policy.Baseline.finding(in: try row("product", baseline: nil)) == nil)

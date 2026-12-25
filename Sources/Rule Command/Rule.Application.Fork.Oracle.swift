@@ -50,7 +50,7 @@
                     test that ends its process stands alone. It counts as a failed test, and every other test gives its result. A test that failed beside the others \
                     runs again alone, up to 50 of them: it failed for what the others did at that moment, such as clearing a folder they share, when it \
                     passes alone, and it is then named in the output and is no gap. When tests fail alone too, it reads \
-                    from census the tests that failed in the untouched original on this platform, at the baseline census states; a test on that \
+                    from census the tests that failed in the untouched original on this platform, at the baseline census states for the version the fork matches; a test on that \
                     list is named in the output and is no gap. Where census has no such list, or one cut short by a crash or a compiler's error, it runs the upstream's tests at its tag \
                     the same way, in a fresh clone, and leaves out a file that does not compile there; a test that fails there too is no gap. A gap is a test target of the upstream that the \
                     fork's manifest does not declare, a compiler's error in a test file, a test case that fails, or a run that does \
@@ -161,7 +161,7 @@
                 try Rule.Application.Compose.make(logs)
                 return try Self.lay("\(checkout)", with: upstream, at: matches, clone: clone, into: package)
             }
-            let uncompiled = try await Rule.Application.Fork.uncompiled(clone, of: repository, comparison: comparison, log: "\(logs)/original.log")
+            let uncompiled = try await Rule.Application.Fork.uncompiled(clone, of: repository, matching: matches, comparison: comparison, log: "\(logs)/original.log")
             var targets = laid
             if let uncompiled {
                 print(
@@ -184,7 +184,7 @@
             for test in run.unmeasured.sorted() {
                 print("test could not be measured, since the timings of its measure block differ too much, so it is neither a pass nor a gap: \(test)")
             }
-            let original = failures.isEmpty || uncompiled != nil ? nil : await original(of: repository)
+            let original = failures.isEmpty || uncompiled != nil ? nil : await original(of: repository, matching: matches)
             var failing = original?.failing ?? []
             if !failures.isEmpty, original == nil, uncompiled == nil {
                 let removed = aside
@@ -232,10 +232,10 @@
             return (written + readme + unfinished.lines, work, !review.unlisted.isEmpty || !review.stale.isEmpty || unfinished.failed)
         }
 
-        private func original(of repository: Swift.String) async -> Rule::Rule.Fork.Oracle.Original? {
+        private func original(of repository: Swift.String, matching version: Swift.String) async -> Rule::Rule.Fork.Oracle.Original? {
             let platform = Rule.Application.Compose.platformName
             do throws(Rule::Rule.Error) {
-                let json = try await Rule.Application.Fork.comparison(of: repository, at: comparison)
+                let json = try await Rule.Application.Fork.comparison(of: repository, matching: version, at: comparison)
                 if let original = Rule::Rule.Fork.Oracle.Original(comparison: json, on: platform) { return original }
                 print("rule codes fork oracle: census holds no complete list of the original's failing tests on \(platform), so the original's tests run here")
             } catch {

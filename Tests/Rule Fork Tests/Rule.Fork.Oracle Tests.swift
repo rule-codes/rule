@@ -197,6 +197,13 @@
             #expect(Oracle.gaps(failures: failures, failing: macos.failing).upstream.map(\.symbol) == ["XMLCoderTests.MacTests.testMac"])
         }
 
+        @Test func `a comparison with another version than the fork matches is named, one with that version or with none is not`() throws {
+            #expect(Oracle.Original.other(in: try JSON.parse(#"{"version":"6.0.1"}"#), than: "6.1.0") == "6.0.1")
+            #expect(Oracle.Original.other(in: try JSON.parse(#"{"version":"6.1.0"}"#), than: "6.1.0") == nil)
+            #expect(Oracle.Original.other(in: try JSON.parse(#"{"version":null}"#), than: "6.1.0") == nil)
+            #expect(Oracle.Original.other(in: try JSON.parse(Self.comparison), than: "6.1.0") == nil)
+        }
+
         @Test func `a platform the original was not measured on, or without names, has no list`() throws {
             let json = try JSON.parse(Self.comparison)
             #expect(Oracle.Original(comparison: json, on: "windows") == nil)

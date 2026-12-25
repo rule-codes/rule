@@ -30,7 +30,7 @@
                 discussion: """
                     Run it on the checkout of a fork (default: the current directory), with --revision for a commit \
                     other than HEAD. It clones the checkout and the original, at the baseline that rule.codes' \
-                    inventory states, into the work directory, builds both in release and gives both one load. The \
+                    inventory states for the version the fork matches, into the work directory, builds both in release and gives both one load. The \
                     load is the first of these that gives a measure on both sides: the original's own benchmark \
                     targets, on package-benchmark, on swift-collections-benchmark or plain executables; a package \
                     of benchmarks that the fork holds in the folder Benchmarks and the original does not, which \
@@ -137,13 +137,13 @@
             let end = started.advanced(by: .seconds(minutes * 60))
             var (subject, checkout) = try await Rule.Application.Fork.subject(of: directory, inventory: inventory)
             guard let baseline = try await Rule.Inventory.obtain(inventory)[subject.repository]?.baseline else {
-                throw .configuration("rule.codes' inventory states no baseline of \(subject.repository)")
+                throw .configuration("rule.codes' inventory states no baseline of \(subject.repository) at \(subject.matches), the version it matches")
             }
             let work = try Rule.Application.Fork.work(self.work, tool: "eval", for: subject.repository)
             let sides = Sides(work: work, name: Self.name(of: subject.upstream))
             subject.revision = try await sides.take(checkout, at: revision.isEmpty ? subject.revision : revision, beside: subject.upstream, at: baseline)
             let platform = Rule.Application.Compose.platformName
-            let stored = await stored(of: subject.repository)
+            let stored = await stored(of: subject)
             let counter = try await Counter(work: work, end: end)
             var unmeasured: [Rule::Rule.Fork.Eval.Unmeasured] = []
             for load in Rule::Rule.Fork.Eval.Load.allCases {
@@ -176,11 +176,9 @@
             throw .process(unmeasured.map { "\($0.suite): \($0.reason)" }.joined(separator: "; "))
         }
 
-        private func stored(of repository: Swift.String) async -> JSON {
+        private func stored(of subject: Rule::Rule.Fork.Oracle.Subject) async -> JSON {
             do throws(Rule::Rule.Error) {
-                let location = Rule::Rule.Fork.Oracle.Original.location(of: repository)
-                let text = try await Rule.Inventory.text(comparison, from: location, as: "census's comparison of \(repository)", option: "--comparison")
-                do throws(JSON.Error) { return try JSON.parse(text) } catch { throw .configuration("census's comparison of \(repository) is no JSON: \(error)") }
+                return try await Rule.Application.Fork.comparison(of: subject.repository, matching: subject.matches, at: comparison)
             } catch {
                 print("rule codes fork eval: \(error); no count is compared with one that was reached")
                 return .null

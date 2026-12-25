@@ -177,7 +177,7 @@
                 theirs = try await graphs(of: clone, named: "upstream", side: sides.upstream, logs: logs)
             } catch {
                 let log = "\(logs)/original.log"
-                guard let uncompiled = try await Rule.Application.Fork.uncompiled(clone, of: subject.repository, comparison: "", log: log) else {
+                guard let uncompiled = try await Rule.Application.Fork.uncompiled(clone, of: subject.repository, matching: subject.matches, comparison: "", log: log) else {
                     throw error
                 }
                 return try await uncompared(subject, of: checkout, work: work, reason: uncompiled)
