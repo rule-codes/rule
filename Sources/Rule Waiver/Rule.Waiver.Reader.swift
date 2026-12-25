@@ -1,7 +1,6 @@
 #if Command
-    internal import Byte
-    internal import NIST_FIPS_180_4
     internal import Rule
+    internal import Rule_Reason
     internal import SwiftParser
     internal import SwiftSyntax
 
@@ -190,15 +189,20 @@
                         line: line,
                         subject: subject,
                         text: text,
-                        key: Rule.Waiver.key(kind, text: text, bound: bound)
+                        place: Rule.Waiver.place(kind, file: file, subject: subject, text: text, bound: bound)
                     )
                 )
             }
         }
 
-        static func key(_ kind: Kind, text: Swift.String, bound: [Swift.String]) -> Swift.String {
-            let hashed = ([kind.rawValue, text] + bound.sorted()).joined(separator: "\u{0}")
-            return Swift.String(NIST.FIPS.`180-4`.SHA256.digest(hashed.utf8.map(Byte.init(_:))).hex.prefix(16))
+        static func place(
+            _ kind: Kind,
+            file: Swift.String,
+            subject: Swift.String,
+            text: Swift.String,
+            bound: [Swift.String]
+        ) -> Rule.Reason.Place {
+            .init([file, subject, kind.rawValue], code: [kind.rawValue, text] + bound.sorted())
         }
 
         static func trimmed(_ line: Swift.Substring) -> Swift.String {

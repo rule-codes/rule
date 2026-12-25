@@ -6,6 +6,7 @@
     package import Rule
     import Rule_Break
     import Rule_Limits
+    import Rule_Reason
 
     extension Rule.Application {
         @Memberwise
@@ -16,6 +17,7 @@
             package var json: Swift.Bool = false
             package var since: Swift.String = ""
             package var exported: Swift.Bool = false
+            package var reasons: Swift.String = Rule::Rule.Reason.file
         }
     }
 
@@ -47,9 +49,11 @@
 
                     Two ways narrow what is broken: --since breaks only on the lines that differ from where the checkout \
                     left the given commit (origin/main for what a push brings), and --public only inside public and open \
-                    declarations. An unnoticed break is printed with a key bound to the exact code of its declaration. A \
-                    line of \(Rule::Rule.Break.Reasons.file) holding that key, a tab and the reason records why no test \
-                    can or should notice it; it is then printed as reasoned. A change of the declaration ends the reason.
+                    declarations. An unnoticed break is printed with a digest of the exact code of its declaration. A \
+                    reason with the claim unnoticeable records why no test can or should notice it; the break is printed \
+                    as reasoned once that reason counts.
+
+                    \(Rule.Application.Reasons.help)
 
                     --bodies breaks whole bodies instead: each function that ran returns a default, or at once. --unrun \
                     stops after the unrun code. --json prints one JSON object per line, processor time in milliseconds. The findings do not change the exit status: it is 0, or 2 \
@@ -87,6 +91,12 @@
                     name: .long(.literal("public")),
                     help: .init(abstract: "Break only inside public and open declarations.")
                 )
+                Command::Command.Option(
+                    \.reasons,
+                    name: .long(.literal("reasons")),
+                    placeholder: "file",
+                    help: .init(abstract: "The recorded reasons (default: \(Rule::Rule.Reason.file), when it is there).")
+                )
                 Command::Command.Flag(
                     \.json,
                     name: .long(.literal("json")),
@@ -99,6 +109,7 @@
             do throws(Rule::Rule.Error) {
                 let root = try Rule.Application.Test.Required.here(json: json).root
                 var trial = try Trial(root: root, build: build.hasPrefix("/") ? build : "\(root)/\(build)", bodies: bodies, exported: exported)
+                trial.reasons = try Rule.Application.Reasons.read(reasons, in: root, claims: Rule::Rule.Reason.Claim.breaks)
                 if !since.isEmpty { trial.changes = try await trial.changes(since: since) }
                 let regions = trial.narrowed(try await trial.regions())
                 trial.show(regions, json: json)

@@ -28,6 +28,14 @@
             node.as(VariableDeclSyntax.self)?.bindings.map(\.pattern.trimmedDescription) ?? []
         }
 
+        var title: Swift.String {
+            let own =
+                node.as(FunctionDeclSyntax.self).map { [$0.name.text] } ?? node.as(InitializerDeclSyntax.self).map { _ in ["init"] }
+                ?? node.as(SubscriptDeclSyntax.self).map { _ in ["subscript"] } ?? node.as(DeinitializerDeclSyntax.self).map { _ in ["deinit"] }
+                ?? names
+            return (path + own).joined(separator: ".")
+        }
+
         var tokens: Swift.String {
             node.tokens(viewMode: .sourceAccurate).map(\.text).joined(separator: " ")
         }

@@ -1,5 +1,6 @@
 #if Command
     import Rule
+    import Rule_Reason
 
     extension Rule.Trap.Listing {
         struct Gathering {
@@ -10,7 +11,15 @@
     }
 
     extension Rule.Trap.Listing.Gathering {
-        mutating func gather(_ nodes: [Rule.Trap.Node], file: Swift.String, module: Rule.Trap.Module, aliases: [Swift.String] = [], given: [Swift.String] = [], settable: Swift.Bool = false) {
+        mutating func gather(
+            _ nodes: [Rule.Trap.Node],
+            file: Swift.String,
+            module: Rule.Trap.Module,
+            aliases: [Swift.String] = [],
+            given: [Swift.String] = [],
+            settable: Swift.Bool = false,
+            held: Swift.String = ""
+        ) {
             for node in nodes {
                 switch node.kind {
                 case "struct_decl", "enum_decl", "extension_decl", "class_decl", "protocol":
@@ -23,12 +32,13 @@
                         module: module,
                         aliases: node.texts["usr"].map { [$0] } ?? [],
                         given: Self.parameters(node),
-                        settable: node.all("accessors").contains { $0.flags.contains("set") && Self.visible($0) }
+                        settable: node.all("accessors").contains { $0.flags.contains("set") && Self.visible($0) },
+                        held: node.name
                     )
 
                 case "func_decl", "constructor_decl", "destructor_decl", "accessor_decl":
                     guard !node.implicit, let body = node["body"] else { continue }
-                    read(body, of: node, file: file, module: module, symbols: (node.texts["usr"].map { [$0] } ?? []) + aliases, given: given, settable: settable)
+                    read(body, of: node, file: file, module: module, symbols: (node.texts["usr"].map { [$0] } ?? []) + aliases, given: given, settable: settable, held: held)
 
                 case "pattern_binding_decl":
                     guard !node.implicit else { continue }
@@ -67,7 +77,8 @@
             module: Rule.Trap.Module,
             symbols: [Swift.String],
             given: [Swift.String] = [],
-            settable: Swift.Bool = false
+            settable: Swift.Bool = false,
+            held: Swift.String = ""
         ) {
             var reading = Rule.Trap.Reading(index: index, parameters: .init(Self.parameters(node) + given))
             reading.making = node.kind == "constructor_decl"
@@ -77,6 +88,7 @@
             let calls = reading.calls
             var made = Rule.Trap.Body(
                 usr: symbols.first ?? "",
+                name: held.isEmpty ? node.name : held,
                 file: file,
                 module: module.name,
                 own: module.own,
@@ -200,13 +212,14 @@
             text.utf8.reduce(14_695_981_039_346_656_037) { ($0 ^ Swift.UInt64($1)) &* 1_099_511_628_211 }
         }
 
-        func listing(texts: [Swift.String: Rule.Trap.Text], answers: [Rule.Trap.Answer]) -> Rule.Trap.Listing {
+        func listing(texts: [Swift.String: Rule.Trap.Text], reasons: [Rule.Reason]) -> Rule.Trap.Listing {
             let trapping = trapping(passed: true)
             let traps = self.trapping(passed: false)
             let shown = shown()
             let callers = callers()
-            let safe = Swift.Set(answers.filter(\.safe).map(\.key))
-            let preconditions = Swift.Set(answers.filter { !$0.safe }.map(\.key))
+            let agreed = reasons.filter { $0.unagreed == nil }
+            let safe = Swift.Set(agreed.filter { $0.claim == .safe }.map(\.place))
+            let preconditions = Swift.Set(agreed.filter { $0.claim == .precondition }.map(\.place))
             var stated = bodies.map { body in
                 body.found.contains(where: \.stated)
             }
@@ -249,7 +262,7 @@
                             for callee in owners[symbol] ?? [] { beneath ^= digest(callee, texts, &seen) }
                         }
                         let offset = one.start - body.start
-                        let key = Swift.String(Self.hash("\(one.kind.rawValue)\u{0}\(code)\u{0}\(offset)\u{0}\(declaration)\u{0}\(beneath)"), radix: 16)
+                        let spot = Rule.Reason.Place([body.file, body.name, one.kind.rawValue], code: [one.kind.rawValue, code, "\(offset)", declaration, "\(beneath)"])
                         guard seenPlaces.insert("\(body.file):\(one.start):\(one.end):\(one.kind.rawValue)").inserted else { continue }
                         let position = text.position(one.start)
                         let place = Rule.Trap(
@@ -259,16 +272,16 @@
                             column: position.column,
                             code: code,
                             reason: one.reason,
-                            key: key
+                            place: spot
                         )
-                        if safe.contains(key) {
+                        if safe.contains(spot) {
                             answered.append(place)
                         } else if one.shown != nil {
                             places.append(place)
                         } else {
                             undecided.append(place)
                         }
-                        if round == 0, preconditions.contains(key) { stated[number] = true }
+                        if round == 0, preconditions.contains(spot) { stated[number] = true }
                     }
                 }
             }

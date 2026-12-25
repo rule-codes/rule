@@ -35,7 +35,7 @@
                 line: 1,
                 subject: "manifest",
                 text: text,
-                key: key(.mode, text: text, bound: [source.text])
+                place: place(.mode, file: source.path, subject: "manifest", text: text, bound: [source.text])
             )
         }
     }

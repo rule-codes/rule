@@ -4,6 +4,7 @@
         import Rule_Break
         import Rule_Coverage
         import Rule_Limits
+        import Rule_Reason
         import Testing
 
         @testable import Rule_Command
@@ -61,6 +62,7 @@
                         self = .right(value)
                     }
                     public static func halved(_ value: Int) -> Int { value / 2 }
+                    public static func isWide(_ width: Int) -> Bool { guard width > 20 else { return false }; return true }
                 }
                 """
 
@@ -74,6 +76,7 @@
                         #expect(Side.same(.right(1), .right(1)) && !Side.same(.right(1), .right(2)))
                     }
                     @Test func isLong() { #expect(Side.isLong(20) && !Side.isLong(5)) }
+                    @Test func isWide() { #expect(Side.isWide(30) && !Side.isWide(5)) }
                     @Test func doubled() async {
                         #expect(Side.doubled(0) == 0 && Side.doubled(4) == 8)
                         await #expect(processExitsWith: .failure) { _ = Side.doubled(-1) }
@@ -104,11 +107,21 @@
                 try Rule.Application.Compose.write(Self.source, at: "\(root)/Sources/Shapes/Side.swift")
                 try Rule.Application.Compose.write(Self.tests, at: "\(root)/Tests/Shapes Tests/Side Tests.swift")
 
-                let trial = try Rule.Application.Break.Trial(root: root, build: "\(root)/.build", bodies: false)
+                var trial = try Rule.Application.Break.Trial(root: root, build: "\(root)/.build", bodies: false)
                 let regions = try await trial.regions()
                 #expect(regions.unrun.map(\.start.line).reduce(into: []) { if $0.last != $1 { $0.append($1) } } == [7, 18, 19, 35])
 
+                let breaks = Rule::Rule.Break.Source(Self.source, file: "Sources/Shapes/Side.swift").breaks
+                let place = try #require(breaks.first { $0.change == "`length > 10`: > became >=" }?.place)
+                let agreed = try #require(breaks.first { $0.change == "`width > 20`: > became >=" }?.place)
+                let writer = try #require(Rule::Rule.Reason.Job(1))
+                trial.reasons = [
+                    .init(place: place, claim: .unnoticeable, text: "unread", writer: writer, reader: nil),
+                    .init(place: agreed, claim: .unnoticeable, text: "20 never comes", writer: writer, reader: .init(2)),
+                ]
                 let outcome = try await trial.tried(regions.all)
+                #expect(outcome.reasoned.map(\.1) == ["20 never comes"])
+                #expect(outcome.judged.fault(at: place) == .unread)
                 #expect(outcome.unnoticed.map { "\($0.position.line) \($0.change)" } == ["11 `length > 10`: > became >="])
                 #expect(outcome.refused.map(\.change) == ["`stop(value)` deleted"])
                 #expect(outcome.builds == 2)

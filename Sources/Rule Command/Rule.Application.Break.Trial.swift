@@ -8,6 +8,7 @@
     import Rule_Counted
     import Rule_Coverage
     import Rule_Limits
+    import Rule_Reason
 
     extension Rule.Application.Break {
         struct Trial {
@@ -19,6 +20,7 @@
             let libraries: [Rule::Rule.Coverage.Export.Library]
             var exported: Swift.Bool = false
             var changes: Rule::Rule.Break.Changes? = nil
+            var reasons: [Rule::Rule.Reason] = []
         }
     }
 
@@ -86,15 +88,13 @@
             let copy = "\(build)/break/\(root.split(separator: "/").last ?? "package")"
             let uses = Rule::Rule.Break.Uses(sources.values)
             let read = sources.sorted { $0.key < $1.key }.map { (file: $0.key, source: Rule::Rule.Break.Source($0.value, file: $0.key, uses: uses)) }
-            let every = read.flatMap(\.source.breaks).filter { ($0.kind == .body) == bodies }
+            let every = read.flatMap(\.source.breaks)
             let found = every.filter { candidate in
-                (!exported || candidate.isPublic) && (changes.map(candidate.isOn) ?? true)
+                (candidate.kind == .body) == bodies && (!exported || candidate.isPublic) && (changes.map(candidate.isOn) ?? true)
             }
-            let reasons = try reasons()
             var left = Swift.Dictionary(uniqueKeysWithValues: Rule::Rule.Break.chosen(found, in: regions).enumerated().map { ($0.offset, $0.element) })
             var outcome = Rule.Application.Break.Outcome()
-            let keys = Swift.Set(every.map(\.key))
-            outcome.stale = reasons.given.keys.filter { !keys.contains($0) }.sorted()
+            outcome.judged = .init(reasons, at: Swift.Set(every.map(\.place)))
             try await prepare(copy)
             let release = try await built(left, read, in: copy, .release)
             outcome.builds = release.builds
@@ -121,8 +121,8 @@
                 case .stopped: outcome.stopped += 1
 
                 case .unnoticed, nil:
-                    if let reason = reasons.given[candidate.key] {
-                        outcome.reasoned.append((candidate, reason))
+                    if let reason = outcome.judged.reason(at: candidate.place) {
+                        outcome.reasoned.append((candidate, reason.text))
                     } else {
                         outcome.unnoticed.append(candidate)
                     }
@@ -156,12 +156,6 @@
                 built.refused.formUnion(refused)
                 for number in refused { left.removeValue(forKey: number) }
             }
-        }
-
-        private func reasons() throws(Rule::Rule.Error) -> Rule::Rule.Break.Reasons {
-            let path = try Rule.Application.Compose.path("\(root)/\(Rule::Rule.Break.Reasons.file)")
-            guard File.System.Stat.exists(at: path) else { return .init("") }
-            return .init(try Rule.Application.Rename.text(at: path))
         }
 
         private func prepare(_ copy: Swift.String) async throws(Rule::Rule.Error) {
@@ -325,11 +319,12 @@
                         print(
                             JSON.object([
                                 ("state", .string(state)), ("kind", .string(found.kind.spelled)), ("file", .string(found.file)),
-                                ("line", .number(found.position.line)), ("change", .string(found.change)), ("key", .string(found.key)),
+                                ("line", .number(found.position.line)), ("change", .string(found.change)), ("place", .string(found.place.name)),
+                                ("digest", .string(found.place.digest)), ("recorded", .string(outcome.judged.said(at: found.place))),
                             ]).serialize()
                         )
                     } else {
-                        print("\(state)\t\(found.file):\(found.position.line)\t\(found.change)\t\(found.key)")
+                        print("\(state)\t\(found.file):\(found.position.line)\t\(found.change)\t\(found.place.name)\t\(found.place.digest)\t\(outcome.judged.said(at: found.place))")
                     }
                 }
             }
@@ -338,7 +333,7 @@
                     print(
                         JSON.object([
                             ("state", .string("reasoned")), ("file", .string(found.file)), ("line", .number(found.position.line)),
-                            ("change", .string(found.change)), ("key", .string(found.key)), ("reason", .string(reason)),
+                            ("change", .string(found.change)), ("place", .string(found.place.name)), ("digest", .string(found.place.digest)), ("reason", .string(reason)),
                         ]).serialize()
                     )
                 } else {
@@ -356,13 +351,7 @@
                     print("unsteady test\t\(test.name)\tfails now and then in the \(configuration.rawValue) build with nothing broken; it was left out")
                 }
             }
-            for key in outcome.stale {
-                if json {
-                    print(JSON.object([("state", .string("stale reason")), ("key", .string(key))]).serialize())
-                } else {
-                    print("stale reason\t\(key)\tno break has this key any more; delete its line in \(Rule::Rule.Break.Reasons.file)")
-                }
-            }
+            for line in Rule.Application.Reasons.lines(outcome.judged, json: json) { print(line) }
             let tried = outcome.unnoticed.count + outcome.reasoned.count + outcome.noticed + outcome.stopped
             if json {
                 print(
@@ -379,7 +368,7 @@
                 )
             } else {
                 print(
-                    "\(tried + outcome.refused.count) breaks: \(outcome.refused.count) refused by the compiler, \(outcome.noticed) noticed, \(outcome.stopped) stopped by a limit, \(outcome.unnoticed.count) unnoticed, \(outcome.reasoned.count) with a recorded reason; \(outcome.builds) builds used \(Rule::Rule.Limits.spelled(outcome.building)) of processor time, the runs \(Rule::Rule.Limits.spelled(outcome.running)); \(outcome.debug.noticed) were noticed only in a debug build, which used \(Rule::Rule.Limits.spelled(outcome.debug.building + outcome.debug.running))"
+                    "\(tried + outcome.refused.count) breaks: \(outcome.refused.count) refused by the compiler, \(outcome.noticed) noticed, \(outcome.stopped) stopped by a limit, \(outcome.unnoticed.count) unnoticed, \(outcome.reasoned.count) with a reason that counts; \(outcome.builds) builds used \(Rule::Rule.Limits.spelled(outcome.building)) of processor time, the runs \(Rule::Rule.Limits.spelled(outcome.running)); \(outcome.debug.noticed) were noticed only in a debug build, which used \(Rule::Rule.Limits.spelled(outcome.debug.building + outcome.debug.running))"
                 )
             }
         }

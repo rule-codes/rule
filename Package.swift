@@ -580,12 +580,27 @@ let package = Package(
             ]
         ),
         .target(
-            name: "Rule Waiver",
+            name: "Rule Reason",
             dependencies: [
                 .target(name: "Rule"),
                 .product(name: "Byte", package: "byte", condition: .when(traits: ["Command"])),
                 .product(name: "JSON", package: "json", condition: .when(traits: ["Command"])),
                 .product(name: "NIST FIPS 180-4", package: "nist-fips-180-4", condition: .when(traits: ["Command"])),
+                .product(name: "Product Macro", package: "product", condition: .when(traits: ["Command"])),
+            ]
+        ),
+        .testTarget(
+            name: "Rule Reason Tests",
+            dependencies: [
+                .target(name: "Rule Reason"),
+                .target(name: "Rule"),
+            ]
+        ),
+        .target(
+            name: "Rule Waiver",
+            dependencies: [
+                .target(name: "Rule"),
+                .target(name: "Rule Reason"),
                 .product(name: "SwiftParser", package: "swift-syntax", condition: .when(traits: ["Command"])),
                 .product(name: "SwiftSyntax", package: "swift-syntax", condition: .when(traits: ["Command"])),
                 .product(name: "Product Macro", package: "product", condition: .when(traits: ["Command"])),
@@ -596,6 +611,7 @@ let package = Package(
             dependencies: [
                 .target(name: "Rule Waiver"),
                 .target(name: "Rule"),
+                .target(name: "Rule Reason"),
             ]
         ),
         .target(
@@ -624,6 +640,7 @@ let package = Package(
                 .product(name: "Diagnostic", package: "diagnostic", condition: .when(traits: ["Command"])),
                 .product(name: "Text", package: "text", condition: .when(traits: ["Command"])),
                 .target(name: "Rule"),
+                .target(name: "Rule Reason"),
                 .product(name: "JSON", package: "json", condition: .when(traits: ["Command"])),
                 .product(name: "SwiftParser", package: "swift-syntax", condition: .when(traits: ["Command"])),
                 .product(name: "SwiftSyntax", package: "swift-syntax", condition: .when(traits: ["Command"])),
@@ -635,6 +652,7 @@ let package = Package(
                 .product(name: "Process", package: "process", condition: .when(traits: ["Command"])),
                 .target(name: "Rule Trap"),
                 .target(name: "Rule"),
+                .target(name: "Rule Reason"),
             ]
         ),
         .target(
@@ -642,6 +660,7 @@ let package = Package(
             dependencies: [
                 .target(name: "Rule"),
                 .target(name: "Rule Coverage"),
+                .target(name: "Rule Reason"),
                 .product(name: "SwiftOperators", package: "swift-syntax", condition: .when(traits: ["Command"])),
                 .product(name: "SwiftParser", package: "swift-syntax", condition: .when(traits: ["Command"])),
                 .product(name: "SwiftSyntax", package: "swift-syntax", condition: .when(traits: ["Command"])),
@@ -815,6 +834,7 @@ let package = Package(
                 .target(name: "Rule Readme"),
                 .target(name: "Rule Break"),
                 .target(name: "Rule Trap"),
+                .target(name: "Rule Reason"),
                 .target(name: "Rule Checkout"),
                 .target(name: "Rule Compare"),
                 .product(name: "Guidance", package: "guidance", condition: .when(traits: ["Command"])),
@@ -911,6 +931,7 @@ let package = Package(
                 .target(name: "Rule Checkout"),
                 .target(name: "Rule Compare"),
                 .target(name: "Rule Coverage"),
+                .target(name: "Rule Reason"),
                 .product(name: "Guidance", package: "guidance", condition: .when(traits: ["Command"])),
                 .product(name: "Cardinal", package: "cardinal", condition: .when(traits: ["Command"])),
                 .target(name: "Rule Source"),

@@ -1,6 +1,7 @@
 #if Command
     import Process
     import Rule
+    import Rule_Reason
     import Testing
 
     @testable import Rule_Trap
@@ -26,11 +27,11 @@
             )
             let printed = Swift.String(decoding: output.stdout ?? [], as: Swift.UTF8.self)
             let tree = try Rule.Trap.Node.read(printed)
-            return .init(name: "t", own: true, files: [(path: tree.filename ?? "t.swift", tree: tree, text: source)])
+            return .init(name: "t", own: true, files: [(path: "t.swift", tree: tree, text: source)])
         }
 
-        static func places(_ source: Swift.String, answers: [Rule.Trap.Answer] = []) throws -> [Swift.String] {
-            let listing = try Rule.Trap.Listing.of([module(source)], answers: answers)
+        static func places(_ source: Swift.String, reasons: [Rule.Reason] = []) throws -> [Swift.String] {
+            let listing = try Rule.Trap.Listing.of([module(source)], reasons: reasons)
             return (listing.places + listing.undecided).sorted { ($0.line, $0.column, $0.kind.rawValue) < ($1.line, $1.column, $1.kind.rawValue) }
                 .map { "\($0.kind.rawValue) \($0.code)" }
         }
@@ -545,26 +546,30 @@
             #expect(Rule.Trap.Mangled.holdsGeneric(type) == holds)
         }
 
-        @Test func `a recorded answer ends when the code under the place changes`() throws {
+        static func agreed(_ place: Rule.Reason.Place, _ claim: Rule.Reason.Claim, reader: Swift.Int? = 2) throws -> [Rule.Reason] {
+            [.init(place: place, claim: claim, text: "a is bounded", writer: try #require(.init(1)), reader: reader.flatMap(Rule.Reason.Job.init))]
+        }
+
+        @Test(arguments: [1, nil]) func `a place whose reason no other job read stays a finding`(_ reader: Swift.Int?) throws {
+            let source = "public func f(_ a: Int) -> Int { a + 1 }"
+            let place = try #require(try Rule.Trap.Listing.of([Self.module(source)]).places.first?.place)
+            #expect(try Self.places(source, reasons: Self.agreed(place, .safe, reader: reader)) == ["arithmetic a + 1"])
+        }
+
+        @Test func `a recorded reason ends when the code under the place changes`() throws {
             let source = "public func f(_ a: Int) -> Int { a + 1 }"
             let listing = try Rule.Trap.Listing.of([Self.module(source)])
-            let key = try #require(listing.places.first?.key)
-            let answers = [Rule.Trap.Answer(key: key, safe: true, reason: "the caller bounds a")]
-            #expect(try Self.places(source, answers: answers) == [])
-            #expect(try Self.places("public func f(_ a: Int) -> Int { _ = a; return a + 1 }", answers: answers) == ["arithmetic a + 1"])
+            let place = try #require(listing.places.first?.place)
+            let reasons = try Self.agreed(place, .safe)
+            #expect(try Self.places(source, reasons: reasons) == [])
+            #expect(try Self.places("public func f(_ a: Int) -> Int { _ = a; return a + 1 }", reasons: reasons) == ["arithmetic a + 1"])
         }
 
-        @Test func `a precondition an answer records reaches the callers, and the answer ends when the callee changes`() throws {
+        @Test func `a precondition a reason records reaches the callers, and the reason ends when the callee changes`() throws {
             let source = "func low(_ a: [Int]) -> Int { a[0] }\npublic func f(_ a: [Int]) -> Int { low(a) }"
-            let key = try #require(try Rule.Trap.Listing.of([Self.module(source)]).places.first?.key)
-            let answers = [Rule.Trap.Answer(key: key, safe: false, reason: "a holds an element")]
-            #expect(try Self.places(source, answers: answers) == ["index a[0]", "call low(a)"])
-        }
-
-        @Test func `an answers file holds one object a line, each with a key and a reason`() throws {
-            let answers = try Rule.Trap.Answer.read("{\"key\":\"ab\",\"safe\":true,\"reason\":\"bounded\"}\n")
-            #expect(answers == [.init(key: "ab", safe: true, reason: "bounded")])
-            #expect(throws: Rule.Error.self) { try Rule.Trap.Answer.read("{\"key\":\"ab\"}") }
+            let place = try #require(try Rule.Trap.Listing.of([Self.module(source)]).places.first?.place)
+            let reasons = try Self.agreed(place, .precondition)
+            #expect(try Self.places(source, reasons: reasons) == ["index a[0]", "call low(a)"])
         }
     }
 #endif

@@ -1,5 +1,6 @@
 #if Command
     internal import Rule
+    internal import Rule_Reason
     internal import Rule_Coverage
     internal import SwiftSyntax
 
@@ -284,7 +285,7 @@
                     last: converter.location(for: node.endPositionBeforeTrailingTrivia).line,
                     change: change,
                     isPublic: declaration?.isPublic ?? false,
-                    bound: "\(held)\n\(ordinal)",
+                    place: .init([file, declaration?.title ?? "", kind.spelled], code: [held, "\(ordinal)"]),
                     span: Self.span(node),
                     pieces: pieces
                 )

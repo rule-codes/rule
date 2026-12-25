@@ -169,10 +169,10 @@
             let first = Self.breaks("func a() {\n    one()\n}\nfunc b() {\n    one()\n}")
             let moved = Self.breaks("\n\nfunc a() {\n    // said\n    one()\n}")
             let changed = Self.breaks("func a() {\n    one()\n    two()\n}")
-            #expect(first[0].bound == moved[0].bound)
-            #expect(first[0].bound != first[1].bound)
-            #expect(first[0].bound != changed[0].bound)
-            #expect(Self.breaks("func a() { one(); one() }").map(\.bound).count == Swift.Set(Self.breaks("func a() { one(); one() }").map(\.bound)).count)
+            #expect(first[0].place == moved[0].place)
+            #expect(first[0].place != first[1].place)
+            #expect(first[0].place != changed[0].place)
+            #expect(Self.breaks("func a() { one(); one() }").map(\.place).count == Swift.Set(Self.breaks("func a() { one(); one() }").map(\.place)).count)
         }
 
         @Test func `the lines of a change are those the diff adds, and every line of a new file`() {
@@ -193,10 +193,6 @@
             #expect(changes.holds("Sources/A.swift", 1, through: 2))
             #expect(!changes.holds("Sources/A.swift", 3, through: 7))
             #expect(changes.holds("Sources/New.swift", 40, through: 40))
-        }
-
-        @Test func `a recorded reason is a key, a tab and the reason`() {
-            #expect(Rule.Break.Reasons("# why\nabc\tonly the speed\nbad line\n").given == ["abc": "only the speed"])
         }
 
         @Test func `what a release build drops, a text for people and a call for speed are not broken`() {

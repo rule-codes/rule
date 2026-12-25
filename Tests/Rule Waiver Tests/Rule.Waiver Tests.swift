@@ -1,5 +1,6 @@
 #if Command
     import Rule
+    import Rule_Reason
     import Rule_Waiver
     import Testing
 
@@ -115,22 +116,13 @@
         }
 
         @Test
-        func `a key ends when the type's text changes, in any of its files`() {
+        func `a digest ends when the type's text changes, in any of its files`() {
             let holder = "final class A: @unchecked Sendable { var x = 0 }"
             func keys(_ first: Swift.String, _ second: Swift.String) -> [Swift.String] {
-                Rule.Waiver.places(in: [.init(path: "A.swift", text: first), .init(path: "B.swift", text: second)]).map(\.key)
+                Rule.Waiver.places(in: [.init(path: "A.swift", text: first), .init(path: "B.swift", text: second)]).map(\.place.digest)
             }
             #expect(keys(holder, "extension A { func f() {} }") == keys("\n\n" + holder, "extension A { func f() {} }"))
             #expect(keys(holder, "extension A { func f() {} }") != keys(holder, "extension A { func f() { x += 1 } }"))
-        }
-
-        @Test
-        func `a reason names one of the safety rules`() throws {
-            let reasons = try Rule.Waiver.Reason.list(parsing: #"[{"key": "a", "safety": "lock", "note": "n"}]"#)
-            #expect(reasons == [.init(key: "a", safety: .lock, note: "n")])
-            #expect(throws: Rule.Error.self) {
-                try Rule.Waiver.Reason.list(parsing: #"[{"key": "a", "safety": "trust me", "note": "n"}]"#)
-            }
         }
     }
 #endif

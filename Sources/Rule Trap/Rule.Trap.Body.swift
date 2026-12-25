@@ -4,6 +4,7 @@
     extension Rule.Trap {
         struct Body {
             let usr: Swift.String
+            let name: Swift.String
             let file: Swift.String
             let module: Swift.String
             let own: Swift.Bool

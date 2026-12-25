@@ -1,5 +1,6 @@
 #if Command
     package import Rule
+    package import Rule_Reason
 
     extension Rule.Trap {
         package struct Listing {
@@ -10,10 +11,10 @@
     }
 
     extension Rule.Trap.Listing {
-        package static func of(_ modules: [Rule.Trap.Module], answers: [Rule.Trap.Answer] = []) -> Rule.Trap.Listing {
+        package static func of(_ modules: [Rule.Trap.Module], reasons: [Rule.Reason] = []) -> Rule.Trap.Listing {
             var reader = Reader()
             for module in modules { reader.add(module) }
-            return reader.listing(answers: answers)
+            return reader.listing(reasons: reasons)
         }
     }
 
@@ -36,8 +37,8 @@
                 }
             }
 
-            package func listing(answers: [Rule.Trap.Answer] = []) -> Rule.Trap.Listing {
-                gathering.listing(texts: texts, answers: answers)
+            package func listing(reasons: [Rule.Reason] = []) -> Rule.Trap.Listing {
+                gathering.listing(texts: texts, reasons: reasons)
             }
         }
     }

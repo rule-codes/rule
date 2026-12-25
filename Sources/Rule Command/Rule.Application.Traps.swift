@@ -5,18 +5,19 @@
     import JSON
     import Process
     package import Rule
+    import Rule_Reason
     import Rule_Trap
 
     extension Rule.Application {
         package struct Traps: Sendable, Command::Command.`Protocol` {
             package var again: Swift.Bool = false
             package var build: Swift.String
-            package var answers: Swift.String
+            package var reasons: Swift.String
             package var json: Swift.Bool
 
-            package init(build: Swift.String = ".build", answers: Swift.String = "traps.answers", json: Swift.Bool = false) {
+            package init(build: Swift.String = ".build", reasons: Swift.String = Rule::Rule.Reason.file, json: Swift.Bool = false) {
                 self.build = build
-                self.answers = answers
+                self.reasons = reasons
                 self.json = json
             }
         }
@@ -46,11 +47,13 @@
                     does not compile, test targets, macro expansions and synthesized code. Exhausted memory and \
                     stack are not counted.
 
-                    An answers file holds one JSON object a line, {"key":…,"safe":true,"reason":…}: the key of a \
-                    place is bound to its code, its declaration and what it calls, so an answer ends when one of \
-                    them changes. "safe":false records a precondition of the declaration, which its callers then \
-                    carry. --json prints one JSON object a place, with its list, and a last one with the totals. The exit status \
+                    The digest of a place is made of its code, its declaration and what it calls. The claim of a \
+                    reason is safe, or precondition: the declaration states what it needs, the place stays a finding \
+                    and its callers then carry the precondition. --json prints one JSON object a place, with its list, \
+                    one a reason that does not count, and at the end the number of reasons and the totals. The exit status \
                     is 0, or 2 when the package could not be measured.
+
+                    \(Rule.Application.Reasons.help)
                     """
             )
         }
@@ -64,10 +67,10 @@
                     help: .init(abstract: "The build directory (default: .build); the build of this reading is under its folder traps.")
                 )
                 Command::Command.Option(
-                    \.answers,
-                    name: .long(.literal("answers")),
+                    \.reasons,
+                    name: .long(.literal("reasons")),
                     placeholder: "file",
-                    help: .init(abstract: "The recorded answers (default: traps.answers, when it is there).")
+                    help: .init(abstract: "The recorded reasons (default: \(Rule::Rule.Reason.file), when it is there).")
                 )
                 Command::Command.Flag(
                     \.again,
@@ -119,13 +122,10 @@
                 }
                 reader.add(module)
             }
-            let stored = answers.hasPrefix("/") ? answers : "\(root)/\(answers)"
-            var recorded: [Rule::Rule.Trap.Answer] = []
-            if File.System.Stat.exists(at: try Rule.Application.Compose.path(stored)) {
-                recorded = try Rule::Rule.Trap.Answer.read(try Rule.Application.Rename.text(at: Rule.Application.Compose.path(stored)))
-            }
-            let listing = reader.listing(answers: recorded)
-            show(listing, root: root, lines: lines, duration: Swift.ContinuousClock.now - start)
+            let recorded = try Rule.Application.Reasons.read(reasons, in: root, claims: Rule::Rule.Reason.Claim.traps)
+            let listing = reader.listing(reasons: recorded)
+            let judged = Rule::Rule.Reason.Judged(recorded, at: Swift.Set((listing.places + listing.undecided + listing.answered).map(\.place)))
+            show(listing, judged, lines: lines, duration: Swift.ContinuousClock.now - start)
         }
 
         private static func module(
@@ -154,7 +154,7 @@
             for document in printed {
                 let tree = try Rule::Rule.Trap.Node.read(document)
                 guard let path = tree.filename, !path.hasPrefix("\(directory)/out/"), seen.insert(path).inserted else { continue }
-                files.append((path, tree, try Rule.Application.Rename.text(at: Rule.Application.Compose.path(path))))
+                files.append((Self.relative(path, to: root), tree, try Rule.Application.Rename.text(at: Rule.Application.Compose.path(path))))
             }
             for attempt in 0..<2 where printed.isEmpty {
                 var program = invocation.program
@@ -169,7 +169,7 @@
                 for document in documents {
                     let tree = try Rule::Rule.Trap.Node.read(document)
                     guard let path = tree.filename, !path.hasPrefix("\(directory)/out/"), seen.insert(path).inserted else { continue }
-                    files.append((path, tree, try Rule.Application.Rename.text(at: Rule.Application.Compose.path(path))))
+                    files.append((Self.relative(path, to: root), tree, try Rule.Application.Rename.text(at: Rule.Application.Compose.path(path))))
                 }
                 every += documents
                 try Rule.Application.Compose.write(every.joined(separator: "\n"), at: kept)
@@ -187,30 +187,34 @@
             return .init(name: invocation.module, own: own, files: files)
         }
 
+        private static func relative(_ path: Swift.String, to root: Swift.String) -> Swift.String {
+            path.hasPrefix("\(root)/") ? Swift.String(path.dropFirst(root.count + 1)) : path
+        }
+
         private func show(
             _ listing: Rule::Rule.Trap.Listing,
-            root: Swift.String,
+            _ judged: Rule::Rule.Reason.Judged,
             lines: Swift.Int,
             duration: Swift.Duration
         ) {
-            func relative(_ path: Swift.String) -> Swift.String {
-                path.hasPrefix("\(root)/") ? Swift.String(path.dropFirst(root.count + 1)) : path
-            }
             let listed = listing.places.map { ("finding", $0) } + listing.undecided.map { ("undecided", $0) }
             for (list, place) in listed {
                 if json {
                     print(
                         JSON.object([
-                            ("list", .string(list)), ("kind", .string(place.kind.rawValue)), ("file", .string(relative(place.file))), ("line", .number(place.line)),
+                            ("list", .string(list)), ("kind", .string(place.kind.rawValue)), ("file", .string(place.file)), ("line", .number(place.line)),
                             ("column", .number(place.column)), ("code", .string(place.code)), ("reason", .string(place.reason)),
-                            ("key", .string(place.key)),
+                            ("place", .string(place.place.name)), ("digest", .string(place.place.digest)), ("recorded", .string(judged.said(at: place.place))),
                         ]).serialize()
                     )
                 } else {
                     let code = place.code.split(separator: "\n").first ?? ""
-                    print("\(list)\t\(place.kind.rawValue)\t\(relative(place.file)):\(place.line):\(place.column)\t\(code.prefix(80))\t\(place.reason)\t\(place.key)")
+                    print(
+                        "\(list)\t\(place.kind.rawValue)\t\(place.file):\(place.line):\(place.column)\t\(code.prefix(80))\t\(place.reason)\t\(place.place.name)\t\(place.place.digest)\t\(judged.said(at: place.place))"
+                    )
                 }
             }
+            for line in Rule.Application.Reasons.lines(judged, json: json) { print(line) }
             let thousandths = lines == 0 ? 0 : listing.places.count * 1000 / lines
             if json {
                 print(
@@ -221,7 +225,7 @@
                 )
             } else {
                 print(
-                    "\(listing.places.count) findings in \(lines) lines, \(thousandths) per 1,000; \(listing.undecided.count) undecided; \(listing.answered.count) answered; \(duration.components.seconds) s"
+                    "\(listing.places.count) findings in \(lines) lines, \(thousandths) per 1,000; \(listing.undecided.count) undecided; \(listing.answered.count) with a reason that counts; \(duration.components.seconds) s"
                 )
             }
         }

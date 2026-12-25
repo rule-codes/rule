@@ -1,6 +1,7 @@
 #if Command
     import Product_Macro
     package import Rule
+    package import Rule_Reason
 
     extension Rule {
         @Memberwise
@@ -11,7 +12,7 @@
             package let column: Swift.Int
             package let code: Swift.String
             package let reason: Swift.String
-            package let key: Swift.String
+            package let place: Rule.Reason.Place
         }
     }
 #endif

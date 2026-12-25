@@ -4,6 +4,7 @@
     import JSON
     import Process
     package import Rule
+    import Rule_Reason
     import Rule_Waiver
 
     extension Rule.Application {
@@ -11,7 +12,7 @@
             package var reasons: Swift.String
             package var json: Swift.Bool
 
-            package init(reasons: Swift.String = "", json: Swift.Bool = false) {
+            package init(reasons: Swift.String = Rule::Rule.Reason.file, json: Swift.Bool = false) {
                 self.reasons = reasons
                 self.json = json
             }
@@ -30,17 +31,18 @@
                     function type that is no C function pointer or to a type that names Sendable, the underscored \
                     unsafe concurrency attributes, a language mode or compiler flag of a manifest that leaves the \
                     check off, and an opt-out a macro writes. It reads syntax, not types: a cast through a generic \
-                    parameter or a type of another package is not seen. Each place has a key, made of its kind, its \
+                    parameter or a type of another package is not seen. Each place has a digest, made of its kind, its \
                     line and the exact text it is bound to: every declaration and extension of the type for a \
                     conformance and for a member's `nonisolated(unsafe)`, else the declaration that holds it. \
-                    --reasons reads recorded reasons, `[{"key": …, "safety": …, "note": …}]`, where safety is the rule that \
+                    The claim of a reason is the rule that \
                     makes it safe: lock (all mutable state is used under one lock), atomic (only by atomic operations), \
                     immutable (nothing is written after sharing), owned (one holder at a time; it moves), confined (one \
                     thread or actor uses it), synchronized (what is wrapped synchronizes by itself), runtime (a check \
                     traps when the claim is wrong), upstream (a module from outside says nothing about concurrency) or caller (the caller of an API marked \
-                    unsafe keeps it safe); a \
-                    reason whose key no place has any more has ended and is named. It reports and gates nothing. --json prints instead \
-                    one JSON object per place. The exit status is 0 when it ran, and 2 when it could not run.
+                    unsafe keeps it safe). It reports and gates nothing. --json prints instead \
+                    one JSON object per place and per reason that does not count, and a last one with the number of reasons. The exit status is 0 when it ran, and 2 when it could not run.
+
+                    \(Rule.Application.Reasons.help)
                     """
             )
         }
@@ -51,7 +53,7 @@
                     \.reasons,
                     name: .long(.literal("reasons")),
                     placeholder: "file",
-                    help: .init(abstract: "A JSON file of recorded reasons.")
+                    help: .init(abstract: "The recorded reasons (default: \(Rule::Rule.Reason.file), when it is there).")
                 )
                 Command::Command.Flag(
                     \.json,
@@ -80,36 +82,30 @@
             for path in listed.out.split(separator: "\0").map(Swift.String.init).sorted() {
                 sources.append(.init(path: path, text: try Rule.Application.Rename.text(at: Rule.Application.Compose.path(path))))
             }
-            let recorded =
-                reasons.isEmpty
-                ? []
-                : try Rule::Rule.Waiver.Reason.list(
-                    parsing: try Rule.Application.Rename.text(at: Rule.Application.Compose.path(reasons))
-                )
-            let byKey = Swift.Dictionary(recorded.map { ($0.key, $0) }) { first, _ in first }
             let places = Rule::Rule.Waiver.places(in: sources)
+            let judged = Rule::Rule.Reason.Judged(
+                try Rule.Application.Reasons.read(reasons, in: ".", claims: Rule::Rule.Reason.Claim.waivers),
+                at: Swift.Set(places.map(\.place))
+            )
             for place in places {
-                let reason = byKey[place.key]
                 if json {
+                    let reason = judged.reason(at: place.place)
                     print(
                         JSON.object([
                             ("kind", .string(place.kind.rawValue)), ("file", .string(place.file)), ("line", .number(place.line)),
-                            ("subject", .string(place.subject)), ("text", .string(place.text)), ("key", .string(place.key)),
-                            ("safety", .string(reason?.safety.rawValue ?? "")), ("note", .string(reason?.note ?? "")),
+                            ("subject", .string(place.subject)), ("text", .string(place.text)), ("place", .string(place.place.name)),
+                            ("digest", .string(place.place.digest)), ("claim", .string(reason?.claim.spelled ?? "")),
+                            ("reason", .string(reason?.text ?? "")), ("fault", .string(judged.fault(at: place.place)?.spelled ?? "")),
                         ]).serialize()
                     )
                 } else {
-                    let why = reason.map { "\($0.safety.rawValue): \($0.note)" } ?? "no reason"
-                    print("\(place.file):\(place.line)\t\(place.kind.rawValue)\t\(place.subject)\t\(place.key)\t\(why)")
+                    print("\(place.file):\(place.line)\t\(place.kind.rawValue)\t\(place.place.name)\t\(place.place.digest)\t\(judged.said(at: place.place))")
                 }
             }
-            let keys = Swift.Set(places.map(\.key))
-            for reason in recorded where !keys.contains(reason.key) {
-                Console.Output.error("rule codes waivers: the reason \(reason.key) has ended: no place has this text\n")
-            }
+            for line in Rule.Application.Reasons.lines(judged, json: json) { print(line) }
             if !json {
-                let explained = places.count { byKey[$0.key] != nil }
-                print("\(places.count) opt-outs in \(sources.count) files, \(explained) with a recorded reason")
+                let explained = places.count { judged.reason(at: $0.place) != nil }
+                print("\(places.count) opt-outs in \(sources.count) files, \(explained) with a reason that counts")
             }
         }
     }

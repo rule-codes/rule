@@ -1,6 +1,7 @@
 #if Command
     package import Rule
     package import Rule_Coverage
+    package import Rule_Reason
 
     extension Rule {
         package struct Break: Sendable, Hashable {
@@ -10,7 +11,7 @@
             package let last: Swift.Int
             package let change: Swift.String
             package let isPublic: Swift.Bool
-            package let bound: Swift.String
+            package let place: Rule.Reason.Place
             let span: Swift.Range<Swift.Int>
             let pieces: [Piece]
         }
