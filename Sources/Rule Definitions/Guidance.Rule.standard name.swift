@@ -62,6 +62,11 @@
                         at: Lint.Place("Package.swift", in: edition),
                         "let package = Package(name: \"nist-fips-186-5\", targets: [.target(name: \"NIST FIPS 186-5\")])"
                     ),
+                    .passes(
+                        "a body's namespace",
+                        at: "Package.swift",
+                        "let package = Package(name: \"iso-publications\", targets: [.target(name: \"ISO\")])"
+                    ),
                     .breach(
                         "document number without its body",
                         at: "Package.swift",

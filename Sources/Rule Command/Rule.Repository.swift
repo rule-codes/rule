@@ -3,6 +3,7 @@
     import Git
     import Git_Client
     import Rule
+    import Rule_Fork
     import Rule_Source_Workspace
 
     extension Rule.Repository {
@@ -22,12 +23,17 @@
             }
         }
 
+        static func isFork(_ row: Rule.Inventory.Row?, of origin: Rule.Repository.Slug) -> Swift.Bool {
+            guard let upstream = row?.upstream.flatMap(Rule.Fork.Closure.Upstream.init) else { return false }
+            return upstream.repository.lowercased() == origin.description.lowercased()
+        }
+
         static func present(
             _ origin: Rule.Repository.Slug,
             in inventory: Rule.Inventory
         ) throws(Rule.Error) -> (repository: Rule.Repository.Slug, line: Swift.String?) {
             if let row = inventory["\(origin)"] { return (row.repository, nil) }
-            let holders = inventory.holders(of: origin.name)
+            let holders = inventory.holders(of: origin.name).filter { !Self.isFork(inventory["\($0)"], of: origin) }
             guard let holder = holders.first else { return (origin, nil) }
             guard holders.count == 1 else {
                 throw .repository(

@@ -35,7 +35,7 @@
                                     let package = Package(
                                         name: "iec-61966",
                                         targets: [
-                                            .target(name: "IEC 61966 2-1", dependencies: [.product(name: "IEC", package: "iec")]),
+                                            .target(name: "IEC 61966 2-1", dependencies: [.product(name: "IEC", package: "iec-publications")]),
                                             .target(name: "IEC 61966", dependencies: [.target(name: "IEC 61966 2-1")]),
                                         ]
                                     )

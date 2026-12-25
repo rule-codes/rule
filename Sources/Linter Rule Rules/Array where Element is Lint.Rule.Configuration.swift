@@ -50,8 +50,9 @@
                 standing.fork ? configuration.inFork : configuration
             }.map { configuration in
                 if let repository, claimed.contains(configuration.rule.id) {
+                    let claims = Manifest.concepts(of: Package.Name(_unchecked: repository.name))
                     return Lint.Rule.Configuration(
-                        rule: configuration.rule.`sparing claimed root`(Manifest.concept(of: Package.Name(_unchecked: repository.name))),
+                        rule: claims.reduce(configuration.rule) { $0.`sparing claimed root`($1) },
                         mode: configuration.mode,
                         severity: configuration.severity
                     )

@@ -8,6 +8,7 @@
             package var upstream: Upstream
             package var use: Use
             package var standing: Standing
+            package var fork: Swift.String
         }
     }
 
@@ -16,7 +17,7 @@
             let what: Swift.String
             switch standing {
             case .forked(let repository): what = "forked as \(repository)"
-            case .wanted: what = "to fork as \(upstream.fork)"
+            case .wanted: what = "to fork as \(fork)"
             case .unread: what = "not judged, its sources could not be read"
             case .replaced(let reason): what = "not forked, \(reason)"
             case .removed: what = "to take out, unless its behaviour reaches users (then state it with --noticed)"

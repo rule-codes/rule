@@ -990,7 +990,7 @@
 
     private func standardNameSpelled(_ name: Swift::String) -> Swift::String {
         ManifestVendor(Package.Name(_unchecked: name))?.claim.joined(separator: " ")
-            ?? Swift::String(name.map { $0 == "-" ? " " : $0 })
+            ?? Swift::String((Rule.Repository.Name.namespace(name) ?? name).map { $0 == "-" ? " " : $0 })
     }
 
     private func standardNameHasPrimary(_ graph: Manifest.Graph, named name: Swift::String) -> Swift::Bool {

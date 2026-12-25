@@ -41,7 +41,11 @@
         }
 
         package var concept: Package.Concept? {
-            name.map { Manifest.concept(of: Package.Name(_unchecked: $0)) }
+            guard let name else { return nil }
+            let concepts = Manifest.concepts(of: Package.Name(_unchecked: name))
+            return concepts.first { concept in
+                targets.contains { $0.kind == .regular && Package.Concept(type: [$0.name]) == concept }
+            } ?? concepts.last
         }
 
         package var defaultTraits: Swift::Set<Swift::String> {

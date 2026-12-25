@@ -77,11 +77,11 @@ extension Rule.Inventory {
 
     public func namespaces(of name: Swift.String) -> Swift.Set<Swift.String> {
         let words = name.lowercased().split(separator: "-")
-        guard words.count > 1 else { return [] }
+        guard words.count > 1, Rule.Repository.Name.namespace(name) == nil else { return [] }
         var held: Swift.Set<Swift.String> = []
         for count in 1..<words.count {
             let prefix = words.prefix(count).joined(separator: "-")
-            if !holders(of: prefix).isEmpty { held.insert(prefix) }
+            if !holders(of: prefix).isEmpty || !holders(of: "\(prefix)-publications").isEmpty { held.insert(prefix) }
         }
         return held
     }
@@ -91,9 +91,13 @@ extension Rule.Inventory {
         guard let authority = own.split(separator: "-").first else { return [] }
         return Swift.Set(
             rows.values.map { $0.repository.name.lowercased() }.filter { other in
-                other.hasPrefix("\(authority)-") && other != own && !own.hasPrefix("\(other)-")
+                other.hasPrefix("\(authority)-") && other != own && !own.hasPrefix("\(other)-") && Rule.Repository.Name.namespace(other) == nil
             }
         )
+    }
+
+    public var forks: [Row] {
+        rows.values.filter { $0.kind == "fork" && !$0.archived }.sorted { $0.repository.description < $1.repository.description }
     }
 
     public func holders(of name: Swift.String) -> [Rule.Repository.Slug] {

@@ -20,7 +20,7 @@
             var examples: [Example] = []
             if standards {
                 examples = [
-                    .passes("a standards body", at: "Package.swift", named("incits")),
+                    .passes("a standards body", at: "Package.swift", named("incits-publications")),
                     .breach("a standards document in the plural", at: "Package.swift", named("incits-tables")),
                     .passes(
                         "a standard's own plural name",

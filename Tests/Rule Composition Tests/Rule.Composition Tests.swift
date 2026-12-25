@@ -516,6 +516,12 @@
             #expect(Rule.Composition.folded("alpha", "beta", target: "Shared") == "beta")
         }
 
+        @Test func `a namespace stays and the document that declares its target is folded, under the old name and the new`() {
+            #expect(Rule.Composition.folded("iso", "iso-8601", target: "ISO") == "iso-8601")
+            #expect(Rule.Composition.folded("iso-8601", "iso-publications", target: "ISO") == "iso-8601")
+            #expect(Rule.Composition.folded("iso", "iso-publications", target: "ISO") == "iso")
+        }
+
         @Test func `two checkouts of one name are refused`() {
             var second = `Rule.Composition Tests`.optics()
             second.checkout = File.Directory("/elsewhere/optics")

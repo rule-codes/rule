@@ -88,6 +88,31 @@
             #expect(Upstream("swift-dependencies") == nil)
         }
 
+        @Test func `a new fork keeps the owner in its name, unless Apple owns the upstream or its licence is BSD-3`() throws {
+            let bsd = "Redistributions of source\n  code must retain this notice.\nNeither the name\nof the owner may be used."
+            let apple = try #require(Upstream("apple/swift-nio"))
+            let other = try #require(Upstream("outside/box"))
+            #expect(apple.fork == "rule-forks/swift-nio")
+            #expect(try #require(Upstream("swiftlang/swift-subprocess")).fork == "rule-forks/swiftlang-swift-subprocess")
+            #expect(other.fork(under: "MIT License") == "rule-forks/outside-box")
+            #expect(other.fork(under: "Redistributions of source code must retain this notice.") == "rule-forks/outside-box")
+            #expect(other.fork(under: bsd) == "rule-forks/box")
+            var a = Self.package("a", "")
+            a.licence = bsd
+            let closure = try Self.closure(["root": Self.package("root", library: ["a"], "@_exported import A"), "a": a])
+            #expect(closure.report.contains("outside/a: to fork as rule-forks/a:"))
+        }
+
+        @Test(arguments: ["apple-swift-nio", "swift-nio"])
+        func `a fork is found by the upstream it states, whatever its name`(name: Swift.String) throws {
+            let inventory = Rule.Inventory(rows: [
+                .init(repository: .init(owner: "rule-forks", name: name), kind: "fork", upstream: "https://github.com/apple/swift-nio"),
+                .init(repository: .init(owner: "rule-forks", name: "old"), archived: true, kind: "fork", upstream: "https://github.com/outside/old"),
+                .init(repository: .init(owner: "rule-codes", name: "box"), kind: "atom", upstream: "https://github.com/outside/box"),
+            ])
+            #expect(Closure.forks(in: inventory) == [try #require(Upstream("apple/swift-nio")): "rule-forks/\(name)"])
+        }
+
         @Test func `a manifest's dependencies are read with what needs them, comments left out`() {
             let edges = Closure.edges(in: Self.root)
             #expect(edges.map(\.upstream.repository) == ["outside/a", "swiftlang/swift-syntax", "outside/b"])
@@ -248,7 +273,7 @@
             )
             #expect(Self.standing(of: "swift-certificates", in: closure) == Closure.kept["apple/swift-certificates"].map(Closure.Standing.kept))
             #expect(Self.standing(of: "swift-asn1", in: closure) == .kept("which apple/swift-certificates brings in"))
-            #expect(Self.standing(of: "swift-nio", in: closure) == .forked("rule-forks/apple-swift-nio"))
+            #expect(Self.standing(of: "swift-nio", in: closure) == .forked("rule-forks/swift-nio"))
             #expect(Self.standing(of: "swift-crypto", in: closure) == nil)
             #expect(closure.wanted.isEmpty)
             #expect(closure.report.contains("2 kept as the original"))
@@ -263,7 +288,7 @@
                 forked: ["apple/swift-asn1", "outside/other"]
             )
             #expect(Self.standing(of: "swift-crypto", in: closure) == .wanted)
-            #expect(Self.standing(of: "swift-asn1", in: closure) == .forked("rule-forks/apple-swift-asn1"))
+            #expect(Self.standing(of: "swift-asn1", in: closure) == .forked("rule-forks/swift-asn1"))
             #expect(closure.report.contains("it brings in apple/swift-asn1, which is taken as a fork"))
         }
     }

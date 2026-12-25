@@ -37,7 +37,7 @@
                             .package(url: "https://github.com/coenttb/census", branch: "main"),
                             .package(url: "https://github.com/rule-law/nl.census", branch: "main"),
                             .package(url: "https://github.com/rule-codes/http-server", branch: "main"),
-                            .package(url: "https://github.com/rule-interfaces/stripe", branch: "main"),
+                            .package(url: "https://github.com/rule-interfaces/stripe-api", branch: "main"),
                         ], targets: [.executableTarget(name: "Acme Host"), .testTarget(name: "Acme Host Tests")])
                         """#
                     ),

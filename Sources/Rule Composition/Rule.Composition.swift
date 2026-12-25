@@ -496,12 +496,17 @@
             return nil
         }
 
+        private static func root(of name: Package.Name) -> Swift.String {
+            Rule.Repository.Name.namespace("\(name)") ?? "\(name)"
+        }
+
         static func folded(_ earlier: Package.Name, _ later: Package.Name, target: Package.Target.Name) -> Package.Name {
-            let (a, b) = ("\(earlier)", "\(later)")
+            let (a, b) = (root(of: earlier), root(of: later))
+            if a == b { return Rule.Repository.Name.namespace("\(earlier)") == nil ? earlier : later }
             if b.hasPrefix(a + "-") { return later }
             if a.hasPrefix(b + "-") { return earlier }
             let slug = "\(target)".lowercased().split(separator: " ").joined(separator: "-")
-            let begins = [earlier, later].filter { slug == "\($0)" || slug.hasPrefix("\($0)-") }
+            let begins = [earlier, later].filter { slug == root(of: $0) || slug.hasPrefix("\(root(of: $0))-") }
             return begins.max { "\($0)".count < "\($1)".count } ?? later
         }
     }

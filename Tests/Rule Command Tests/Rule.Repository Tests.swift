@@ -51,6 +51,16 @@
                 #expect(none == nil)
             }
 
+            @Test(arguments: ["apple-swift-nio", "swift-nio"])
+            func `a checkout of an original is never taken for the fork of it, which may have the same name`(name: Swift.String) throws {
+                let fork = Rule.Repository.Slug(owner: "rule-forks", name: name)
+                let inventory = Rule.Inventory(rows: [.init(repository: fork, kind: "fork", upstream: "https://github.com/apple/swift-nio")])
+                let original = Rule.Repository.Slug(owner: "apple", name: "swift-nio")
+                #expect(try Rule.Repository.present(original, in: inventory).repository == original)
+                #expect(try Rule.Repository.present(fork, in: inventory).repository == fork)
+                #expect(try Rule.Repository.present(.init(owner: "coenttb", name: name), in: inventory).repository == fork)
+            }
+
             @Test func `a name the inventory holds under two owners is an error that names both`() {
                 let twice = Rule.Inventory(rows: [
                     .init(repository: .init(owner: "rule-works", name: "census"), kind: "product"),

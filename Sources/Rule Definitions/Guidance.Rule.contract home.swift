@@ -35,14 +35,14 @@
                                         name: "rule-codes-product",
                                         dependencies: [
                                             .package(url: "https://github.com/rule-codes/licensing", branch: "main"),
-                                            .package(url: "https://github.com/rule-interfaces/stripe", branch: "main"),
+                                            .package(url: "https://github.com/rule-interfaces/stripe-api", branch: "main"),
                                         ],
                                         targets: [
                                             .target(
                                                 name: "Rule Codes Checkout",
                                                 dependencies: [
                                                     .product(name: "Licensing", package: "licensing"),
-                                                    .product(name: "Stripe", package: "stripe"),
+                                                    .product(name: "Stripe", package: "stripe-api"),
                                                 ]
                                             )
                                         ]

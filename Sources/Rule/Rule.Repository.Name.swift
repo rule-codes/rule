@@ -31,6 +31,20 @@ extension Rule.Repository.Name {
         name.lowercased().split(separator: "-").map(Swift.String.init)
     }
 
+    public static func namespace(_ name: Swift.String) -> Swift.String? {
+        stem(of: name, before: "-publications")
+    }
+
+    public static func vendor(_ name: Swift.String) -> Swift.String? {
+        stem(of: name, before: "-api")
+    }
+
+    private static func stem(of name: Swift.String, before suffix: Swift.String) -> Swift.String? {
+        let name = name.lowercased()
+        guard name.hasSuffix(suffix), name.count > suffix.count else { return nil }
+        return Swift.String(name.dropLast(suffix.count))
+    }
+
     public static func isFormed(_ name: Swift.String) -> Swift.Bool {
         !name.isEmpty
             && name.split(separator: "-", omittingEmptySubsequences: false).allSatisfy { word in
@@ -45,7 +59,7 @@ extension Rule.Repository.Name {
     public static func plural(_ name: Swift.String) -> Swift.String? {
         let words = words(name)
         guard let last = words.last, last.count > 2, last.hasSuffix("s"), !singulars.contains(last),
-            !(last == "extensions" && words.count > 1),
+            !(last == "extensions" && words.count > 1), namespace(name) == nil,
             !["ss", "us", "is", "ics", "ys", "ous"].contains(where: { last.hasSuffix($0) })
         else { return nil }
         return last

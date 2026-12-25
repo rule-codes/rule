@@ -42,6 +42,18 @@
             }
 
             @Test
+            func `a fork and an original of one name get a folder each, for the oracle and for the surface`() throws {
+                let root = "/tmp/rule-fork-work-\(Swift.Int.random(in: 0..<1_000_000))"
+                defer { Rule.Application.Sweep.remove(root) }
+                for tool in ["oracle", "surface"] {
+                    let folders = try ["rule-forks/swift-nio", "rule-forks/apple-swift-nio", "apple/swift-nio"].map {
+                        try Rule.Application.Fork.work("\(root)/\(tool)", tool: tool, for: $0)
+                    }
+                    #expect(Swift.Set(folders).count == 3)
+                }
+            }
+
+            @Test
             func `the fork's own test directory stays beside the upstream's`() throws {
                 let anchor = try File.Path.Temporary.deterministic(prefix: "rule-fork-oracle-tests", key: "", suffix: "")
                 let root = File.Directory(try File.Path.Temporary.sibling(of: anchor, prefix: "rule-fork-oracle-own-"))

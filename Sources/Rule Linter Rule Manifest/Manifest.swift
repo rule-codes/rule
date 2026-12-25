@@ -2,6 +2,7 @@
     package import Lint
     package import Lint_Place
     package import Package
+    internal import Rule
     internal import SwiftParser
     internal import SwiftSyntax
 
@@ -9,7 +10,15 @@
 
     extension Manifest {
         package static func concept(of name: Package.Name) -> Package.Concept {
-            ManifestVendor(name)?.concept ?? Package.Concept(name)
+            if let namespace = Rule.Repository.Name.namespace(name.underlying) {
+                return Package.Concept(Package.Name(_unchecked: namespace))
+            }
+            return ManifestVendor(name)?.concept ?? Package.Concept(name)
+        }
+
+        package static func concepts(of name: Package.Name) -> [Package.Concept] {
+            let vendor = Rule.Repository.Name.vendor(name.underlying).map { Package.Concept(Package.Name(_unchecked: $0)) }
+            return [concept(of: name)] + (vendor.map { [$0] } ?? [])
         }
 
         package static func isRoot(path: Swift::String) -> Swift::Bool {

@@ -61,6 +61,18 @@
                 #expect(inventory.neighbours(of: "nist-sp-800-90a") == ["nist-sp-800-38d"])
             }
 
+            @Test(arguments: ["iso", "iso-publications"])
+            func `a namespace is held under its old name and under its name with publications`(root: Swift.String) {
+                let rows: [Rule.Inventory.Row] = [root, "iso-9613", "iso-8824"].map {
+                    .init(repository: .init(owner: "rule-codes", name: $0), kind: "standard")
+                }
+                let inventory = Rule.Inventory(rows: rows)
+                #expect(inventory.namespaces(of: "iso-9613-1") == ["iso", "iso-9613"])
+                #expect(inventory.neighbours(of: "iso-9613-1") == ["iso-8824"])
+                #expect(inventory.namespaces(of: root) == [])
+                #expect(inventory.namespaces(of: "nist-sp") == [])
+            }
+
             @Test func `a row's layer is the standing's, and the holder of the role kernel is of the layer kernel`() {
                 let row = Rule.Inventory.Row(repository: .init(owner: "rule-codes", name: "iso-9945"), kind: "standard", layer: .standard)
                 #expect(Rule.Repository.Standing(row).layer == .standard)

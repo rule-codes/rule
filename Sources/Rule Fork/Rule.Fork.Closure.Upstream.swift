@@ -45,6 +45,12 @@
 
         package var repository: Swift.String { "\(owner)/\(name)" }
 
-        package var fork: Swift.String { "rule-forks/\(owner)-\(name)" }
+        package var fork: Swift.String { fork(under: nil) }
+
+        package func fork(under licence: Swift.String?) -> Swift.String {
+            let words = (licence ?? "").lowercased().split(whereSeparator: \.isWhitespace).joined(separator: " ")
+            let isBSD = words.contains("redistributions of source code") && words.contains("neither the name")
+            return owner.lowercased() == "apple" || isBSD ? "\(Rule.forks)/\(name)" : "\(Rule.forks)/\(owner)-\(name)"
+        }
     }
 #endif

@@ -55,7 +55,7 @@
             return Self(
                 "top level type owner",
                 statement: "a public top-level type `X` is declared only in `swift-x`, and an authority's namespace only in the package "
-                    + "named for the authority.",
+                    + "named for the authority: `swift-x`, `x-publications` or `x-api`.",
                 reason: "A top-level type that the package is not named for belongs to its own repository and is declared nowhere else.",
                 basis: .judgement("ARCH-ONE-TYPE"),
                 fix: nil,
@@ -63,7 +63,7 @@
                     .init(
                         "not named for the package",
                         "a public top-level type `X` is declared only in `swift-x`, and an authority's namespace only in the package "
-                            + "named for the authority. `‹package›` declares the top-level type `‹name›`, which it is not named for, so a "
+                            + "named for the authority: `swift-x`, `x-publications` or `x-api`. `‹package›` declares the top-level type `‹name›`, which it is not named for, so a "
                             + "top-level `‹name›` belongs to its own repository and is declared nowhere else; nest it under the package's "
                             + "type, or move it out. `_`-prefixed declarations, a typealias of the package's own type, nested `Protocol`s "
                             + "and the type's gerund or `-able` protocol are allowed beside it."

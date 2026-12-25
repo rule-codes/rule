@@ -1537,6 +1537,7 @@ let linterRuleTargets: [Target] = [
     .target(
         name: "Rule Definitions",
         dependencies: [
+            .target(name: "Rule"),
             .product(name: "Lint Place", package: "lint", condition: .when(traits: ["Command"])),
             .product(name: "Lint Rule Definitions", package: "lint", condition: .when(traits: ["Command"])),
         ]

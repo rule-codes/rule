@@ -35,14 +35,14 @@
         isProtocol: Swift::Bool,
         package: Swift::String
     ) -> Swift::Bool {
-        let owner = Manifest.concept(of: Package.Name(_unchecked: package))
+        let owners = Manifest.concepts(of: Package.Name(_unchecked: package))
         let key = Package.Concept(type: [name])
-        if key == owner { return true }
+        if owners.contains(key) { return true }
         if ManifestVendor.isNamespace(name, of: Package.Name(_unchecked: package)) { return true }
         guard isProtocol else { return false }
         for suffix in ["ing", "able"] where key.text.hasSuffix(suffix) {
             let stem = key.text.dropLast(suffix.count)
-            if owner.text == stem || (stem.count >= 3 && owner.text.hasPrefix(stem)) { return true }
+            if owners.contains(where: { $0.text == stem || (stem.count >= 3 && $0.text.hasPrefix(stem)) }) { return true }
         }
         return false
     }
@@ -69,7 +69,7 @@
         package: Swift::String
     ) -> Swift::Bool {
         guard let path = architectureTopLevelTypeOwnerPath(of: type) else { return false }
-        return Package.Concept(type: path) == Manifest.concept(of: Package.Name(_unchecked: package))
+        return Manifest.concepts(of: Package.Name(_unchecked: package)).contains(Package.Concept(type: path))
     }
 
     private func architectureTopLevelTypeOwnerNamesOwnProtocol(
@@ -79,7 +79,7 @@
         guard let path = architectureTopLevelTypeOwnerPath(of: type), path.count > 1, path.last == "Protocol" else {
             return false
         }
-        return Package.Concept(type: Swift::Array(path.dropLast())) == Manifest.concept(of: Package.Name(_unchecked: package))
+        return Manifest.concepts(of: Package.Name(_unchecked: package)).contains(Package.Concept(type: Swift::Array(path.dropLast())))
     }
 
     private func architectureTopLevelTypeOwnerNames(

@@ -56,9 +56,18 @@
                     case .tested, .bringing: standing = fork(node).map(Standing.forked) ?? .wanted
                     }
                 }
-                entries.append(Entry(upstream: node, use: use, standing: standing))
+                entries.append(Entry(upstream: node, use: use, standing: standing, fork: node.fork(under: search.read(node)?.licence)))
             }
             self.init(upstream: upstream, entries: entries)
+        }
+
+        package static func forks(in inventory: Rule.Inventory) -> [Upstream: Swift.String] {
+            var forks: [Upstream: Swift.String] = [:]
+            for row in inventory.forks {
+                guard let upstream = row.upstream.flatMap(Upstream.init), forks[upstream] == nil else { continue }
+                forks[upstream] = row.repository.description
+            }
+            return forks
         }
 
         package var wanted: [Entry] {

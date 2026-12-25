@@ -212,6 +212,21 @@
             }
         }
 
+        @Test(arguments: [
+            ("apple", "Apple", 0), ("apple-publications", "Apple", 0), ("apple-publications", "ApplePublications", 1),
+            ("stripe", "Stripe", 0), ("stripe-api", "Stripe", 0), ("stripe-api", "Zebra", 1),
+        ])
+        func `a publisher's type is owned by the package named for it, for its publications or for its API`(
+            name: Swift::String,
+            type: Swift::String,
+            count: Swift::Int
+        ) {
+            let rule = Lint.Rule.`top level type owner`(in: .init(name: name, kind: .composition))
+            let source = Lint.Source.parsed(from: "public enum \(type) {}", file: Lint.Source.Name("/workspace/\(name)/Sources/\(type)/\(type).swift"))
+            #expect(rule.observe(source, .warning).findings.count == count)
+            for outcome in rule.outcomes() { #expect(outcome.holds, "\(name): \(outcome)") }
+        }
+
         @Test
         func `a two-letter owner's own able protocol is owned, and a two-letter prefix is not`() {
             let eu = Rule.Repository.Coordinate(name: "eu", kind: .composition)
@@ -294,6 +309,9 @@
                 (.init(name: "buffer-ring", kind: .atom), "extension Buffer {\n    public struct Ring {}\n}", true),
                 (.init(name: "ietf-rfc-3986", kind: .standard), "extension IETF.RFC {\n    public enum `3986` {}\n}", true),
                 (.init(name: "iso-9945", kind: .standard), "extension ISO {\n    public enum `9945` {}\n}", true),
+                (.init(name: "iso-publications", kind: .standard), "public enum ISO {}", true),
+                (.init(name: "stripe-api", kind: .composition), "public enum Stripe {}", true),
+                (.init(name: "github-api", kind: .composition), "extension GitHub {\n    public enum API {}\n}", true),
                 (.init(name: "rfc-3986", kind: .standard), "extension IETF.RFC {\n    public enum `3986` {}\n}", false),
                 (.init(name: "github-standard", kind: .standard), "public enum GitHub {}", false),
                 (

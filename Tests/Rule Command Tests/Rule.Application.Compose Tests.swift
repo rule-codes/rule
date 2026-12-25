@@ -1,5 +1,7 @@
 #if Command
     import File_System
+    import Git
+    import Git_Client
     import Package_Manager
     import Package_Manager_Model
     import Rule
@@ -130,6 +132,58 @@
                     return
                 }
                 #expect(message.hasPrefix("atom is given twice: as \(root)/checkouts/atom and as atom"))
+            }
+
+            static func checkout(_ path: Swift.String, of origin: Swift.String) throws {
+                let checkout = try Rule.Application.Compose.path(path)
+                try Git.Client().initialize(at: checkout, worktree: .created)
+                try Rule.Repository.Test.run(["remote", "add", "origin", origin], at: checkout)
+            }
+
+            @Test(arguments: ["apple-swift-nio", "swift-nio"])
+            func `a folder of the original is not the fork that an address names, and a folder of the fork is`(name: Swift.String) throws {
+                let root = "/tmp/rule-compose-original-\(Swift.Int.random(in: 0..<1_000_000))"
+                defer { Rule.Application.Sweep.remove(root) }
+                try Rule.Application.Compose.make(root)
+                try Self.checkout("\(root)/original", of: "https://github.com/apple/swift-nio")
+                try Self.checkout("\(root)/fork", of: "https://github.com/rule-forks/\(name)")
+                let address = "https://github.com/rule-forks/\(name)"
+                #expect(Rule.Application.Compose.isOriginal("\(root)/original", for: address))
+                #expect(!Rule.Application.Compose.isOriginal("\(root)/fork", for: address))
+                #expect(!Rule.Application.Compose.isOriginal("\(root)/original", for: nil))
+                #expect(!Rule.Application.Compose.isOriginal("\(root)/original", for: "https://github.com/rule-codes/nio"))
+            }
+
+            @Test func `a list that gives the original where a member takes the fork of the same name is named`() throws {
+                let root = "/tmp/rule-compose-named-\(Swift.Int.random(in: 0..<1_000_000))"
+                defer { Rule.Application.Sweep.remove(root) }
+                try Rule.Application.Compose.make(root)
+                try Self.checkout("\(root)/original", of: "https://github.com/apple/swift-nio")
+                try Self.checkout("\(root)/fork", of: "https://github.com/rule-forks/swift-nio")
+                try Rule.Application.Compose.make("\(root)/server")
+                try Rule.Application.Compose.write(
+                    """
+                    // swift-tools-version: 6.4
+
+                    import PackageDescription
+
+                    let package = Package(
+                        name: "server",
+                        dependencies: [.package(url: "https://github.com/rule-forks/swift-nio", branch: "main")],
+                        targets: [.target(name: "Server")]
+                    )
+
+                    """,
+                    at: "\(root)/server/Package.swift"
+                )
+                let user = try Rule.Composition.Member(checkout: File.Directory(try Rule.Application.Compose.path("\(root)/server")))
+                var nio = Self.member("swift-nio")
+                nio.checkout = File.Directory(try Rule.Application.Compose.path("\(root)/original"))
+                let lines = Rule.Application.Compose.originals(among: [nio, user])
+                #expect(lines.count == 1)
+                #expect(lines.first?.contains("is a checkout of apple/swift-nio, and server takes rule-forks/swift-nio") == true)
+                nio.checkout = File.Directory(try Rule.Application.Compose.path("\(root)/fork"))
+                #expect(Rule.Application.Compose.originals(among: [nio, user]).isEmpty)
             }
 
             @Test(.timeLimit(.minutes(1))) func `a manifest is read while another build holds the build folder of the checkout`() async throws {

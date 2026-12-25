@@ -50,7 +50,8 @@
                     keep the original's code, swift-crypto and swift-certificates of Apple today, unless it brings in the \
                     original of a package that the same one takes as a fork. Not forked: swift-syntax, swift-foundation, swift-testing, swift-docc and swift-docc-plugin. Each \
                     package is printed once, with its strongest use and after what must be forked before it, and is \
-                    marked forked when rule.codes' inventory holds rule-forks/<owner>-<name>. A package that cannot be \
+                    marked forked when rule.codes' inventory states a fork of it, whatever its name. The name printed for a new \
+                    fork is <owner>-<name>, and <name> alone when Apple owns the upstream or its licence is BSD-3. A package that cannot be \
                     read is not judged. The exit status is 0 when nothing is left to fork or to judge, 1 otherwise.
                     """
             )
@@ -98,6 +99,7 @@
             }
             let stated = noticed
             let inventory = try await Rule.Inventory.obtain(self.inventory)
+            let forks = Rule::Rule.Fork.Closure.forks(in: inventory)
             let work = try Rule.Application.Fork.work(self.work, tool: "closure", for: upstream.repository)
             let closure = try await Rule.Application.Compose.blocking { () throws(Rule::Rule.Error) in
                 guard let root = Self.package(upstream, in: work) else {
@@ -107,7 +109,7 @@
                     upstream: upstream,
                     noticed: stated,
                     package: { $0 == upstream ? root : Self.package($0, in: work) },
-                    fork: { inventory[$0.fork]?.kind == "fork" ? $0.fork : nil }
+                    fork: { forks[$0] }
                 )
             }
             print(closure.report)
@@ -124,7 +126,14 @@
                 try Git.Client().clone(upstream.address, depth: .one, to: try Rule.Application.Compose.path(clone))
                 let manifest = try Rule::Rule.Composition.text(at: try Rule.Application.Compose.path("\(clone)/Package.swift"))
                 let files = try Rule.Application.Fork.Own.sources(of: clone, under: "")
-                return .init(manifest: manifest, files: Swift.Dictionary(files.map { ($0.path, $0.text) }) { first, _ in first })
+                let licences = try Rule.Application.Sweep.Graph.entries(of: clone).filter { entry in
+                    ["license", "licence", "copying"].contains { entry.lowercased().hasPrefix($0) }
+                }
+                return .init(
+                    manifest: manifest,
+                    files: Swift.Dictionary(files.map { ($0.path, $0.text) }) { first, _ in first },
+                    licence: licences.sorted().compactMap { Rule.CI.Command.text(atPath: "\(clone)/\($0)") }.joined(separator: "\n")
+                )
             } catch {
                 return nil
             }

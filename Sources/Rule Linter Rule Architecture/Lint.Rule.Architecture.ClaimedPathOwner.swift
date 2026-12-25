@@ -11,7 +11,7 @@
         extendsStandard: Swift::Bool = false
     ) -> Swift::Bool {
         let name = Package.Name(_unchecked: repository.name)
-        if Package.Concept(type: declaration.path) == Manifest.concept(of: name) { return true }
+        if Manifest.concepts(of: name).contains(Package.Concept(type: declaration.path)) { return true }
         if extendsStandard, repository.kind == .composition,
             (1..<declaration.path.count).contains(where: { end in
                 Package.Concept(type: declaration.path[..<end]) == Manifest.concept(of: name)
@@ -45,8 +45,9 @@
     }
 
     internal func architectureClaimWords(of name: Package.Name) -> [Swift::String] {
-        guard let vendor = ManifestVendor(name) else { return architecturePackageWords(of: name) }
-        return vendor.claim
+        if let vendor = ManifestVendor(name) { return vendor.claim }
+        let publisher = Rule.Repository.Name.namespace(name.underlying) ?? Rule.Repository.Name.vendor(name.underlying)
+        return architecturePackageWords(of: publisher.map { Package.Name(_unchecked: $0) } ?? name)
     }
 
     internal func architecturePackageWords(of name: Package.Name) -> [Swift::String] {

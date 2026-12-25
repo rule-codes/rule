@@ -206,6 +206,15 @@
             #expect(Self.manifestFindings(Lint.Rule.`repository name`.id, document) == 1)
         }
 
+        @Test func `a namespace is named for its body, with or without publications, and its target for the body alone`() {
+            for (name, target, count) in [("iso", "ISO", 0), ("iso-publications", "ISO", 0), ("iso-publications", "ISO Publications", 1)] {
+                let source = "let package = Package(name: \"\(name)\", targets: [.target(name: \"\(target)\")])"
+                #expect(Self.manifestFindings(Lint.Rule.`standard name`.id, source) == count, "\(name) \(target)")
+                #expect(Self.manifestFindings(Lint.Rule.`repository name`.id, source) == 0)
+                #expect(Self.manifestFindings(Lint.Rule.`repository name`.id, source, in: Lint.Rule.Bundle.Test.`standard Tests`.composition) == 0)
+            }
+        }
+
         @Test func `a standard whose own name is plural keeps that name`() {
             let source =
                 "let package = Package(name: \"iana-media-types\", targets: [.target(name: \"IANA Media Types\")])"

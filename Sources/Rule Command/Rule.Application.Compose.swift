@@ -15,6 +15,7 @@
     import Product_Macro
     package import Rule
     import Rule_Composition
+    import Rule_Fork
     import Rule_Sweep
     import Thread
 
@@ -341,6 +342,7 @@
         ) async throws(Rule::Rule.Error) -> Reading {
             var members = given
             var unreadable: [Reading.Unreadable] = []
+            for line in Self.originals(among: given) { Console.Output.error("rule codes compose: \(line)\n") }
             while true {
                 let absences = Rule::Rule.Composition.absences(among: members, organizations: Rule.organizations)
                 guard !absences.isEmpty else { return .init(members: members, unreadable: unreadable) }
@@ -461,7 +463,33 @@
             }
         }
 
-        private static func checkout(
+        static func isOriginal(_ checkout: Swift.String, for address: Swift.String?) -> Swift.Bool {
+            guard let address, let wanted = Rule::Rule.Fork.Closure.Upstream(address), wanted.owner.lowercased() == Rule.forks else { return false }
+            return original(at: checkout) != nil
+        }
+
+        static func original(at checkout: Swift.String) -> Rule::Rule.Repository.Slug? {
+            do {
+                let origin = try Rule::Rule.Repository.origin(try Git.Client().remote("origin", at: try path(checkout)))
+                return origin.owner.lowercased() == Rule.forks ? nil : origin
+            } catch {
+                return nil
+            }
+        }
+
+        static func originals(among members: [Rule::Rule.Composition.Member]) -> [Swift.String] {
+            var users: [Swift.String: [Swift.String]] = [:]
+            for member in members {
+                for name in member.remotes(in: Rule.forks) { users[name, default: []].append("\(member.name)") }
+            }
+            return members.compactMap { member in
+                guard let users = users["\(member.name)"], let original = original(at: "\(member.checkout.path)") else { return nil }
+                return "\(member.name): \(member.checkout.path) is a checkout of \(original), and \(users.sorted().joined(separator: ", ")) "
+                    + "takes \(Rule.forks)/\(member.name): one graph holds one of the two; give the fork's checkout"
+            }
+        }
+
+        static func checkout(
             of repository: Swift.String,
             at address: Swift.String? = nil,
             under directory: File.Directory
@@ -469,7 +497,7 @@
             -> File.Directory
         {
             let stated = try path(repository)
-            if File(stated).stat.isDirectory {
+            if File(stated).stat.isDirectory, !isOriginal(repository, for: address) {
                 return File.Directory(try Rule.Application.Rename.resolved(repository))
             }
             guard !repository.contains("/"), !repository.hasPrefix(".") else {
@@ -477,6 +505,7 @@
             }
             let name = "\(directory.path)/checkouts/\(repository)"
             let clone = try path(name)
+            if isOriginal(name, for: address) { Rule.Application.Sweep.remove(name) }
             if File(clone).stat.isDirectory { return File.Directory(try Rule.Application.Rename.resolved(name)) }
             let address = address ?? "https://github.com/\(Rule.organization)/\(repository)"
             do throws(Git.Client.Error) {

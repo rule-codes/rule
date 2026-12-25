@@ -25,7 +25,8 @@
                 group.locations.compactMap { location in members[location].map { (location, $0, linking.contains(group.name)) } }
             }
             let uncompiled = Swift.Set(settings.document.uncompiled.map { "\($0.package)/\($0.target)" })
-            let on = Demand.met(by: fetched + listed.map(\.1))
+            let own = Swift.Set(listed.map(\.1.name))
+            let on = Demand.met(by: fetched.filter { !own.contains($0.name) } + listed.map(\.1))
             var builds: [Reference] = []
             var linked: [Reference] = []
             var tests: [Reference] = []

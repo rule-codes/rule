@@ -8,6 +8,7 @@
         package struct Package: Swift.Sendable, Swift.Hashable {
             package var manifest: Swift.String
             package var files: [Swift.String: Swift.String]
+            package var licence: Swift.String? = nil
         }
     }
 

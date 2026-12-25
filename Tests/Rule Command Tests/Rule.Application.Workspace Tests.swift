@@ -248,6 +248,31 @@
             #expect(!File.System.Stat.exists(at: try Rule.Application.Compose.path("\(root)/shop.xcworkspace/contents.xcworkspacedata")))
         }
 
+        @Test func `a resolved original asks for nothing where the workspace holds a fork of the same name`() async throws {
+            func manifest(_ dependencies: Swift.String) -> Swift.String {
+                "// swift-tools-version: 6.4\nimport PackageDescription\n"
+                    + "let package = Package(name: \"swift-nio\", dependencies: [\(dependencies)], targets: [.target(name: \"NIO\")])\n"
+            }
+            func tests(fork: Swift.String) async throws -> Swift.Int {
+                let root = try Self.fixture()
+                let packages = "\(root)/derived/shop-abc/SourcePackages"
+                try Rule.Application.Compose.make("\(root)/fleet/\(fork)/.git")
+                try Rule.Application.Compose.write(manifest(""), at: "\(root)/fleet/\(fork)/Package.swift")
+                try Rule.Application.Compose.make("\(packages)/checkouts/swift-nio")
+                try Rule.Application.Compose.write(
+                    manifest(".package(url: \"https://example.com/fleet/lens\", branch: \"main\", traits: [\"Macro\"])"),
+                    at: "\(packages)/checkouts/swift-nio/Package.swift"
+                )
+                try Rule.Application.Compose.write(
+                    #"{"object": {"dependencies": [{"subpath": "far"}, {"subpath": "swift-nio"}]}, "version": 7}"#,
+                    at: "\(packages)/workspace-state.json"
+                )
+                return try await Rule.Application.Workspace(workspace: "\(root)/shop.xcworkspace", derived: "\(root)/derived").written().tests
+            }
+            #expect(try await tests(fork: "apple-swift-nio") == 5)
+            #expect(try await tests(fork: "swift-nio") == 4)
+        }
+
         static let contents = """
             <?xml version="1.0" encoding="UTF-8"?>
             <Workspace

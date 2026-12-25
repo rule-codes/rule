@@ -35,6 +35,27 @@
             #expect(messages.isEmpty)
         }
 
+        @Test(arguments: [
+            ("iso", "ISO", 0), ("iso-publications", "ISO", 0), ("iso-publications", "ISO Publications", 1),
+            ("stripe", "Stripe", 0), ("stripe-api", "Stripe", 0), ("github-api", "GitHub API", 0), ("stripe-api", "Zebra", 1),
+        ])
+        func `a package of a publisher's publications or API claims the publisher's name`(
+            name: Swift::String,
+            target: Swift::String,
+            count: Swift::Int
+        ) {
+            let messages = `Lint.Rule Tests`.`no primary target Tests`.findings(
+                """
+                let package = Package(
+                    name: "\(name)",
+                    products: [.library(name: "\(target)", targets: ["\(target)"])],
+                    targets: [.target(name: "\(target)")]
+                )
+                """
+            )
+            #expect(messages.count == count)
+        }
+
         @Test
         func `a publication whose own name begins with app is no domain`() {
             func findings(_ target: Swift::String) -> [Swift::String] {
