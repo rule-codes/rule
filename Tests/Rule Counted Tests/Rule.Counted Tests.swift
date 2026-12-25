@@ -692,6 +692,31 @@
         }
 
         @Test
+        func `a nested type is no literal because a root type of its name is one`() {
+            let source = """
+                public struct Path: ExpressibleByStringLiteral {
+                    public init(stringLiteral value: String) {}
+                }
+                public enum Vendor {}
+                extension Vendor {
+                    public struct Path {
+                        public init(_ api: any Unknown) {}
+                    }
+                }
+                extension Vendor.Path {
+                    public var count: Int { 0 }
+                }
+                extension Path {
+                    public var count: Int { 0 }
+                }
+                """
+            let plan = Rule.Counted.plan(Rule.Counted.declarations(in: source))
+            #expect(plan.calls.contains { $0.declaration == "Path.count" })
+            #expect(!plan.calls.contains { $0.declaration == "Vendor.Path.count" })
+            #expect(plan.refusals.contains { $0.declaration == "Vendor.Path.count" })
+        }
+
+        @Test
         func `two declarations with one call are told apart, or listed with the other`() {
             let source = """
                 public struct Lazy<Value> {

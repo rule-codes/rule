@@ -61,7 +61,7 @@
                 )
             }
 
-            @Test func `census is not asked about a function that a generator wrote`() async throws {
+            @Test(.timeLimit(.minutes(1))) func `census is not asked about a function that a generator wrote`() async throws {
                 let fixture = try Fixture()
                 defer { try? fixture.root.delete.recursive() }
                 try File.Directory(File.Path("\(fixture.checkout)/Sources/A/Generated")).create.recursive()

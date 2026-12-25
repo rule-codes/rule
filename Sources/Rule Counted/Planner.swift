@@ -1431,7 +1431,8 @@
             var conformed: Swift.Set<Swift.String> = []
             for conformance in types.conformances {
                 let key = types.canonical(Planner.key(of: conformance.type))
-                guard key == full || full.hasSuffix(".\(key)") else { continue }
+                let isOther = owners.contains(key) || known.contains(key)
+                guard key == full || !isOther && full.hasSuffix(".\(key)") else { continue }
                 for name in conformance.protocols {
                     if let own = resolve(protocol: name, from: conformance.scope) {
                         conformed.formUnion(lineage(own).map(Rule.Counted.normalized))
