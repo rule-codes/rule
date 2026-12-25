@@ -69,11 +69,19 @@
         }
 
         package static func failed(in text: Swift.String) -> Swift.Bool {
-            for line in plain(text).split(separator: "\n") {
+            let lines = plain(text).split(separator: "\n")
+            let unmeasured = unmeasured(in: text)
+            let excused = lines.count { isSpread($0, of: unmeasured) }
+            for line in lines {
                 if line.contains("Test run with "), line.contains(" failed after ") { return true }
                 if line.contains("Executed "), let range = line.firstRange(of: ", with ") {
                     let digits = line[range.upperBound...].prefix { $0.isASCII && $0.isNumber }
-                    if let failures = Swift.Int(digits), failures > 0 { return true }
+                    if let failures = Swift.Int(digits), failures > excused { return true }
+                }
+                if !unmeasured.isEmpty, let start = line.firstRange(of: "Test Case '"), let end = line[start.upperBound...].firstRange(of: "' failed"),
+                    !unmeasured.contains(Swift.String(line[start.upperBound..<end.lowerBound]))
+                {
+                    return true
                 }
             }
             return false

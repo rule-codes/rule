@@ -174,8 +174,9 @@
                     continue
                 }
                 let signs = ["✘", ": error: ", "Fatal error", "Assertion failed", "Precondition failed", "exited with signal", "crashed"]
+                let unmeasured = Rule::Rule.Composition.Log.unmeasured(in: run.text)
                 var failures = Rule::Rule.Composition.Log.plain(run.text).split(separator: "\n").filter { line in
-                    signs.contains { line.contains($0) }
+                    signs.contains { line.contains($0) } && !Rule::Rule.Composition.Log.isSpread(line, of: unmeasured)
                 }
                 told.merge(Self.told(by: run.text, among: chunk, listed: listed, fleet: fleet)) { first, _ in first }
                 var timedOut = false
@@ -280,8 +281,8 @@
             attempts[name, default: []].append(second)
             let unstable = Self.unstable(first: first, passed: before, second: second, passed: Rule::Rule.Sweep.XUnit.outcomes(in: reports))
             switch run.status {
-            case .exited(code: 0) where !Rule::Rule.Composition.Log.failed(in: run.text):
-                say(name, .green, "its tests pass", proof: .init(log: run.text), seconds: seconds, unstable: unstable)
+            case .exited(let code) where Rule::Rule.Composition.Log.passed(exit: code, run.text):
+                say(name, .green, Rule::Rule.Composition.Log.note("its tests pass", run.text), proof: .init(log: run.text), seconds: seconds, unstable: unstable)
 
             case .signaled where Self.silent(run.text):
                 let test = Self.started(in: run.text).map { "after \($0) started" } ?? "and no test had started"
@@ -335,7 +336,7 @@
         ) -> Sweep::Sweep.Attempt {
             let took = Cardinal(UInt(clamping: seconds))
             switch run.status {
-            case .exited(code: 0) where !Rule::Rule.Composition.Log.failed(in: run.text):
+            case .exited(let code) where Rule::Rule.Composition.Log.passed(exit: code, run.text):
                 return .init(kind: .passed, detail: "", seconds: took)
 
             case .signaled where !silent(run.text) && seconds + 5 < limit:

@@ -18,8 +18,9 @@
             guard let counted = Rule.Composition.Log.tests(in: log), counted > 0 else { return nil }
             let events = Rule.Composition.Log.plain(log).split(separator: "\n").compactMap { Rule.Sweep.Reason.test(Swift.String($0)) }
             let skipped = events.count { $0.event == .skipped }
-            let failed = Swift.Set(events.filter { $0.event == .failed }.map(\.name)).count
-            self.init(counted: counted, skipped: skipped, failed: failed)
+            let unmeasured = Rule.Composition.Log.unmeasured(in: log)
+            let failed = Swift.Set(events.filter { $0.event == .failed }.map(\.name)).subtracting(unmeasured).count
+            self.init(counted: counted, skipped: skipped, failed: failed, unmeasured: unmeasured.count)
         }
 
         package init?(modules: [Rule.Sweep.XUnit.Module]) {
@@ -30,10 +31,13 @@
             )
         }
 
-        init?(counted: Swift.Int, skipped: Swift.Int, failed: Swift.Int) {
+        init?(counted: Swift.Int, skipped: Swift.Int, failed: Swift.Int, unmeasured: Swift.Int = 0) {
             guard counted > 0 else { return nil }
-            let ran = Swift.max(0, counted - skipped)
-            self = ran > 0 ? .tests(ran: ran, passed: Swift.max(0, ran - failed)) : .builds(because: "each of its \(counted) tests is skipped on this platform")
+            let ran = Swift.max(0, counted - skipped - unmeasured)
+            self =
+                ran > 0
+                ? .tests(ran: ran, passed: Swift.max(0, ran - failed))
+                : .builds(because: unmeasured > 0 ? "none of its \(counted) tests ran and could be measured" : "each of its \(counted) tests is skipped on this platform")
         }
 
         package static func + (first: Self, second: Self) -> Self {

@@ -85,5 +85,20 @@
             #expect(result("rule-forks", .notrun).unpassed == nil)
             #expect(result("rule-codes", .red).unpassed == nil)
         }
+
+        @Test func `a test whose measure block spreads too far is named as unmeasured, and proves no pass`() {
+            let log = """
+                Test Case 'ATests.testFail' started at 2026-12-24 18:36:52.309
+                /w/fleet/xt/Tests/XTTests/a.swift:4: error: ATests.testFail : failed: The relative standard deviation of the measurements is 23.034% which is higher than the max allowed of 10.000%.
+                Test Case 'ATests.testFail' failed (0.002 seconds)
+                Test Case 'ATests.testPass' started at 2026-12-24 18:36:52.311
+                Test Case 'ATests.testPass' passed (0.0 seconds)
+                Test Suite 'All tests' failed at 2026-12-24 18:36:52.400
+                \t Executed 2 tests, with 1 failure (0 unexpected) in 0.1 (0.1) seconds
+                """
+            #expect(Unpassed.tests(log: log, listed: Self.listed).map(\.outcome) == [.unmeasured])
+            #expect(Rule.Sweep.Proof(log: log) == .tests(ran: 1, passed: 1))
+            #expect(Rule.Sweep.Reason(log: log).failed.isEmpty)
+        }
     }
 #endif

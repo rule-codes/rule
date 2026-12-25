@@ -603,8 +603,8 @@
                 let run = try await tests(of: member, modules: modules, in: directory, log: "\(logs)/test-\(member.name).log", seconds: seconds)
                 let count = Rule::Rule.Composition.Log.tests(in: run.text)
                 switch run.status {
-                case .exited(code: 0) where !Rule::Rule.Composition.Log.failed(in: run.text):
-                    say(member, .green, "its tests pass", tests: count)
+                case .exited(let code) where Rule::Rule.Composition.Log.passed(exit: code, run.text):
+                    say(member, .green, Rule::Rule.Composition.Log.note("its tests pass", run.text), tests: count)
 
                 case .signaled(signal: 9):
                     say(member, .red, "its tests did not end within \(seconds) s", tests: count)

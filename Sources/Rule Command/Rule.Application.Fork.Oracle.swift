@@ -166,7 +166,14 @@
             for file in [report, report.replacing(".xml", with: "-swift-testing.xml")] {
                 do { reports.append(try Rule::Rule.Composition.text(at: try Rule.Application.Compose.path(file))) } catch {}
             }
-            let failures = Rule::Rule.Sweep.XUnit.failures(in: reports)
+            let unmeasured = Rule::Rule.Composition.Log.unmeasured(in: run.text)
+            let failures = Rule::Rule.Sweep.XUnit.failures(in: reports).filter { failure in
+                let test = "\(failure.suite).\(failure.name)"
+                return !unmeasured.contains { test == $0 || test.hasSuffix(".\($0)") }
+            }
+            for test in unmeasured.sorted() {
+                print("test could not be measured, since the timings of its measure block differ too much, so it is neither a pass nor a gap: \(test)")
+            }
             let original = failures.isEmpty ? nil : await original(of: repository)
             var failing = original?.failing ?? []
             if !failures.isEmpty, original == nil {
@@ -184,8 +191,8 @@
                 print("test fails at \(upstream) \(matches) too\(source), so it is no gap of the fork: \(shared.symbol): \(shared.message)")
             }
             var ended = false
-            if case .exited(code: 0) = run.status { ended = true }
-            if failures.isEmpty, !ended || Rule::Rule.Composition.Log.failed(in: run.text) {
+            if case .exited(let code) = run.status { ended = Rule::Rule.Composition.Log.passed(exit: code, run.text) }
+            if failures.isEmpty, !ended {
                 let line = Rule::Rule.Composition.Log.failure(in: run.text) ?? "swift test ended \(run.status) and reported no failed test"
                 gaps.append(.init(kind: .run, message: line))
             }

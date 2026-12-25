@@ -35,13 +35,16 @@
                 counted[name, default: 0] += 1
                 issues.append(issue)
             }
+            let unmeasured = Rule.Composition.Log.unmeasured(in: log)
             var started: [Swift.String] = []
             var trap: (index: Swift.Int, line: Swift.String, running: [Swift.String])?
             for (index, line) in lines.enumerated() {
                 if error == nil, Self.compiler(line) {
                     error = (index, Self.shortened(line))
                 }
-                if let test = Self.test(line) {
+                if let test = Self.test(line), unmeasured.contains(test.name) {
+                    if test.event != .started { started.removeAll { $0 == test.name } } else { started.append(test.name) }
+                } else if let test = Self.test(line) {
                     switch test.event {
                     case .started:
                         started.append(test.name)
@@ -60,7 +63,7 @@
                         keep(line, of: test.name)
                     }
                 }
-                if let name = Self.expectation(line) {
+                if let name = Self.expectation(line), !unmeasured.contains(name) {
                     keep(line, of: name)
                 }
                 if trap == nil, Self.trapped(line) {

@@ -122,11 +122,11 @@
                     do { reports.append(try Rule::Rule.Composition.text(at: try Rule.Application.Compose.path(file))) } catch {}
                 }
                 unpassed += Rule::Rule.Sweep.Unpassed.tests(log: test.text, reports: reports)
-                guard test.status == .exited(code: 0) else {
+                guard case .exited(let code) = test.status, Rule::Rule.Composition.Log.passed(exit: code, test.text) else {
                     judge(name, step: "test", run: test, since: t0)
                     return nil
                 }
-                return ("", .init(log: test.text), nil)
+                return (Rule::Rule.Composition.Log.note("", test.text), .init(log: test.text), nil)
 
             default:
                 let toolset = "\(work)/embedded-toolset.json"
@@ -524,6 +524,7 @@
                 File.System.Stat.exists(at: try Rule.Application.Compose.path("\(fleet)/\(name)/Tests/Package.swift"))
             {
                 guard let nested = try await measure(name, root: "\(fleet)/\(name)/Tests", logs: logs, since: t0) else { return }
+                green.detail = [green.detail, nested.detail].filter { !$0.isEmpty }.joined(separator: "; ")
                 green.proof = if let first = green.proof, let second = nested.proof { first + second } else { nil }
             }
             say(name, .green, green.detail, since: t0, proof: green.proof, testSeconds: green.seconds)

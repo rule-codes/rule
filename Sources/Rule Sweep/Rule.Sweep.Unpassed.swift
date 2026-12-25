@@ -40,6 +40,7 @@
             var running: [Swift.String] = []
             var ended: [(name: Swift.String, outcome: Sweep::Sweep.Unpassed.Outcome)] = []
             var trap: Swift.String?
+            let unmeasured = Rule.Composition.Log.unmeasured(in: log)
             for line in Rule.Composition.Log.plain(log).split(separator: "\n").map(Swift.String.init) {
                 if trap == nil, Rule.Sweep.Reason.trapped(line) { trap = Rule.Sweep.Reason.shortened(line) }
                 if line.contains("Test Case '"), let test = Rule.Sweep.Reason.test(line) {
@@ -59,7 +60,9 @@
                 guard let (name, text) = statement(line), said[name] == nil else { continue }
                 said[name] = text
             }
-            return ended.map { .init(test: canonical($0.name, among: listed), outcome: $0.outcome, reason: reason(said[$0.name] ?? "")) }
+            return ended.map {
+                .init(test: canonical($0.name, among: listed), outcome: unmeasured.contains($0.name) ? .unmeasured : $0.outcome, reason: reason(said[$0.name] ?? ""))
+            }
                 + running.map { .init(test: canonical($0, among: listed), outcome: .failed, reason: reason(said[$0] ?? trap ?? "it did not end")) }
         }
 
