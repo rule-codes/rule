@@ -5,6 +5,7 @@
     import Linter_Product_Rules
     import Linter_Rule_Rules
     import Process
+    import Process_Current
     import Rule
     import Rule_Linter_Catalog
     import Rule_Source

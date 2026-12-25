@@ -7,6 +7,7 @@
     import Guidance
     import JSON
     import Process
+    import Process_Current
     package import Rule
     package import Rule_Checkout
     import Rule_Linter_Rule_Manifest

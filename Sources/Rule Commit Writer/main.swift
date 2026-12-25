@@ -1,6 +1,7 @@
 import Byte
 import File_System
 import Process
+import Process_Current
 
 let arguments = [Swift.String](Swift.CommandLine.arguments.dropFirst())
 guard arguments.count == 3 else {

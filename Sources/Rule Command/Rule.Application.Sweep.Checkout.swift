@@ -2,6 +2,7 @@
     package import Command
     import Console
     import Process
+    import Process_Current
     package import Rule
 
     extension Rule.Application.Sweep {

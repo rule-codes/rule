@@ -7,6 +7,7 @@
     import ISO_8601
     import JSON
     import Process
+    import Process_Current
     import Product_Macro
     package import Rule
     internal import Plist

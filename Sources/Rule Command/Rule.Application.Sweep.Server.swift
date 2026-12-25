@@ -3,6 +3,7 @@
     import Console
     import File_System
     import Process
+    import Process_Current
     import Product_Macro
     package import Rule
     import Rule_Composition

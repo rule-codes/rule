@@ -5,6 +5,7 @@
     import JSON
     import Object_Code
     import Process
+    import Process_Current
     package import Rule
 
     extension Rule.Application {

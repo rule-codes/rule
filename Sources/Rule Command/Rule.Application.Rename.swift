@@ -7,6 +7,7 @@
     import Git
     import Git_Client
     import Process
+    import Process_Current
     package import Rule
     import Rule_Rename
 

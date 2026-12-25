@@ -4,6 +4,7 @@
     import Environment
     import File_System
     import Process
+    import Process_Current
     package import Rule
     import Rule_Composition
 

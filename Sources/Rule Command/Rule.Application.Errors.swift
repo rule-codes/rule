@@ -3,6 +3,7 @@
     import Console
     import File_System
     import Process
+    import Process_Current
     package import Rule
 
     extension Rule.Application {

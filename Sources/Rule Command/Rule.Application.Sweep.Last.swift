@@ -3,6 +3,7 @@
     import Console
     import Environment
     import Process
+    import Process_Current
     package import Rule
 
     extension Rule.Application.Sweep {

@@ -8,6 +8,7 @@
     import JSON
     import Path
     import Process
+    import Process_Current
     import Product_Macro
     package import Rule
     import Rule_CI_Validation

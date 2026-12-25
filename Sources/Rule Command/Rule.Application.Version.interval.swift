@@ -5,6 +5,7 @@
     import File_System
     import Kernel
     import Process
+    import Process_Current
     import Rule
 
     extension Rule.Application.Version {

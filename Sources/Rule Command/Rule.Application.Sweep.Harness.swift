@@ -3,6 +3,7 @@
     import Console
     import Environment
     import Process
+    import Process_Current
     import Product_Macro
     package import Rule
 

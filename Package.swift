@@ -952,6 +952,7 @@ let package = Package(
                 .product(name: "Package Manager", package: "package-manager", condition: .when(traits: ["Command"])),
                 .product(name: "Package Manager Model", package: "package-manager", condition: .when(traits: ["Command"])),
                 .product(name: "Process", package: "process", condition: .when(traits: ["Command"])),
+                .product(name: "Process Current", package: "process", condition: .when(traits: ["Command"])),
                 .product(name: "Thread", package: "thread", condition: .when(traits: ["Command"])),
                 .product(name: "Time", package: "time", condition: .when(traits: ["Command"])),
                 .product(name: "Version", package: "version", condition: .when(traits: ["Command"])),
@@ -965,6 +966,7 @@ let package = Package(
                 .product(name: "Byte", package: "byte"),
                 .product(name: "File System", package: "file-system"),
                 .product(name: "Process", package: "process"),
+                .product(name: "Process Current", package: "process"),
             ]
         ),
         .plugin(
@@ -988,6 +990,7 @@ let package = Package(
                 .product(name: "Environment", package: "environment", condition: .when(traits: ["Command"])),
                 .product(name: "Linter", package: "linter", condition: .when(traits: ["Command"])),
                 .product(name: "Process", package: "process", condition: .when(traits: ["Command"])),
+                .product(name: "Process Current", package: "process", condition: .when(traits: ["Command"])),
             ]
         ),
         .testTarget(
