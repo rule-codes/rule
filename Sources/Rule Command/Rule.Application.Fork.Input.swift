@@ -31,7 +31,8 @@
                 abstract: "Give the fork and its untouched original the same input, made from a seed, and compare what comes out.",
                 discussion: """
                     What a fork's repository holds: the folder `Tests/Same Input`, which is no target of its manifest. Its Swift \
-                    files are one program that uses only the original's public API. The command builds it in release twice, over the \
+                    files are one program that uses only the original's public API; a link in the folder is followed, so it can take the original's \
+                    test sources. The command builds it in release twice, over the \
                     original at the matched tag and over the fork, and adds one file to both, which gives the program these types:
 
                     `Random`, a generator with a stated seed: `next()`, `number(1...9)`, `chance(20)` in percent, `pick(list)`. Take \

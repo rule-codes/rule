@@ -50,7 +50,7 @@
                 return false
             }
             let identity = package.split(separator: "/").last.map(Swift.String.init) ?? package
-            try await Rule.Application.Conformances.copy(folder, to: "\(directory)/Sources", build: ".build")
+            try await Rule.Application.Conformances.copy(folder, to: "\(directory)/Sources", build: ".build", following: true)
             for platform in ["linux", "macos", "windows"] { Rule.Application.Sweep.remove("\(directory)/Sources/original-\(platform).patch") }
             try Rule.Application.Compose.write(Program.source + "\n", at: "\(directory)/Sources/\(Program.support)")
             try Rule.Application.Compose.write(

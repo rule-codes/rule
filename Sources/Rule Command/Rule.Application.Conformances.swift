@@ -500,11 +500,16 @@
 
         static func quoted(_ text: Swift.String) -> Swift.String { "'" + text.replacing("'", with: "'\\''") + "'" }
 
-        static func copy(_ root: Swift.String, to destination: Swift.String, build: Swift.String) async throws(Rule::Rule.Error) {
+        static func copy(
+            _ root: Swift.String,
+            to destination: Swift.String,
+            build: Swift.String,
+            following links: Swift.Bool = false
+        ) async throws(Rule::Rule.Error) {
             let excluded = build.split(separator: "/").last.map(Swift.String.init) ?? ".build"
             let script =
                 "rm -rf \(quoted(destination)) && mkdir -p \(quoted(destination)) && tar -C \(quoted(root)) --exclude .build --exclude .git "
-                + "--exclude \(quoted(excluded)) -cf - . | tar -C \(quoted(destination)) -xf -"
+                + "--exclude \(quoted(excluded)) \(links ? "-h " : "")-cf - . | tar -C \(quoted(destination)) -xf -"
             let result = try await Rule.Application.Sweep.Lint.run(["sh", "-c", script])
             guard result.code == 0 else { throw .filesystem("cannot copy the package to \(destination): \(result.err)") }
         }

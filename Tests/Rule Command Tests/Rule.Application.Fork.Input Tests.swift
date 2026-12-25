@@ -94,6 +94,22 @@
             }
         }
 
+        @Test func `a link in the folder is followed, so the program holds the file it names`() async throws {
+            let work = try Rule.Application.Fork.work("", tool: "input-link-test", for: "a/Box")
+            defer { Rule.Application.Sweep.remove(work) }
+            try Rule.Application.Compose.make("\(work)/fork/Box")
+            try Rule.Application.Compose.make("\(work)/fork/Tests")
+            try Rule.Application.Compose.make("\(work)/fork/folder")
+            try Rule.Application.Compose.write(
+                "// swift-tools-version: 5.9\nimport PackageDescription\nlet package = Package(name: \"Box\")\n",
+                at: "\(work)/fork/Box/Package.swift"
+            )
+            try Rule.Application.Compose.write("let shared = 1\n", at: "\(work)/fork/Tests/Shared.swift")
+            try Rule::Rule.Composition.link(at: "\(work)/fork/folder/Shared.swift", to: "../Tests/Shared.swift")
+            try await Side.lay("\(work)/fork/Box", with: "\(work)/fork/folder", into: "\(work)/elsewhere/deeper/same")
+            #expect(Rule.CI.Command.text(atPath: "\(work)/elsewhere/deeper/same/Sources/Shared.swift") == "let shared = 1\n")
+        }
+
         @Test func `two answers are shown from shortly before their first difference`() {
             let lead = Swift.String(repeating: "a", count: 100)
             let shown = Input.differing(lead + "b", lead + "c")
