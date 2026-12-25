@@ -124,6 +124,28 @@
             #expect(Surface.gaps(upstream: written, fork: call("funccall(_:(<s:Si>)-><s:Si>)throws")).map(\.kind) == [.different])
         }
 
+        @Test func `a member that writes out its type's own generic parameters is the member that names the type bare`() {
+            let outer = Symbol(identifier: "s:3BoxC", kind: "class", components: ["Box"], declaration: "class Box<Element, each Rest> where Element : Equatable")
+            let inner = Symbol(identifier: "s:3BoxC3LidV", kind: "struct", components: ["Box", "Lid"], declaration: "struct Lid")
+            func graph(_ parent: Symbol, _ signature: Swift.String) -> [Compiler.Symbol.Graph] {
+                let member = Symbol(identifier: "s:3Box2eeyF", kind: "func", components: ["==(_:_:)"], declaration: "func ==", signature: signature)
+                return [
+                    Self.graph(
+                        [outer, inner, member],
+                        [
+                            Symbol.Relationship(kind: "memberOf", source: member.identifier, target: parent.identifier),
+                            Symbol.Relationship(kind: "memberOf", source: inner.identifier, target: outer.identifier),
+                        ]
+                    )
+                ]
+            }
+            let bare = graph(outer, "func==(:<s:3BoxC>)")
+            #expect(Surface.gaps(upstream: bare, fork: graph(outer, "func==(:<s:3BoxC><Element,repeateachRest>)")).isEmpty)
+            #expect(Surface.gaps(upstream: bare, fork: graph(outer, "func==(:<s:3BoxC><<s:Si>,repeateachRest>)")).map(\.kind) == [.different])
+            let nested = graph(inner, "func==(:<s:3BoxC3LidV>)")
+            #expect(Surface.gaps(upstream: nested, fork: graph(inner, "func==(:<s:3BoxC><Element,repeateachRest><s:3BoxC3LidV>)")).isEmpty)
+        }
+
         static func function(_ declaration: Swift.String, location: Swift.String = "file:///box/Sources/Box/Box.swift") -> Symbol {
             Symbol(
                 identifier: "s:3BoxAAV5sleepyyYaF",

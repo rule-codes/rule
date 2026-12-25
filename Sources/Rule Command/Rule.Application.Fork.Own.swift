@@ -6,6 +6,7 @@
     package import Rule
     import Rule_Composition
     import Rule_Fork
+    import Rule_Source
 
     extension Rule.Application.Fork {
         // UNFROZEN: the command will gain options.
@@ -115,10 +116,14 @@
 
         static func sources(
             of checkout: Swift.String,
-            under directory: Swift.String = "Sources"
+            under directory: Swift.String? = nil
         ) throws(Rule::Rule.Error) -> [(path: Swift.String, text: Swift.String)] {
+            var found: [Swift.String] = []
+            for folder in directory.map({ [$0] }) ?? Rule::Rule.Source.Surface.folders {
+                found += try paths(of: checkout, under: folder)
+            }
             var files: [(path: Swift.String, text: Swift.String)] = []
-            for path in try paths(of: checkout, under: directory) {
+            for path in found {
                 let text = try Rule::Rule.Composition.text(at: try Rule.Application.Compose.path("\(checkout)/\(path)"))
                 files.append((path: path, text: text))
             }

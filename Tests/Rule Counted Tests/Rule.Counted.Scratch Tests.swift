@@ -20,6 +20,23 @@
             """
 
         @Test
+        func `a target is taken from the library that is not dynamic, though the dynamic one is listed first`() {
+            let read = Rule.Counted.Manifest(
+                """
+                let package = Package(
+                    name: "kit",
+                    products: [
+                        .library(name: "_KitDynamic", type: .dynamic, targets: ["Kit", "Kit Core"]),
+                        .library(name: "Kit", targets: ["Kit"]),
+                    ]
+                )
+                """
+            )
+            #expect(read.libraries.map(\.product) == ["Kit", "_KitDynamic"])
+            #expect(read.libraries.map(\.target) == ["Kit", "Kit Core"])
+        }
+
+        @Test
         func `a checkout is counted in edit mode, at the location its origin names, so the package has one location`() {
             for remote in [
                 "https://github.com/rule-works/kit.git\n", "git@github.com:rule-works/kit.git", "http://proxy@127.0.0.1:4311/git/rule-works/kit",

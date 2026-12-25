@@ -156,7 +156,8 @@
         static let marks = ["@concurrent", "nonisolated(nonsending)"]
 
         static func meaning(of symbol: Compiler.Symbol, in index: Index, on side: Side) -> Swift.String {
-            var text = Self.voided(Self.existential(Self.undiagnosed(symbol.signature).replacing("@frozen", with: "")))
+            let signature = Self.undiagnosed(symbol.signature).replacing("@frozen", with: "")
+            var text = index.implicit(Self.voided(Self.existential(signature)), of: symbol)
             let words = Self.undiagnosed(symbol.declaration).split { !($0.isLetter || $0.isNumber || $0 == "_" || $0 == "@") }
             if words.contains("var"), !text.contains("{") { text += "{getset}" }
             if words.contains("let"), !text.contains("{"), let range = text.firstRange(of: "staticlet") {

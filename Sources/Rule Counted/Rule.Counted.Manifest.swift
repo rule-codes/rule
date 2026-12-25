@@ -86,7 +86,8 @@
             }
             var named: [Swift.String] = []
             var products: [Swift.String: Swift.String] = [:]
-            for call in calls where Self.member(call) == "library" {
+            let declared = calls.filter { Self.member($0) == "library" }
+            for call in declared.filter({ !Self.isDynamic($0) }) + declared.filter(Self.isDynamic) {
                 guard let product = Self.argument(call, "name").flatMap(Self.literal),
                     let targets = Self.argument(call, "targets")?.as(ArrayExprSyntax.self)
                 else { continue }
@@ -113,6 +114,10 @@
                 guard let location else { return nil }
                 return .init(product: products[name] ?? name, target: name, path: location, settings: settings)
             }
+        }
+
+        static func isDynamic(_ library: FunctionCallExprSyntax) -> Swift.Bool {
+            argument(library, "type")?.trimmedDescription == ".dynamic"
         }
 
         static func trimmed(_ text: Swift.String) -> Swift.String {
