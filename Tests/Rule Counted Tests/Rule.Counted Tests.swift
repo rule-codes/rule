@@ -241,9 +241,9 @@
         func `a call that does not return within the limit ends the run, and its timed-out line names it`() {
             let plan = Rule.Counted.plan(Rule.Counted.declarations(in: Self.source))
             let suite = Rule.Counted.Suite(module: "Kit", imports: [], plan: plan, limit: 5)
-            #expect(suite.text.contains("static let limit = 5"))
+            #expect(suite.text.contains("static let secondsPerCall = 5"))
             #expect(suite.text.contains("let watch = DispatchWorkItem { Self.timedOut(call) }"))
-            #expect(suite.text.contains("Swift.print(\"timedout\\t\\(call)\\t\\(Self.limit)\\tKit\")"))
+            #expect(suite.text.contains("Swift.print(\"timedout\\t\\(call)\\t\\(Self.secondsPerCall)\\tKit\")"))
             #expect(suite.text.contains("_exit(1)"))
             let name = plan.calls.first { $0.declaration == "Kit.Box.name(prefix:)" }?.test ?? ""
             let output = """
