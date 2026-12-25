@@ -38,7 +38,7 @@
     }
 
     extension Rule.Application.Fork.Eval.Counter {
-        static let steady = ["env", "SWIFT_DETERMINISTIC_HASHING=1"]
+        static let steady = ["env", "SWIFT_BACKTRACE=enable=no", "SWIFT_DETERMINISTIC_HASHING=1"]
 
         func count(
             _ program: [Swift.String],
