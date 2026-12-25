@@ -75,6 +75,10 @@
 
         package var total: Swift.Int { findings.reduce(0) { $0 + $1.count } }
 
+        package var needsDependencies: Swift.Bool {
+            rules.contains { $0.tool == "swift-linter" && $0.rule == "unimported product" && $0.severity != "suppressed" }
+        }
+
         package func line(
             name: Swift.String,
             owner: Swift.String,

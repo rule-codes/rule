@@ -2,6 +2,7 @@
     import File_System
     import Rule
     import Rule_Composition
+    import Rule_Sweep
     import Testing
 
     @testable import Rule_Command
@@ -13,6 +14,15 @@
                 let text = "target import edge: x\nrule codes lint: cannot read y\nrule codes ci source: clean (exit 0)\n"
 
                 #expect(Rule.Application.Sweep.Lint.said(text) == ["rule codes lint: cannot read y"])
+            }
+
+            @Test(arguments: [("unimported product", true), ("target import edge", false)])
+            func `a finding the dependency's sources can answer asks for the dependencies`(rule: Swift.String, asks: Swift.Bool) {
+                let report =
+                    #"{"measurements": [{"engine": "swift-linter", "verdict": {"state": "failed", "findings": [{"identifier": ""#
+                    + rule + #""}]}}]}"#
+
+                #expect(Rule.Application.Sweep.Lint.reading(report, root: "/work/lintfleet/a").needsDependencies == asks)
             }
 
             @Test

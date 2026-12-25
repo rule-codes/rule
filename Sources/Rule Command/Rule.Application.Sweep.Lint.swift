@@ -38,7 +38,9 @@
                     ci: per-issue gets the repository rules only. The inventory is fetched once from rule.codes, or read \
                     from --inventory, and both checks read it from <work>/inventory.json; census's roles likewise, from --roles, at \
                     <work>/roles.json. A finding opens no issue: the record keeps each \
-                    repository's counts. It writes one line for each repository to <work>/lint-<shard>.jsonl, and each \
+                    repository's counts. A repository with an unimported product finding has its dependencies resolved and its \
+                    sources linted again, because why a product is needed without an import is read in the dependency's \
+                    sources. It writes one line for each repository to <work>/lint-<shard>.jsonl, and each \
                     check's output to <work>/lintlogs. A repository it reaches after --deadline seconds from its start is not \
                     linted and has no line, as one the shard does not hold: a lint line has no state for a lint not run, \
                     and an unmeasured line would clear the counts the record holds. The exit status is 0 when the lines are written, 2 when the work \
@@ -137,13 +139,24 @@
                     continue
                 }
                 let t0 = Swift.ContinuousClock.now
-                let source = try await Rule.Application.Sweep.step(
-                    [
-                        rule, "codes", "ci", "--", "source", "--repository", repository, "--revision", sha, "--root", root,
-                        "--exit-policy", "advisory", "--inventory", copy, "--roles", roles,
-                    ],
-                    until: end
-                )
+                let check = [
+                    rule, "codes", "ci", "--", "source", "--repository", repository, "--revision", sha, "--root", root,
+                    "--exit-policy", "advisory", "--inventory", copy, "--roles", roles,
+                ]
+                var source = try await Rule.Application.Sweep.step(check, until: end)
+                if !source.late, Self.reading(source.out, root: root).needsDependencies {
+                    let resolve = try await Rule.Application.Sweep.step(
+                        ["swift", "package", "resolve", "--enable-all-traits"],
+                        in: root,
+                        until: Swift.min(end, Swift.ContinuousClock.now.advanced(by: .seconds(1200)))
+                    )
+                    try Rule.Application.Compose.write(resolve.out + resolve.err, at: "\(logs)/\(name).resolve.txt")
+                    if resolve.code == 0 {
+                        source = try await Rule.Application.Sweep.step(check, until: end)
+                    } else {
+                        print("\(name): swift package resolve ended with \(resolve.code); the lint stands without the dependencies")
+                    }
+                }
                 try Rule.Application.Compose.write(source.out, at: "\(logs)/\(name).source.json")
                 try Rule.Application.Compose.write(source.err, at: "\(logs)/\(name).source.txt")
                 for line in Self.said(source.err) { print("\(name): \(line)") }
@@ -159,9 +172,7 @@
                     continue
                 }
                 let seconds = Swift.Int((Swift.ContinuousClock.now - t0).components.seconds)
-                var report: JSON = .null
-                do { report = try JSON.parse(source.out) } catch {}
-                let lint = Rule::Rule.Sweep.Lint(report: report, root: root)
+                let lint = Self.reading(source.out, root: root)
                 let line = lint.line(
                     name: name,
                     owner: head.owner,
@@ -181,6 +192,12 @@
         }
 
         static let cut = "the shard's time ran out while this repository was linted; it has no line"
+
+        static func reading(_ text: Swift.String, root: Swift.String) -> Rule::Rule.Sweep.Lint {
+            var report: JSON = .null
+            do { report = try JSON.parse(text) } catch {}
+            return Rule::Rule.Sweep.Lint(report: report, root: root)
+        }
 
         static func said(_ text: Swift.String) -> [Swift.String] {
             text.split(separator: "\n").filter { $0.hasPrefix("rule codes lint: ") }.map(Swift.String.init)
