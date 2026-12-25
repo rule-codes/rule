@@ -1,4 +1,5 @@
 #if Command
+    internal import Path
     public import Lint
     public import Lint_Place
     internal import Lint_Rule_Scope
@@ -7,7 +8,7 @@
 
     extension Lint.Rule {
         public static let `legacy lock` = Lint.Rule(.`legacy lock`, suppression: .next) { source in
-            guard concurrencyIsSourceFile(source.file.name.id) else { return [] }
+            guard concurrencyIsSourceFile(source.address) else { return [] }
             return ConcurrencyLegacyLock.findings(in: source.tree).map { finding in
                 if finding.voidLock { return Lint.Rule.Site(at: finding.position, case: "void lock") }
                 if finding.recursive { return Lint.Rule.Site(at: finding.position, case: "recursive lock") }

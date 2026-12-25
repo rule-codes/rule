@@ -1,4 +1,5 @@
 #if Command
+    internal import Path
     public import Lint
     public import Lint_Place
     internal import Lint_Rule_Scope
@@ -10,7 +11,7 @@
         public static let `concept parallel` = Lint.Rule(
             .`concept parallel`
         ) { source in
-            guard let target = Rule::Rule.Concept.target(of: source.file.name.id) else { return [] }
+            guard let target = Rule::Rule.Concept.target(of: source.address) else { return [] }
             var sites: [(position: AbsolutePosition, name: Swift::String, owner: Swift::String)] =
                 Lint.Syntax.collect(DeclReferenceExprSyntax.self, in: source.tree).compactMap { node in
                     let name = node.baseName.text

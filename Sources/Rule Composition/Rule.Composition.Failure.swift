@@ -1,6 +1,7 @@
 #if Command
     import File_System
     internal import Package_Manager
+    internal import Path
     package import Package_Manager_Model
     internal import Product_Macro
     package import Rule
@@ -26,13 +27,13 @@
             let lines = Log.plain(output).split(separator: "\n").map(Self.located)
             for (index, line) in lines.enumerated() {
                 if let path = Self.path(inError: line) {
-                    guard let (member, inside) = self.member(of: path, root: root), found[member.name] == nil else {
+                    guard let file = File.Path(checking: path), let (member, inside) = self.member(of: file, root: root), found[member.name] == nil else {
                         continue
                     }
                     let message = "\(member.name)/\(inside)" + line.dropFirst(path.count)
                     found[member.name] = .init(member: member.name, inTests: member.isTest(inside), message: message)
                 } else if let path = Self.path(inCrash: line) {
-                    guard let (member, inside) = self.member(of: path, root: root), found[member.name] == nil else {
+                    guard let file = File.Path(checking: path), let (member, inside) = self.member(of: file, root: root), found[member.name] == nil else {
                         continue
                     }
                     let reason = Self.reason(ofCrashAt: index, in: lines)
@@ -43,11 +44,11 @@
             return found.values.sorted { "\($0.member)" < "\($1.member)" }
         }
 
-        func member(of path: Swift.String, root: Swift.String) -> (Member, Swift.String)? {
+        func member(of path: File.Path, root: Swift.String) -> (Member, Swift.String)? {
             for member in members {
                 let prefixes = ["\(root)/\(Self.packages)/\(member.name)/", "\(member.checkout.path)/"]
-                guard let prefix = prefixes.first(where: path.hasPrefix) else { continue }
-                return (member, Swift.String(path.dropFirst(prefix.count)))
+                guard let prefix = prefixes.first(where: path.string.hasPrefix) else { continue }
+                return (member, Swift.String(path.string.dropFirst(prefix.count)))
             }
             return nil
         }

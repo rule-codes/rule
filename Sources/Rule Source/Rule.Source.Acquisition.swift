@@ -5,6 +5,7 @@
     import Rule_Source_Policy
     package import Source_Profile
     import Thread
+    import Version
 
     extension Rule.Source {
         package struct Acquisition: Sendable {
@@ -27,17 +28,14 @@
 
     extension Rule.Source.Acquisition {
         func snapshot(
-            executable path: Swift.String,
+            executable path: File.Path,
             name: Swift.String,
             into directory: File.Directory
         ) throws(Rule.Error) -> (
             file: File,
             digest: Rule::Rule.Source.Profile.Digest
         ) {
-            let source: File
-            do throws(File.Path.Error) { source = File(try .init(path)) } catch {
-                throw .configuration("invalid local source tool path")
-            }
+            let source = File(path)
             guard source.stat.isFile, !source.stat.isSymlink else {
                 throw .configuration("local source tool is not a regular file")
             }
@@ -55,12 +53,12 @@
                 }
             #endif
 
-            let digest = try Rule.Source.Application.digest(file: source.description)
+            let digest = try Rule.Source.Application.digest(file: source.path)
             let destination = directory[
                 file: try Self.component("\(name)-local-\(digest.hex)")
             ]
             if destination.stat.isFile,
-                try Rule.Source.Application.digest(file: destination.description) == digest
+                try Rule.Source.Application.digest(file: destination.path) == digest
             {
                 try Self.permissions(executable: true, file: destination)
                 return (destination, digest)
@@ -92,7 +90,7 @@
             } catch {
                 throw .filesystem("cannot snapshot local source tool: \(error)")
             }
-            let copied = try Rule.Source.Application.hash(file: staging.description)
+            let copied = try Rule.Source.Application.hash(file: staging.path)
             guard copied == digest else {
                 throw .configuration("local source tool changed while being snapshotted")
             }
@@ -134,7 +132,7 @@
                 case .release, .releaseArchive: xcodeApplication == nil
                 }
             if reuse, destination.stat.isFile,
-                try Rule.Source.Application.digest(file: destination.description) == asset.digest
+                try Rule.Source.Application.digest(file: destination.path) == asset.digest
             {
                 try Self.permissions(executable: executable, file: destination)
                 return destination
@@ -184,10 +182,13 @@
                 )
 
             case .xcode(let application, let version, let relativePath):
+                guard let member = File.Path(checking: relativePath) else {
+                    throw .configuration("invalid pinned Xcode source asset path")
+                }
                 try await copyXcode(
                     application: xcodeApplication ?? application,
-                    version: version,
-                    relativePath: relativePath,
+                    version: .init(version),
+                    relativePath: member,
                     to: staging,
                     under: directory
                 )
@@ -195,7 +196,7 @@
             case .toolchain:
                 throw .configuration("a toolchain source asset is run in place, not staged")
             }
-            let actual = try Rule.Source.Application.hash(file: staging.description)
+            let actual = try Rule.Source.Application.hash(file: staging.path)
             guard actual == asset.digest else {
                 throw .configuration(
                     "source asset \(asset.name) hashes to \(actual.hex), expected \(asset.digest.hex)"
@@ -236,7 +237,7 @@
                 } catch {
                     throw .filesystem("cannot resolve \(candidate): \(error)")
                 }
-                let actual = try Rule.Source.Application.digest(file: resolved.description)
+                let actual = try Rule.Source.Application.digest(file: resolved.path)
                 guard actual == asset.digest else {
                     throw .configuration(
                         "\(executable) on PATH at \(resolved) hashes to \(actual.hex); \(pinned). "
@@ -253,12 +254,12 @@
         static func unarchive(
             _ archive: Swift.String,
             member: Swift.String,
-            into directory: Swift.String
+            into directory: File.Directory
         ) -> (executable: Swift.String, arguments: [Swift.String]) {
             #if os(macOS)
-                ("/usr/bin/ditto", ["-x", "-k", archive, directory])
+                ("/usr/bin/ditto", ["-x", "-k", archive, directory.description])
             #else
-                ("/usr/bin/unzip", ["-q", "-o", archive, member, "-d", directory])
+                ("/usr/bin/unzip", ["-q", "-o", archive, member, "-d", directory.description])
             #endif
         }
 
@@ -299,7 +300,7 @@
                 origin: .release(base: base)
             )
             try await download(asset: archiveAsset, base: base, to: archiveFile, under: directory)
-            let actualArchive = try Rule.Source.Application.digest(file: archiveFile.description)
+            let actualArchive = try Rule.Source.Application.digest(file: archiveFile.path)
             guard actualArchive == archiveDigest else {
                 throw .configuration(
                     "source archive \(archive) hashes to \(actualArchive.hex), expected \(archiveDigest.hex)"
@@ -311,7 +312,7 @@
             } catch {
                 throw .filesystem("cannot create source archive extraction directory: \(error)")
             }
-            let unarchive = Self.unarchive(archiveFile.description, member: member, into: extracted.description)
+            let unarchive = Self.unarchive(archiveFile.description, member: member, into: extracted)
             let result = await process.run(
                 unarchive.executable,
                 unarchive.arguments,
@@ -356,13 +357,13 @@
 
         private func copyXcode(
             application: Swift.String,
-            version: Swift.String,
-            relativePath: Swift.String,
+            version: Version.Opaque,
+            relativePath: File.Path,
             to destination: File,
             under directory: File.Directory
         ) async throws(Rule.Error) {
             guard application.hasPrefix("/Applications/"), application.hasSuffix(".app"),
-                !relativePath.hasPrefix("/"), !relativePath.split(separator: "/").contains("..")
+                !relativePath.description.hasPrefix("/"), !relativePath.description.split(separator: "/").contains("..")
             else { throw .configuration("invalid pinned Xcode source asset path") }
             let plist = "\(application)/Contents/version.plist"
             let observed = try await readPlist(
@@ -370,14 +371,14 @@
                 plist: plist,
                 under: directory
             )
-            guard observed == version else {
+            guard observed == version.value else {
                 throw .configuration(
                     "pinned Xcode identity mismatch for CFBundleShortVersionString: expected \(version), observed \(observed)"
                 )
             }
             let source: File
             do throws(File.Path.Error) {
-                source = File(try File.Path(application) / File.Path(relativePath))
+                source = File(try File.Path(application) / relativePath)
             } catch { throw .configuration("invalid pinned Xcode source asset: \(error)") }
             guard source.stat.isFile else {
                 throw .configuration("pinned Xcode source asset is missing: \(source)")
@@ -392,26 +393,23 @@
         func application(
             for asset: Rule.Source.Policy.Asset,
             given: Swift.String?,
-            in folder: Swift.String = "/Applications",
+            in folder: File.Directory = File.Directory("/Applications"),
             under directory: File.Directory
         ) async throws(Rule.Error) -> Swift.String? {
             guard case .xcode(let pinned, _, let relativePath) = asset.origin, given == nil else { return given }
-            if Self.isFile("\(pinned)/\(relativePath)") { return nil }
-            let listing = await process.run("/bin/ls", ["-1", folder], directory.description, [:])
+            if let file = File.Path(checking: "\(pinned)/\(relativePath)"), Self.isFile(file) { return nil }
+            let listing = await process.run("/bin/ls", ["-1", folder.description], directory.description, [:])
             guard listing.status == 0 else { return nil }
             for name in listing.output.split(separator: "\n") where name.hasPrefix("Xcode") && name.hasSuffix(".app") {
-                let candidate = "\(folder)/\(name)"
-                let file = "\(candidate)/\(relativePath)"
-                guard Self.isFile(file) else { continue }
+                let candidate = "\(folder.description)/\(name)"
+                guard let file = File.Path(checking: "\(candidate)/\(relativePath)"), Self.isFile(file) else { continue }
                 if try Rule.Source.Application.digest(file: file) == asset.digest { return candidate }
             }
             return nil
         }
 
-        private static func isFile(_ path: Swift.String) -> Swift.Bool {
-            let file: File.Path
-            do { file = try File.Path(path) } catch { return false }
-            return File(file).stat.isFile
+        private static func isFile(_ path: File.Path) -> Swift.Bool {
+            File(path).stat.isFile
         }
 
         func observedXcodeBuild(

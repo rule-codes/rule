@@ -1,5 +1,6 @@
 #if Command
     import File_System
+    import Git
     import JSON
     import Process
     import Rule
@@ -180,7 +181,10 @@
             try Self.link(dependenciesOf: head, into: root)
             let report: Rule::Rule.Source.Report
             do throws(Rule.Error) {
-                let subject = try Rule.Source.Workspace.subject(repository: repository, revision: baseline, root: root)
+                guard let commit = Git.Object.ID(rawValue: baseline) else {
+                    throw .configuration("the baseline \(baseline) is not a commit")
+                }
+                let subject = try Rule.Source.Workspace.subject(repository: repository, revision: commit, root: root)
                 let application = Rule.Source.Application(standing: standing)
                 let preparation = try await application.prepare(
                     subject: subject,

@@ -4,6 +4,7 @@
     import Compiler_Symbol_Graph
     import Console
     import File_System
+    import Git
     import JSON
     import Process
     import Product_Macro
@@ -148,7 +149,7 @@
             var compared = found
             if !tag.isEmpty { compared.tag = tag }
             let subject = compared
-            let work = try Rule.Application.Fork.work(self.work, tool: "surface", for: subject.repository)
+            let work = try Rule.Application.Fork.work(self.work, tool: "surface", for: subject.repository.description)
             let package = "\(work)/package"
             let clone = "\(work)/upstream"
             let logs = "\(work)/logs"
@@ -177,7 +178,7 @@
             do throws(Rule::Rule.Error) {
                 theirs = try await graphs(of: clone, named: "upstream", side: sides.upstream, logs: logs)
             } catch {
-                guard !(await Rule.Application.Fork.compiles(subject.repository, matching: subject.matches, comparison: "")),
+                guard !(await Rule.Application.Fork.compiles(subject.repository.description, matching: subject.matches, comparison: "")),
                     let uncompiled = try await Rule.Application.Fork.uncompiled(clone, log: "\(logs)/original.log")
                 else { throw error }
                 return try await uncompared(subject, of: checkout, work: work, reason: uncompiled)
@@ -190,7 +191,7 @@
             for gap in gaps { counts[gap.kind, default: 0] += 1 }
             let symbols = Swift.Set(theirs.flatMap { $0.symbols.filter { !$0.isSynthesized }.map(\.identifier) }).count
             print(
-                "rule codes fork surface: \(subject.repository)@\(subject.revision.prefix(12)) against \(subject.upstream) "
+                "rule codes fork surface: \(subject.repository)@\(subject.revision.description.prefix(12)) against \(subject.upstream) "
                     + "\(subject.tag): \(symbols) upstream symbols, \(counts[.missing] ?? 0) missing, "
                     + "\(counts[.different] ?? 0) different, \(counts[.relationship] ?? 0) relationships missing, "
                     + "\(counts[.added] ?? 0) added, \(counts[.spi] ?? 0) SPI"
@@ -215,7 +216,7 @@
             reason: Swift.String
         ) async throws(Rule::Rule.Error) -> (lines: Swift.String, work: Swift.String, failed: Swift.Bool) {
             print(
-                "rule codes fork surface: \(subject.repository)@\(subject.revision.prefix(12)) not compared on "
+                "rule codes fork surface: \(subject.repository)@\(subject.revision.description.prefix(12)) not compared on "
                     + "\(Rule.Application.Compose.platformName): the original does not compile there (\(reason))"
             )
             let accepted = Rule.Application.Fork.accepted(of: checkout)

@@ -192,15 +192,15 @@
                     let takes = try Self.takes(
                         try await Rule.Inventory.text(catalogue, from: Rule.Inventory.catalogue, as: "census's catalogue", option: "--catalogue")
                     )
-                    carried = try Rule::Rule.Readme.Clash.carried(by: repository, takes: takes) { rows[$0]?.clash }
+                    carried = try Rule::Rule.Readme.Clash.carried(by: slug, takes: takes) { rows[$0]?.clash }
                 }
-                let record = try await Self.record(of: repository, at: self.interface)
+                let record = try await Self.record(of: slug, at: self.interface)
                 interface = try record.map { text throws(Rule::Rule.Error) in try Rule::Rule.Readme.Interface(json: text) }
             }
             let stale = local ? false : try Self.stale(interface)
             if stale, !check {
                 throw .configuration(
-                    "the interface record is of \(interface?.sha ?? ""), and Sources or Package.swift changed since; wait for the next sweep"
+                    "the interface record is of \(interface?.sha?.description ?? ""), and Sources or Package.swift changed since; wait for the next sweep"
                 )
             }
             let laws = Rule::Rule.Laws(supports: try Rule.Application.Laws.sources(under: manifest.supports))
@@ -215,14 +215,14 @@
             let recovered = Rule::Rule.Readme.Kept.allCases.filter { $0.section(in: existing) == nil }.compactMap(Self.earlier)
             let earlier = recovered.isEmpty ? nil : recovered.joined(separator: "\n\n")
             let generated = Rule::Rule.Readme.render(
-                repository: repository,
+                repository: slug,
                 row: row,
                 manifest: manifest,
                 interface: interface,
                 contracts: Rule::Rule.Readme.contracts(in: declarations),
                 offer: terms,
                 laws: laws,
-                clashes: try Rule::Rule.Readme.Clash.stated(row?.clash, of: repository),
+                clashes: try Rule::Rule.Readme.Clash.stated(row?.clash, of: slug),
                 carried: carried,
                 existing: existing,
                 earlier: earlier
@@ -298,7 +298,7 @@
         }
 
         static func stale(_ interface: Rule::Rule.Readme.Interface?, in folder: Swift.String = ".") throws(Rule::Rule.Error) -> Swift.Bool {
-            guard let sha = interface?.sha, !sha.isEmpty else { return false }
+            guard let sha = interface?.sha?.description else { return false }
             let commit = "\(sha)^{commit}"
             if git(["-C", folder, "cat-file", "-e", commit]) == nil {
                 _ = git(["-C", folder, "fetch", "--quiet", "origin", sha])
@@ -350,12 +350,12 @@
                 }
             }
             return Rule::Rule.Readme.Interface(
-                sha: "",
+                sha: nil,
                 modules: modules.keys.sorted().map { .init(name: $0, symbols: modules[$0] ?? []) }
             )
         }
 
-        private static func record(of repository: Swift.String, at path: Swift.String) async throws(Rule::Rule.Error) -> Swift.String? {
+        private static func record(of repository: Rule::Rule.Repository.Slug, at path: Swift.String) async throws(Rule::Rule.Error) -> Swift.String? {
             guard path.isEmpty else { return try Rule.Application.Rename.text(at: Rule.Application.Compose.path(path)) }
             return try await fetched(Rule::Rule.Readme.Interface.location(of: repository), what: "the interface record")
         }

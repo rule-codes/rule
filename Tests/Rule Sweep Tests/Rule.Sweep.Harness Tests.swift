@@ -1,4 +1,5 @@
 #if Command
+    import Git
     import JSON
     import Rule
     import Testing
@@ -38,10 +39,19 @@
             let kept = Self.verdict(before: before, after: after, interface: "same")
             #expect(kept.verdict == "kept")
             #expect(kept.reason == "built and tested")
-            let line = kept.line(name: "a", sha: "0a", tool: "fix", part: "harness-1", before: before, after: after, state: "green", interface: "same")
+            let line = kept.line(
+                name: "a",
+                sha: Git.Object.ID(rawValue: "000000000000000000000000000000000000000a"),
+                tool: "fix",
+                part: "harness-1",
+                before: before,
+                after: after,
+                state: "green",
+                interface: "same"
+            )
             #expect(
                 line.serialize()
-                    == #"{"name":"a","sha":"0a","tool":"fix","part":"harness-1","verdict":"kept","reason":"built and tested","before":3,"after":1,"tried":1,"state":"green","rose":[],"api":"same","rules_before":{"swift-linter forwarder":3},"rules_after":{"swift-linter forwarder":1}}"#
+                    == #"{"name":"a","sha":"000000000000000000000000000000000000000a","tool":"fix","part":"harness-1","verdict":"kept","reason":"built and tested","before":3,"after":1,"tried":1,"state":"green","rose":[],"api":"same","rules_before":{"swift-linter forwarder":3},"rules_after":{"swift-linter forwarder":1}}"#
             )
             #expect(Self.verdict(before: before, after: after, state: "excepted").reason == "built; its tests are an exception of the platform")
             #expect(Self.verdict(before: before, after: after, state: "offplatform").reason == "built; this platform is not one of the package's")
@@ -63,7 +73,16 @@
             #expect(same.reason == "the count did not fall")
             #expect(Self.verdict(tool: "rename", before: before, after: try Self.lint(forwarders: 3)).verdict == "kept")
             #expect(Self.verdict(tool: "conformances", before: before, after: try Self.lint(forwarders: 3)).verdict == "kept")
-            let line = same.line(name: "a", sha: "0a", tool: "fix", part: "p", before: before, after: before, state: "green", interface: "")
+            let line = same.line(
+                name: "a",
+                sha: Git.Object.ID(rawValue: "000000000000000000000000000000000000000a"),
+                tool: "fix",
+                part: "p",
+                before: before,
+                after: before,
+                state: "green",
+                interface: ""
+            )
             #expect(Int(line["after"]) == 3)
         }
 
@@ -127,8 +146,17 @@
         }
 
         @Test func `the record of a push names the commit, and a change left names no commit and why`() {
-            let pushed = Rule.Sweep.Harness.Push.line(name: "a", owner: "rule-codes", proven: "0a", tool: "fix", commit: "1b", reason: "pushed to main")
-            #expect(pushed.serialize() == #"{"name":"a","owner":"rule-codes","sha":"0a","tool":"fix","outcome":"pushed","commit":"1b","reason":"pushed to main"}"#)
+            let pushed = Rule.Sweep.Harness.Push.line(
+                name: "a",
+                owner: "rule-codes",
+                proven: "0a",
+                tool: "fix",
+                commit: Git.Object.ID(rawValue: "000000000000000000000000000000000000000b"),
+                reason: "pushed to main"
+            )
+            #expect(
+                pushed.serialize() == #"{"name":"a","owner":"rule-codes","sha":"0a","tool":"fix","outcome":"pushed","commit":"000000000000000000000000000000000000000b","reason":"pushed to main"}"#
+            )
             let left = Rule.Sweep.Harness.Push.line(name: "a", owner: "rule-codes", proven: "0a", tool: "fix", commit: nil, reason: "its patch is missing")
             #expect(left.serialize() == #"{"name":"a","owner":"rule-codes","sha":"0a","tool":"fix","outcome":"left","commit":null,"reason":"its patch is missing"}"#)
         }

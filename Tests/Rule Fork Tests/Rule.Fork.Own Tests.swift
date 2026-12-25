@@ -1,4 +1,5 @@
 #if Command
+    import Git
     import JSON
     import Rule
     import Testing
@@ -78,7 +79,12 @@
         }
 
         @Test func `the JSON line holds both counts`() {
-            let subject = Rule.Fork.Oracle.Subject(repository: "rule-forks/x", revision: "abc", upstream: "https://github.com/o/x", matches: "1.0.0")
+            let subject = Rule.Fork.Oracle.Subject(
+                repository: .init(owner: "rule-forks", name: "x"),
+                revision: Git.Object.ID(rawValue: "abc0000000000000000000000000000000000000")!,
+                upstream: "https://github.com/o/x",
+                matches: "1.0.0"
+            )
             let fork = Own(files: [(path: "A.swift", text: Self.fork)])
             let upstream = Own(files: [(path: "A.swift", text: "func a() { print(1); print(2) }\nlet b = 1 + 2\n")])
             let line = Own.json(fork: fork, upstream: upstream, of: subject).serialize()

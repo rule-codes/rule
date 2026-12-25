@@ -1,4 +1,5 @@
 #if Command
+    internal import Path
     internal import Console
     internal import File_System
     public import Lint
@@ -168,7 +169,7 @@
             Lint.Rule(.`commercial license in private repository`) { _ in nil }
 
         public static let `commercial license` = Lint.Rule(.`commercial license`) { source in
-            guard Manifest.isRoot(path: source.path.portable), source.index.license != .unread else { return nil }
+            guard Manifest.isRoot(path: source.path), source.index.license != .unread else { return nil }
             guard !source.index.documents.contains(Rule::Rule.Markdown.commercialLicense) else { return [] }
             return [Lint.Rule.Site(at: AbsolutePosition(utf8Offset: 0))]
         }
@@ -455,7 +456,7 @@
             Lint.Rule(.`agpl license in private repository`) { _ in nil }
 
         public static let `agpl license` = Lint.Rule(.`agpl license`) { source in
-            guard Manifest.isRoot(path: source.path.portable), source.index.license != .unread else { return nil }
+            guard Manifest.isRoot(path: source.path), source.index.license != .unread else { return nil }
             let start = AbsolutePosition(utf8Offset: 0)
             switch source.index.license {
             case .text(let text) where manifestLicenseNormalized(text).contains(manifestLicenseCanonical):
@@ -932,7 +933,7 @@
         public static let `package cycle` = Lint.Rule(.`package cycle`) { source, severity in
             let root = Lint.Rule.Scope.File.root(of: source)
             return Lint.Rule.observation(manifest: source, severity: severity, definition: .`package cycle`) { graph in
-                guard Manifest.isRoot(path: source.path.portable), let name = graph.name?.lowercased() else {
+                guard Manifest.isRoot(path: source.path), let name = graph.name?.lowercased() else {
                     return nil
                 }
                 let identity = root.flatMap { $0.split(separator: "/").last.map { Swift::String($0).lowercased() } }
@@ -963,7 +964,7 @@
         public static let `standard name` = Lint.Rule(.`standard name`) { source, severity in
             let orphan = source.place.repository?.orphan
             return Lint.Rule.observation(manifest: source, severity: severity, definition: .`standard name`) { graph in
-                guard Manifest.isRoot(path: source.path.portable), let name = graph.name,
+                guard Manifest.isRoot(path: source.path), let name = graph.name,
                     let position = graph.position
                 else { return nil }
                 let lowercase = name.allSatisfy { ("a"..."z").contains($0) || ("0"..."9").contains($0) || $0 == "-" }
@@ -1018,7 +1019,7 @@
                 ?? source.index.documents.sorted()
             let servers = fileKindServers(source)
             return files.compactMap { file -> Lint.Rule.Site? in
-                guard !servers.contains(file), let kind = fileKindForbidden(file) else { return nil }
+                guard !servers.contains(file), let path = Path::Path(checking: file), let kind = fileKindForbidden(path) else { return nil }
                 return Lint.Rule.Site(
                     at: AbsolutePosition(utf8Offset: 0),
                     here: "`\(file)` is \(kind); write it in Swift, or move it into a `… Shims` target."
@@ -1041,8 +1042,8 @@
         return scripts
     }
 
-    private func fileKindForbidden(_ path: Swift::String) -> Swift::String? {
-        let components = path.split(separator: "/").map(Swift::String.init)
+    private func fileKindForbidden(_ path: Path::Path) -> Swift::String? {
+        let components = path.portable.split(separator: "/").map(Swift::String.init)
         guard let name = components.last else { return nil }
         if components.contains(where: { $0.hasPrefix(".") }) { return nil }
         if name == "Makefile" || name == "GNUmakefile" { return "a Makefile" }
@@ -1101,7 +1102,7 @@
             definition,
             observe: { source, severity in
                 Lint.Rule.observation(manifest: source, severity: severity, definition: definition) { graph in
-                    guard Manifest.isRoot(path: source.path.portable), let name = graph.name,
+                    guard Manifest.isRoot(path: source.path), let name = graph.name,
                         let position = graph.position, !name.contains(".")
                     else { return nil }
                     let words = name.lowercased().split(separator: "-").map(Swift::String.init)

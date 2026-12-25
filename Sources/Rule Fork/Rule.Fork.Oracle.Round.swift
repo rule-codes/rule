@@ -1,4 +1,5 @@
 #if Command
+    internal import Path
     package import Rule
     import Rule_Composition
 
@@ -28,7 +29,7 @@
                 guard line.contains(": error: ") || line.hasPrefix("error: ") else { continue }
                 if first == nil { first = Swift.String(line) }
                 guard let place = Self.place(inError: line),
-                    let root = Self.root(of: place.path, in: roots)
+                    let file = Path::Path(checking: place.path), let root = Self.root(of: file, in: roots)
                 else { continue }
                 let below = place.path.dropFirst(root.key.count + 1)
                 let inside = root.value.isEmpty ? Swift.String(below) : "\(root.value)/\(below)"
@@ -38,7 +39,7 @@
                 }
                 let gap = Rule.Fork.Oracle.Gap(
                     kind: .compile,
-                    file: inside,
+                    file: Path::Path(checking: inside),
                     line: place.line,
                     column: place.column,
                     symbol: Self.symbol(in: place.message),
@@ -62,9 +63,10 @@
         }
 
         private static func root(
-            of path: Swift.String,
+            of path: Path::Path,
             in roots: [Swift.String: Swift.String]
         ) -> (key: Swift.String, value: Swift.String)? {
+            let path = path.string
             var end = path.endIndex
             while let slash = path[..<end].lastIndex(of: "/") {
                 let key = Swift.String(path[..<slash])

@@ -1,5 +1,6 @@
 #if Command
     import Git
+    import ISO_4217
     import Rule
     import Rule_Laws
     import Rule_Readme
@@ -88,7 +89,7 @@
                 )
                 """
             )
-            let lines = Rule.Readme.install(repository: "rule-codes/product", package: "product", manifest: manifest)
+            let lines = Rule.Readme.install(repository: .init(owner: "rule-codes", name: "product"), package: "product", manifest: manifest)
 
             #expect(
                 lines == [
@@ -122,10 +123,10 @@
         func `the interface record served by rule.codes groups its symbols by module`() throws {
             let interface = try Rule.Readme.Interface(
                 json: """
-                    {"head":"349b749","symbols":[{"module":"A","kind":"enum","name":"A"},{"module":"B","kind":"enum","name":"B"},{"module":"A","kind":"struct","name":"A.C"}]}
+                    {"head":"349b749000000000000000000000000000000000","symbols":[{"module":"A","kind":"enum","name":"A"},{"module":"B","kind":"enum","name":"B"},{"module":"A","kind":"struct","name":"A.C"}]}
                     """
             )
-            #expect(interface.sha == "349b749")
+            #expect(interface.sha?.rawValue == "349b749000000000000000000000000000000000")
             #expect(interface.modules.map(\.name) == ["A", "B"])
             #expect(interface.modules.first?.symbols.map(\.name) == ["A", "A.C"])
         }
@@ -133,12 +134,12 @@
         @Test
         func `the record census interface writes reads as the one rule.codes serves`() throws {
             let record = """
-                {"sha":"349b749","modules":[
+                {"sha":"349b749000000000000000000000000000000000","modules":[
                 {"module":"A","symbols":[{"kind":"struct","name":"A"},{"kind":"enum","name":"A.C"}]},
                 {"module":"B","symbols":[{"kind":"struct","name":"B"}]}]}
                 """
             let served = """
-                {"head":"349b749","symbols":[{"module":"A","kind":"struct","name":"A"},{"module":"A","kind":"enum","name":"A.C"},
+                {"head":"349b749000000000000000000000000000000000","symbols":[{"module":"A","kind":"struct","name":"A"},{"module":"A","kind":"enum","name":"A.C"},
                 {"module":"B","kind":"struct","name":"B"}]}
                 """
             #expect(try Rule.Readme.Interface(json: record) == Rule.Readme.Interface(json: served))
@@ -153,7 +154,7 @@
         @Test
         func `the README lists what the sources state and nothing else`() throws {
             let readme = Rule.Readme.render(
-                repository: "rule-codes/ietf-rfc-3339",
+                repository: .init(owner: "rule-codes", name: "ietf-rfc-3339"),
                 row: Self.row,
                 manifest: .init(Self.manifest),
                 interface: try .init(json: Self.interface),
@@ -208,7 +209,7 @@
         @Test
         func `with no interface record the README has no Interface section`() {
             let laws = Rule.Laws()
-            let readme = Rule.Readme.render(repository: "rule-codes/buffer", row: nil, manifest: .init(), interface: nil, laws: laws)
+            let readme = Rule.Readme.render(repository: .init(owner: "rule-codes", name: "buffer"), row: nil, manifest: .init(), interface: nil, laws: laws)
             #expect(readme == "# buffer\n\nLicence: AGPL 3.0 only, or the [commercial licence](https://rule.codes/licence).\n")
             #expect(Rule.Readme.findings(existing: readme, generated: readme).isEmpty)
         }
@@ -243,7 +244,7 @@
                   case.
                 """
             let readme = Rule.Readme.render(
-                repository: "rule-codes/ietf-rfc-3339",
+                repository: .init(owner: "rule-codes", name: "ietf-rfc-3339"),
                 row: nil,
                 manifest: .init(),
                 interface: nil,
@@ -264,7 +265,7 @@
             )
             #expect(Rule.Readme.findings(existing: readme, generated: readme).isEmpty)
             let again = Rule.Readme.render(
-                repository: "rule-codes/ietf-rfc-3339",
+                repository: .init(owner: "rule-codes", name: "ietf-rfc-3339"),
                 row: nil,
                 manifest: .init(),
                 interface: nil,
@@ -412,7 +413,7 @@
                 ]
             )
             let readme = Rule.Readme.render(
-                repository: "rule-codes/shop",
+                repository: .init(owner: "rule-codes", name: "shop"),
                 row: nil,
                 manifest: .init(),
                 interface: nil,
@@ -463,7 +464,7 @@
             #expect(Rule.Readme.code("`8824`") == "`` `8824` ``")
             let laws = Rule.Laws(functions: [.init(name: "ISO.`8824`.Laws.bigEndianBytes(rebuild:)", file: Self.file)])
             let readme = Rule.Readme.render(
-                repository: "rule-codes/iso-8824",
+                repository: .init(owner: "rule-codes", name: "iso-8824"),
                 row: nil,
                 manifest: .init(),
                 interface: nil,
@@ -471,7 +472,7 @@
             )
             #expect(readme == "# iso-8824\n\nLicence: AGPL 3.0 only, or the [commercial licence](https://rule.codes/licence).\n\n## Laws\n\n- ``ISO.`8824`.Laws.bigEndianBytes(rebuild:)``\n")
             let again = Rule.Readme.render(
-                repository: "rule-codes/iso-8824",
+                repository: .init(owner: "rule-codes", name: "iso-8824"),
                 row: nil,
                 manifest: .init(),
                 interface: nil,
@@ -515,7 +516,7 @@
             #expect(row.owner == "private-owner")
             #expect(row.platforms == manifest.platforms)
             let interface = Rule.Readme.Interface(
-                sha: "",
+                sha: nil,
                 modules: [
                     .init(
                         name: "IETF_RFC_3339",
@@ -527,7 +528,7 @@
                 ]
             )
             let laws = Rule.Laws()
-            let readme = Rule.Readme.render(repository: row.repository.description, row: row, manifest: manifest, interface: interface, laws: laws)
+            let readme = Rule.Readme.render(repository: row.repository, row: row, manifest: manifest, interface: interface, laws: laws)
             #expect(readme.contains("\nUse this package when you read or write Internet timestamps.\n"))
             #expect(readme.contains("\nClass: standard.\n"))
             #expect(readme.contains("- `IETF.RFC.3339.Clock` (protocol)"))
@@ -550,8 +551,8 @@
                 Rule.Readme.licence(offer)
                     == "Licence: AGPL 3.0 only, or the [commercial licence](https://rule.codes/licence), from €1,000 a year."
             )
-            #expect(Rule.Readme.Offer(currency: "USD", yearly: [1_250_000, 900]).price == "USD 900")
-            #expect(Rule.Readme.Offer(currency: "EUR", yearly: []).price == nil)
+            #expect(try Rule.Readme.Offer(currency: .init("USD"), yearly: [1_250_000, 900]).price == "USD 900")
+            #expect(try Rule.Readme.Offer(currency: .init("EUR"), yearly: []).price == nil)
             #expect(throws: Rule.Error.self) { try Rule.Readme.Offer(json: #"{"tiers": []}"#) }
             #expect(throws: Rule.Error.self) { try Rule.Readme.Offer(json: "not json") }
         }
@@ -572,7 +573,7 @@
             )
             #expect(manifest.module == "Stripe")
             let readme = Rule.Readme.render(
-                repository: "rule-codes/stripe",
+                repository: .init(owner: "rule-codes", name: "stripe"),
                 row: .init(
                     repository: .init(owner: "rule-codes", name: "stripe"),
                     description: "Use this package when a program takes payments through Stripe.",
@@ -611,7 +612,7 @@
         @Test
         func `the later documents a statement answers have one line each, above what is left out`() {
             let readme = Rule.Readme.render(
-                repository: "rule-codes/ietf-rfc-3339",
+                repository: .init(owner: "rule-codes", name: "ietf-rfc-3339"),
                 row: .init(
                     repository: .init(owner: "rule-codes", name: "ietf-rfc-3339"),
                     later: [
@@ -649,16 +650,16 @@
             let row = metadata.row(repository: .init(owner: "private-owner", name: "ledger"), manifest: .init())
             #expect(row.vendor == "Stripe")
             #expect(row.clash == "stripe/stripe-ios Stripe -")
-            let readme = Rule.Readme.render(repository: "private-owner/ledger", row: row, manifest: .init(), interface: nil, laws: .init())
+            let readme = Rule.Readme.render(repository: .init(owner: "private-owner", name: "ledger"), row: row, manifest: .init(), interface: nil, laws: .init())
             #expect(readme == "# ledger\n\nAn unofficial interface for the Stripe API. Not affiliated with Stripe.\n")
         }
 
         private static func readme(
-            of repository: Swift.String,
+            of repository: Rule.Repository.Slug,
             clashes: Swift.String? = nil,
             carried: [Rule.Readme.Clash] = []
         ) throws -> Swift.String {
-            let product = repository.split(separator: "/").last.map(Swift.String.init) ?? repository
+            let product = repository.name
             return Rule.Readme.render(
                 repository: repository,
                 row: nil,
@@ -672,26 +673,26 @@
 
         @Test
         func `a clash that an alias solves gives the line of their product`() throws {
-            let readme = try Self.readme(of: "rule-codes/tagged", clashes: "pointfreeco/swift-tagged Tagged PointFreeTagged")
+            let readme = try Self.readme(of: .init(owner: "rule-codes", name: "tagged"), clashes: "pointfreeco/swift-tagged Tagged PointFreeTagged")
             #expect(readme.contains("Module `Tagged` here has the same name as the one of pointfreeco/swift-tagged; to use both, write:\n\n"))
             #expect(readme.contains(#"`.product(name: "Tagged", package: "swift-tagged", moduleAliases: ["Tagged": "PointFreeTagged"])`"#))
         }
 
         @Test
         func `the line names their product where it is not named as the module`() throws {
-            let readme = try Self.readme(of: "rule-codes/lazy", clashes: "guillermomuntaner/Burritos Lazy BurritosLazy Burritos")
+            let readme = try Self.readme(of: .init(owner: "rule-codes", name: "lazy"), clashes: "guillermomuntaner/Burritos Lazy BurritosLazy Burritos")
             #expect(readme.contains(#"`.product(name: "Burritos", package: "Burritos", moduleAliases: ["Lazy": "BurritosLazy"])`"#))
         }
 
         @Test
         func `an alias on ours names this package's product`() throws {
-            let readme = try Self.readme(of: "rule-codes/shared", clashes: "peripheryapp/periphery Shared ours:RuleShared")
+            let readme = try Self.readme(of: .init(owner: "rule-codes", name: "shared"), clashes: "peripheryapp/periphery Shared ours:RuleShared")
             #expect(readme.contains(#"`.product(name: "shared", package: "shared", moduleAliases: ["Shared": "RuleShared"])`"#))
         }
 
         @Test
         func `a clash that no alias is known to solve says so, without a line`() throws {
-            let readme = try Self.readme(of: "rule-codes/command", clashes: "mxcl/swift-sh Command -")
+            let readme = try Self.readme(of: .init(owner: "rule-codes", name: "command"), clashes: "mxcl/swift-sh Command -")
             #expect(readme.contains("Module `Command` here has the same name as the one of mxcl/swift-sh, and no alias is known to build both into one app."))
             #expect(!readme.contains("moduleAliases"))
         }
@@ -703,33 +704,33 @@
                 "rule-codes/tagged": "pointfreeco/swift-tagged Tagged PointFreeTagged",
                 "rule-codes/time": "davedelong/time Time DaveTime",
             ]
-            let carried = try Rule.Readme.Clash.carried(by: "rule-codes/a", takes: takes) { stated[$0] }
+            let carried = try Rule.Readme.Clash.carried(by: .init(owner: "rule-codes", name: "a"), takes: takes) { stated[$0] }
             #expect(carried == [.init(other: "pointfreeco/swift-tagged", module: "Tagged", alias: .theirs("PointFreeTagged"))])
-            #expect(try Self.readme(of: "rule-codes/a", carried: carried).contains(#"package: "swift-tagged""#))
+            #expect(try Self.readme(of: .init(owner: "rule-codes", name: "a"), carried: carried).contains(#"package: "swift-tagged""#))
         }
 
         @Test
         func `a package without a clash says nothing of one`() throws {
-            #expect(try Rule.Readme.Clash.carried(by: "rule-codes/a", takes: ["rule-codes/a": ["rule-codes/b"]]) { _ in nil }.isEmpty)
-            #expect(try !Self.readme(of: "rule-codes/a").contains("same name"))
+            #expect(try Rule.Readme.Clash.carried(by: .init(owner: "rule-codes", name: "a"), takes: ["rule-codes/a": ["rule-codes/b"]]) { _ in nil }.isEmpty)
+            #expect(try !Self.readme(of: .init(owner: "rule-codes", name: "a")).contains("same name"))
         }
 
         @Test
         func `two other packages of the same package name have one sentence each`() throws {
-            let readme = try Self.readme(of: "rule-codes/time", clashes: "davedelong/time Time x;dreymonde/Time Time x")
+            let readme = try Self.readme(of: .init(owner: "rule-codes", name: "time"), clashes: "davedelong/time Time x;dreymonde/Time Time x")
             #expect(readme.contains("also wants davedelong/time must take davedelong/time as a copy or fork under another name and give its `Time` module an alias with `moduleAliases`."))
             #expect(readme.contains("also wants dreymonde/Time must take dreymonde/Time as a copy or fork"))
         }
 
         @Test
         func `a package of the same name whose module differs names no alias`() throws {
-            let readme = try Self.readme(of: "rule-codes/skip", clashes: "skiptools/skip - -")
+            let readme = try Self.readme(of: .init(owner: "rule-codes", name: "skip"), clashes: "skiptools/skip - -")
             #expect(readme.contains("must take skiptools/skip as a copy or fork under another name.\n"))
         }
 
         @Test
         func `a clash statement that is no entry is refused`() {
-            #expect(throws: Rule.Error.self) { try Rule.Readme.Clash.stated("Stripe's own iOS SDK", of: "rule-codes/stripe") }
+            #expect(throws: Rule.Error.self) { try Rule.Readme.Clash.stated("Stripe's own iOS SDK", of: .init(owner: "rule-codes", name: "stripe")) }
         }
 
         static let notice = """
@@ -750,7 +751,7 @@
             let laws = Self.laws(in: Self.laws)
             let existing = "# clock\n\nOld prose.\n\n" + Self.notice + "\n\n## Laws\n\n- `Store.Laws.violations(of:)`\n"
             let readme = Rule.Readme.render(
-                repository: "rule-codes/clock",
+                repository: .init(owner: "rule-codes", name: "clock"),
                 row: nil,
                 manifest: .init(),
                 interface: nil,
@@ -760,7 +761,7 @@
             #expect(Rule.Readme.Kept.notice.section(in: readme) == Self.notice)
             #expect(readme.hasSuffix("\n" + Self.notice + "\n"))
             let again = Rule.Readme.render(
-                repository: "rule-codes/clock",
+                repository: .init(owner: "rule-codes", name: "clock"),
                 row: nil,
                 manifest: .init(),
                 interface: nil,
@@ -775,13 +776,13 @@
         func `the check reports a README that lost the Notice section an earlier version held`() {
             let laws = Rule.Laws()
             let earlier = "# clock\n\n" + Self.notice + "\n"
-            let present = Rule.Readme.render(repository: "rule-codes/clock", row: nil, manifest: .init(), interface: nil, laws: laws)
+            let present = Rule.Readme.render(repository: .init(owner: "rule-codes", name: "clock"), row: nil, manifest: .init(), interface: nil, laws: laws)
             #expect(Rule.Readme.Kept.notice.section(in: present) == nil)
             let findings = Rule.Readme.findings(existing: present, generated: present, earlier: earlier)
             #expect(findings == [.lost(.notice)])
             #expect(findings.map(\.code) == ["README-NOTICE"])
             let restored = Rule.Readme.render(
-                repository: "rule-codes/clock",
+                repository: .init(owner: "rule-codes", name: "clock"),
                 row: nil,
                 manifest: .init(),
                 interface: nil,
@@ -806,7 +807,7 @@
         func `rendering keeps a Left out section word for word before the notice`() {
             let existing = "# clock\n\n" + Self.notice + "\n\n## Stale\n\nOld prose.\n\n" + Self.leftOut + "\n"
             let readme = Rule.Readme.render(
-                repository: "rule-codes/clock",
+                repository: .init(owner: "rule-codes", name: "clock"),
                 row: nil,
                 manifest: .init(),
                 interface: nil,
@@ -816,7 +817,7 @@
             #expect(readme.hasSuffix("\n\n" + Self.leftOut + "\n\n" + Self.notice + "\n"))
             #expect(!readme.contains("Stale"))
             let again = Rule.Readme.render(
-                repository: "rule-codes/clock",
+                repository: .init(owner: "rule-codes", name: "clock"),
                 row: nil,
                 manifest: .init(),
                 interface: nil,
@@ -830,13 +831,13 @@
         @Test
         func `a Left out section a README lost comes back and is reported`() {
             let laws = Rule.Laws()
-            let present = Rule.Readme.render(repository: "rule-codes/clock", row: nil, manifest: .init(), interface: nil, laws: laws)
+            let present = Rule.Readme.render(repository: .init(owner: "rule-codes", name: "clock"), row: nil, manifest: .init(), interface: nil, laws: laws)
             let earlier = "# clock\n\n" + Self.leftOut + "\n"
             let findings = Rule.Readme.findings(existing: present, generated: present, earlier: earlier)
             #expect(findings == [.lost(.leftOut)])
             #expect(findings.map(\.code) == ["README-LEFT-OUT"])
             let restored = Rule.Readme.render(
-                repository: "rule-codes/clock",
+                repository: .init(owner: "rule-codes", name: "clock"),
                 row: nil,
                 manifest: .init(),
                 interface: nil,
@@ -850,7 +851,7 @@
         @Test
         func `a package without a Left out section gets none`() {
             let readme = Rule.Readme.render(
-                repository: "rule-codes/clock",
+                repository: .init(owner: "rule-codes", name: "clock"),
                 row: nil,
                 manifest: .init(),
                 interface: nil,
@@ -889,7 +890,7 @@
             let clashes = ["apple/swift-log Log Logs", "apple/ietf-rfc-3339 Log -", "apple/swift-log Log ours:Logs", "apple/swift-log Log -"]
             for clash in clashes {
                 let readme = Rule.Readme.render(
-                    repository: "rule-codes/ietf-rfc-3339",
+                    repository: .init(owner: "rule-codes", name: "ietf-rfc-3339"),
                     row: .init(
                         repository: .init(owner: "rule-codes", name: "ietf-rfc-3339"),
                         kind: "standard",
@@ -901,7 +902,7 @@
                     interface: try .init(json: Self.interface),
                     contracts: Rule.Readme.contracts(in: [Self.shop, Self.routes]),
                     laws: Self.laws(in: Self.laws),
-                    clashes: try Rule.Readme.Clash.stated(clash, of: "rule-codes/ietf-rfc-3339"),
+                    clashes: try Rule.Readme.Clash.stated(clash, of: .init(owner: "rule-codes", name: "ietf-rfc-3339")),
                     existing: "# x\n\n" + Self.leftOut + "\n\n" + Self.fenced + "\n"
                 )
                 #expect(Rule.Readme.Section.allCases.allSatisfy { readme.contains("\n\($0.rawValue)\n") }, "\(readme)")

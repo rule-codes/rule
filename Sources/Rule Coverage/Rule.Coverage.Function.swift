@@ -1,4 +1,5 @@
 #if Command
+    package import Git
     package import Rule
 
     extension Rule.Coverage {
@@ -6,7 +7,7 @@
             package let target: Swift.String
             package let mangled: Swift.String
             package var name: Swift.String
-            package let file: Swift.String
+            package let file: Git::Git.Path
             package let line: Swift.Int
             package let column: Swift.Int
             package let count: Swift.Int
@@ -16,7 +17,7 @@
                 target: Swift.String,
                 mangled: Swift.String,
                 name: Swift.String? = nil,
-                file: Swift.String,
+                file: Git::Git.Path,
                 line: Swift.Int,
                 column: Swift.Int = 1,
                 count: Swift.Int
@@ -33,8 +34,8 @@
     }
 
     extension Rule.Coverage.Function {
-        package static func generated(_ file: Swift.String) -> Swift.Bool {
-            file.split(separator: "/").dropLast().contains("Generated")
+        package static func generated(_ file: Git::Git.Path) -> Swift.Bool {
+            file.components.dropLast().contains("Generated")
         }
 
         package var generated: Swift.Bool { Self.generated(file) }

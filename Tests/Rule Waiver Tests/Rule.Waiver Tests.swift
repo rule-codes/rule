@@ -120,7 +120,7 @@
         func `a digest ends when the type's text changes, in any of its files`() {
             let holder = "final class A: @unchecked Sendable { var x = 0 }"
             func keys(_ first: Swift.String, _ second: Swift.String) -> [Swift.String] {
-                Rule.Waiver.places(in: [.init(path: "A.swift", text: first), .init(path: "B.swift", text: second)]).map(\.place.digest)
+                Rule.Waiver.places(in: [.init(path: "A.swift", text: first), .init(path: "B.swift", text: second)]).map(\.place.digest.description)
             }
             #expect(keys(holder, "extension A { func f() {} }") == keys("\n\n" + holder, "extension A { func f() {} }"))
             #expect(keys(holder, "extension A { func f() {} }") != keys(holder, "extension A { func f() { x += 1 } }"))

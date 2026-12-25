@@ -16,21 +16,26 @@
             through end: Git.Object.ID,
             client: Git.Client = Git.Client()
         ) throws(Git.Client.Error) -> Rule.Sweep.Expectations.Reading {
-            func contents(_ file: Swift.String, at commit: Git.Object.ID) -> Swift.String? {
+            func contents(_ file: Git::Git.Path, at commit: Git.Object.ID) -> Swift.String? {
                 do {
-                    return try client.contents(of: try Git.Path(file), at: commit, in: directory).map { Swift.String(decoding: $0, as: UTF8.self) }
+                    return try client.contents(of: file, at: commit, in: directory).map { Swift.String(decoding: $0, as: UTF8.self) }
                 } catch {
                     return nil
                 }
             }
-            func listing(under folder: Swift.String, at commit: Git.Object.ID) -> [Swift.String] {
+            func read(_ text: Swift.String, at commit: Git.Object.ID) -> Swift.String? {
+                Git::Git.Path(rawValue: text).flatMap { contents($0, at: commit) }
+            }
+            func listing(under folder: Git::Git.Path, at commit: Git.Object.ID) -> [Swift.String] {
                 entries(contents(folder, at: commit) ?? "").flatMap { line -> [Swift.String] in
-                    if line.hasSuffix("/") { return listing(under: folder + "/" + line.dropLast(), at: commit) }
-                    return line.hasSuffix(".swift") ? [folder + "/" + line] : []
+                    if line.hasSuffix("/") {
+                        return Git::Git.Path(rawValue: Swift.String(line.dropLast())).map { listing(under: folder.appending($0), at: commit) } ?? []
+                    }
+                    return line.hasSuffix(".swift") ? ["\(folder)/\(line)"] : []
                 }
             }
             var losses: [(commit: Git.Commit, loss: Loss)] = []
-            var files: Swift.Set<Swift.String> = []
+            var files: Swift.Set<Git::Git.Path> = []
             for commit in try client.commits(after: start, through: end, at: directory) {
                 guard let parent = try client.parent(of: commit.id, at: directory) else { continue }
                 let patch = Swift.String(decoding: try client.patch(of: commit.id, at: directory), as: UTF8.self)
@@ -38,8 +43,8 @@
                 files.formUnion(changes.lazy.filter(\.isTest).map(\.path))
                 losses += Self.losses(
                     of: changes,
-                    before: { contents($0, at: parent) },
-                    after: { contents($0, at: commit.id) },
+                    before: { read($0, at: parent) },
+                    after: { read($0, at: commit.id) },
                     standing: { listing(under: "Tests", at: commit.id) },
                     sources: { listing(under: "Sources", at: commit.id) },
                     folders: { Self.entries(contents("Sources", at: commit.id) ?? "") }
@@ -90,26 +95,26 @@
             var later = Declared()
             for change in changes {
                 if change.isTest {
-                    old += tests(in: before(change.path) ?? "", file: change.path)
-                    new += tests(in: after(change.path) ?? "", file: change.path)
+                    old += tests(in: before(change.path.description) ?? "", file: change.path)
+                    new += tests(in: after(change.path.description) ?? "", file: change.path)
                 } else if change.isSource {
-                    earlier.merge(Declared(before(change.path) ?? ""))
-                    later.merge(Declared(after(change.path) ?? ""))
+                    earlier.merge(Declared(before(change.path.description) ?? ""))
+                    later.merge(Declared(after(change.path.description) ?? ""))
                 }
             }
             var standing = Standing()
             var comparison = Comparison(before: old, after: new, earlier: earlier, later: later, standing: standing)
             if !comparison.losses().isEmpty {
                 let touched = Swift.Set(changes.map(\.path))
-                for path in files() where !touched.contains(path) && Change(path: path).isTest {
-                    standing.tests += tests(in: after(path) ?? "", file: path)
+                for path in files().compactMap(Git::Git.Path.init(rawValue:)) where !touched.contains(path) && Change(path: path).isTest {
+                    standing.tests += tests(in: after(path.description) ?? "", file: path)
                 }
-                for path in sources() where !touched.contains(path) { standing.declare(after(path) ?? "") }
+                for path in sources() where !touched.contains(where: { $0.description == path }) { standing.declare(after(path) ?? "") }
                 standing.untouched = standing.declared
-                for change in changes where change.isSource { standing.declare((before(change.path) ?? "") + "\n" + (after(change.path) ?? "")) }
+                for change in changes where change.isSource { standing.declare((before(change.path.description) ?? "") + "\n" + (after(change.path.description) ?? "")) }
                 let sources = changes.filter(\.isSource)
-                let kept = Swift.Set(sources.filter { after($0.path) != nil }.map(\.name))
-                standing.gone = Swift.Set(sources.filter { after($0.path) == nil }.map(\.name)).subtracting(kept)
+                let kept = Swift.Set(sources.filter { after($0.path.description) != nil }.map(\.name))
+                standing.gone = Swift.Set(sources.filter { after($0.path.description) == nil }.map(\.name)).subtracting(kept)
                 let folders = Swift.Set(folders().filter { $0.hasSuffix("/") }.map { Swift.String($0.dropLast()) })
                 standing.gone.formUnion(
                     sources.lazy.compactMap(\.target).filter { !folders.isEmpty && !folders.contains($0) }
@@ -131,14 +136,14 @@
             after: (Swift.String) -> Swift.String?
         ) -> [Loss] {
             let references = changes.filter(\.isReference)
-            let written = Swift.Set(references.compactMap { after($0.path) })
+            let written = Swift.Set(references.compactMap { after($0.path.description) })
             return references.compactMap { change in
-                guard let old = before(change.path), !written.contains(old) else { return nil }
+                guard let old = before(change.path.description), !written.contains(old) else { return nil }
                 let name = Name.reference(change.path)
                 let folder = change.folders.prefix { $0 != "__Snapshots__" }.joined(separator: "/")
                 let file = folder + "/" + (change.folders.last ?? "") + ".swift"
-                let tests = after(file).map { Self.tests(in: $0, file: file) } ?? []
-                if after(change.path) == nil, !tests.contains(where: { Self.letters($0.name) == Self.letters(name) }) { return nil }
+                let tests = Git::Git.Path(rawValue: file).flatMap { path in after(path.description).map { Self.tests(in: $0, file: path) } } ?? []
+                if after(change.path.description) == nil, !tests.contains(where: { Self.letters($0.name) == Self.letters(name) }) { return nil }
                 let isChanged = tests.isEmpty ? !changed.isEmpty : tests.contains { !$0.names.isDisjoint(with: changed) }
                 return isChanged ? nil : Loss(file: change.path, line: 1, kind: .reference, test: name, keys: [])
             }

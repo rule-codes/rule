@@ -1,4 +1,5 @@
 #if Command
+    internal import Path
     public import Lint
     public import Lint_Place
     internal import Lint_Rule_Scope
@@ -11,7 +12,7 @@
             .`raw concept`,
             suppression: .both
         ) { source in
-            guard !Rule::Rule.Concept.isLeaf(source.file.name.id) else { return [] }
+            guard !Rule::Rule.Concept.isLeaf(source.address) else { return [] }
             var sites: [(node: Syntax, name: Swift::String, type: TypeSyntax, others: [Swift::String])] = []
             Lint.Syntax.walk(in: source.tree) { node in
                 if let function = node.as(FunctionDeclSyntax.self) {
@@ -19,7 +20,7 @@
                 } else if let initializer = node.as(InitializerDeclSyntax.self) {
                     sites += rawConceptParameters(initializer.signature.parameterClause)
                 } else if let variable = node.as(VariableDeclSyntax.self), variable.parent?.is(MemberBlockItemSyntax.self) == true,
-                    !Rule::Rule.Concept.isWords(source.file.name.id)
+                    !Rule::Rule.Concept.isWords(source.address)
                 {
                     for binding in variable.bindings {
                         guard let name = binding.pattern.as(IdentifierPatternSyntax.self)?.identifier.text,

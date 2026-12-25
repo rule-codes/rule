@@ -84,7 +84,7 @@
             #expect(short.address == "https://github.com/pointfreeco/swift-dependencies")
             #expect(short.fork == "rule-forks/pointfreeco-swift-dependencies")
             #expect(Upstream("https://github.com/pointfreeco/swift-dependencies.git/") == short)
-            #expect(Upstream("git@github.com:PointFree/Swift-Dependencies.git")?.repository == "PointFree/Swift-Dependencies")
+            #expect(Upstream("git@github.com:PointFree/Swift-Dependencies.git")?.repository.description == "PointFree/Swift-Dependencies")
             #expect(Upstream("swift-dependencies") == nil)
         }
 
@@ -115,7 +115,7 @@
 
         @Test func `a manifest's dependencies are read with what needs them, comments left out`() {
             let edges = Closure.edges(in: Self.root)
-            #expect(edges.map(\.upstream.repository) == ["outside/a", "swiftlang/swift-syntax", "outside/b"])
+            #expect(edges.map(\.upstream.repository.description) == ["outside/a", "swiftlang/swift-syntax", "outside/b"])
             #expect(edges.map(\.need) == [.library, .library, .tests])
         }
 
@@ -257,8 +257,8 @@
         static func apple(_ packages: [Swift.String: [Swift.String]], forked: Swift.Set<Swift.String>) throws -> Closure {
             Closure(
                 upstream: try #require(Upstream("outside/root")),
-                package: { node in packages[node.repository].map { Self.manifest(node.name, $0) } },
-                fork: { forked.contains($0.repository) ? $0.fork : nil }
+                package: { node in packages[node.repository.description].map { Self.manifest(node.name, $0) } },
+                fork: { forked.contains($0.repository.description) ? $0.fork : nil }
             )
         }
 

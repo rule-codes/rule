@@ -211,7 +211,7 @@
                         JSON.object([
                             ("list", .string(list)), ("kind", .string(place.kind.rawValue)), ("file", .string(place.file.description)), ("line", .number(place.line)),
                             ("column", .number(place.column)), ("code", .string(place.code)), ("reason", .string(place.reason)),
-                            ("place", .string(place.place.name)), ("digest", .string(place.place.digest)), ("recorded", .string(judged.said(at: place.place))),
+                            ("place", .string(place.place.name)), ("digest", .string(place.place.digest.description)), ("recorded", .string(judged.said(at: place.place))),
                         ]).serialize()
                     )
                 } else {

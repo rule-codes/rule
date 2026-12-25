@@ -43,7 +43,7 @@
             func tool(_ name: Swift.String) throws(Rule.Error) -> (path: Swift.String, digest: Rule.Source.Profile.Digest) {
                 let path = Fixture.join(directory, name)
                 write("stand-in for \(name)", path)
-                return (path, try Rule.Source.Application.digest(file: path))
+                return (path, try Rule.Source.Application.digest(file: "\(path)"))
             }
             let format = try tool("swift-format")
             let swiftLint = try tool("swiftlint")

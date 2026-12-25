@@ -1,4 +1,5 @@
 #if Command
+    package import Git
     internal import Rule
 
     extension Rule.Source.Surface {
@@ -33,8 +34,8 @@
             self.init(parts: parts)
         }
 
-        package func holds(_ path: Swift.String) -> Swift.Bool {
-            parts.keys.contains { path == $0 || path.hasPrefix($0 + "/") }
+        package func holds(_ path: Git.Path) -> Swift.Bool {
+            parts.keys.contains { path.description == $0 || path.description.hasPrefix($0 + "/") }
         }
 
         package func files(
@@ -42,7 +43,7 @@
             same text: (Swift.String) -> Swift.String?
         ) -> Swift.Set<Swift.String> {
             guard !parts.isEmpty else { return [] }
-            return Swift.Set(upstream.filter { holds($0.path) && text($0.path).map { Swift.Array($0.utf8) } == Swift.Array($0.text.utf8) }.map(\.path))
+            return Swift.Set(upstream.filter { Git.Path(rawValue: $0.path).map(holds) == true && text($0.path).map { Swift.Array($0.utf8) } == Swift.Array($0.text.utf8) }.map(\.path))
         }
     }
 #endif

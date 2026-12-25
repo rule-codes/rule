@@ -1,4 +1,5 @@
 #if Command
+    package import Git
     package import JSON
     package import Rule
     package import Rule_Composition
@@ -14,7 +15,7 @@
 
         package static func line(
             name: Swift.String,
-            sha: Swift.String,
+            sha: Git.Object.ID?,
             status: Swift.Int,
             output: Swift.String,
             error: Swift.String,
@@ -30,13 +31,13 @@
             var detail = "\(unused) of \(names) public names used by none of \(dependents) dependents"
             if missing > 0 { detail += "; \(missing) dependents not fetched" }
             return .object([
-                ("name", .string(name)), ("sha", .string(sha)), ("state", .string("green")), ("detail", .string(detail)),
+                ("name", .string(name)), ("sha", .string(sha?.description ?? "")), ("state", .string("green")), ("detail", .string(detail)),
                 ("names", .number(names)), ("unused names", .number(unused)), ("dependents", .number(dependents)),
             ])
         }
 
-        package static func notrun(name: Swift.String, sha: Swift.String, detail: Swift.String) -> JSON {
-            .object([("name", .string(name)), ("sha", .string(sha)), ("state", .string("notrun")), ("detail", .string(Swift.String(detail.prefix(300))))])
+        package static func notrun(name: Swift.String, sha: Git.Object.ID?, detail: Swift.String) -> JSON {
+            .object([("name", .string(name)), ("sha", .string(sha?.description ?? "")), ("state", .string("notrun")), ("detail", .string(Swift.String(detail.prefix(300))))])
         }
 
         static func package(in output: Swift.String) -> JSON? {

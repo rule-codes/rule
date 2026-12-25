@@ -1,4 +1,5 @@
 #if Command
+    internal import Path
     public import Lint
     public import Lint_Place
     internal import Lint_Rule_Scope
@@ -10,7 +11,7 @@
             .`unchecked sendable without reason`,
             suppression: .next
         ) { source in
-            guard concurrencyIsSourceFile(source.file.name.id) else { return [] }
+            guard concurrencyIsSourceFile(source.address) else { return [] }
             let unchecked = ConcurrencyUncheckedSendable(in: source.tree)
             let lines = concurrencyLines(source.tree)
             return unchecked.conformances.compactMap { conformance in

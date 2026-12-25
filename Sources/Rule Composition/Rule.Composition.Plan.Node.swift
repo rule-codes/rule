@@ -1,4 +1,5 @@
 #if Command
+    package import Git
     internal import JSON
     package import Rule
 
@@ -8,7 +9,7 @@
             package var kind: Rule.Kind?
             package var files: Swift.Int
             package var dependencies: [Swift.String]
-            package var sha: Swift.String
+            package var sha: Git::Git.Object.ID?
             package var platforms: [Swift.String]
             package var target: Swift.String
             package var content: Swift.String
@@ -20,7 +21,7 @@
                 kind: Rule.Kind?,
                 files: Swift.Int,
                 dependencies: [Swift.String],
-                sha: Swift.String = "",
+                sha: Git::Git.Object.ID? = nil,
                 platforms: [Swift.String] = [],
                 target: Swift.String = "",
                 content: Swift.String = "",

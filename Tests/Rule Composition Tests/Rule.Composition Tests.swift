@@ -1,5 +1,6 @@
 #if Command
     import File_System
+    import Git
     import JSON
     import Package_Manager
     import Package_Manager_Model
@@ -189,14 +190,14 @@
         @Test func `a result is one line of JSON with the keys the sweep's record reads`() throws {
             let result = Rule.Composition.Result(
                 name: "optics",
-                sha: "0123abcd",
+                sha: Git.Object.ID(rawValue: "0123abcd00000000000000000000000000000000"),
                 platform: "linux",
                 state: .red,
                 detail: "a test fails: \"x\"",
                 tests: 12
             )
             let line = Rule.Composition.Result.serialize(result).serialize()
-            #expect(line == #"{"name":"optics","sha":"0123abcd","platform":"linux","state":"red","detail":"a test fails: \"x\"","tests":12}"#)
+            #expect(line == #"{"name":"optics","sha":"0123abcd00000000000000000000000000000000","platform":"linux","state":"red","detail":"a test fails: \"x\"","tests":12}"#)
             #expect(try Rule.Composition.Result.deserialize(JSON.parse(line)) == result)
             var untested = result
             untested.tests = nil

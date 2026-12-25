@@ -1,4 +1,5 @@
 #if Command
+    internal import Path
     public import Lint
     public import Lint_Place
     internal import Lint_Rule_Scope
@@ -7,8 +8,8 @@
 
     extension Lint.Rule {
         public static let `discarded task` = Lint.Rule(.`discarded task`, suppression: .next) { source in
-            guard concurrencyIsSourceFile(source.file.name.id),
-                !concurrencyIsExecutable(source.path.portable, tree: source.tree, index: source.index)
+            guard concurrencyIsSourceFile(source.address),
+                !concurrencyIsExecutable(source.path, tree: source.tree, index: source.index)
             else { return [] }
             return ConcurrencyDiscardedTask.findings(in: source.tree).map { finding in
                 Lint.Rule.Site(at: finding.position, case: finding.wakesWaiters ? "wake" : "discarded")
@@ -16,7 +17,8 @@
         }
     }
 
-    internal func concurrencyIsExecutable(_ path: Swift::String, tree: SourceFileSyntax, index: Lint.Source.Index) -> Swift::Bool {
+    internal func concurrencyIsExecutable(_ file: Path::Path, tree: SourceFileSyntax, index: Lint.Source.Index) -> Swift::Bool {
+        let path = file.portable
         let components = path.split(separator: "/", omittingEmptySubsequences: true)
         if components.last == "main.swift" { return true }
         if tree.statements.contains(where: { statement in

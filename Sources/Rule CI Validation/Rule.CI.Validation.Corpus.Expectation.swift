@@ -5,7 +5,7 @@
     import struct Swift.String
 
     extension Rule.CI.Validation.Corpus {
-        package enum Expectation: String, Sendable, CaseIterable {
+        package enum Expectation: Swift.String, Sendable, CaseIterable {
             case clean = "pass"
             case violating = "fail"
             case exempt = "edge"

@@ -32,7 +32,7 @@
     extension Rule.Source.Workspace {
         package static func subject(
             repository: Rule::Rule.Repository.Slug,
-            revision: Swift.String,
+            revision: Git.Object.ID,
             root: Swift.String,
             using git: Git.Client = .init()
         ) throws(Rule::Rule.Error) -> Rule::Rule.Source.Subject {
@@ -42,10 +42,10 @@
             } catch {
                 throw .filesystem("cannot bind source package (repository): \(error)")
             }
-            let head: Swift.String
+            let head: Git.Object.ID
             let dirty: Swift.Bool
             do throws(Git.Client.Error) {
-                head = try git.head(at: directory).description
+                head = try git.head(at: directory)
                 dirty = try !git.status(at: directory).isEmpty
             } catch {
                 throw .filesystem("cannot bind source package (repository): \(error)")
@@ -100,12 +100,12 @@
             var sources: [Git.Path] = []
             var packages: [[Swift.Substring]] = []
             for path in paths where path.hasSuffix(".swift") {
-                guard valid(path), let tracked = Git.Path(rawValue: path) else {
+                guard let tracked = Git.Path(rawValue: path) else {
                     throw .configuration("invalid source artifact path \(path)")
                 }
                 sources.append(tracked)
                 if path != "Package.swift", path.hasSuffix("/Package.swift"),
-                    try Package.Manifest.recognizes(bytes(of: path, under: root))
+                    try Package.Manifest.recognizes(bytes(of: tracked, under: root))
                 {
                     packages.append(Array(path.split(separator: "/").dropLast()))
                 }
@@ -126,7 +126,6 @@
             var canonicalFiles: Swift.Set<Swift.String> = []
             var artifacts: [Rule::Rule.Source.Artifact] = []
             for path in candidates.sorted() {
-                guard valid(path.description) else { throw .configuration("invalid source artifact path \(path)") }
                 let parsed: File.Path
                 do throws(File.Path.Error) { parsed = try .init(path.description) } catch {
                     throw .configuration("invalid source artifact path \(path)")
@@ -174,11 +173,11 @@
         }
 
         private static func bytes(
-            of path: Swift.String,
+            of path: Git.Path,
             under root: File.Directory
         ) throws(Rule::Rule.Error) -> [Byte] {
             let parsed: File.Path
-            do throws(File.Path.Error) { parsed = try .init(path) } catch {
+            do throws(File.Path.Error) { parsed = try .init(path.description) } catch {
                 throw .configuration("invalid source artifact path \(path)")
             }
             let file = File(root.path / parsed)
@@ -203,12 +202,6 @@
                 }
             } catch { throw .filesystem("cannot read source artifact \(file): \(error)") }
             return .init(NIST.FIPS.`180-4`.SHA256.digest(bytes).hex)
-        }
-
-        private static func valid(_ path: Swift.String) -> Swift.Bool {
-            guard !path.isEmpty, !path.hasPrefix("/") else { return false }
-            let components = path.split(separator: "/", omittingEmptySubsequences: false)
-            return !components.contains { $0.isEmpty || $0 == "." || $0 == ".." }
         }
     }
 #endif

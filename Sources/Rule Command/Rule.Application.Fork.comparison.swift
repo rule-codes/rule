@@ -1,4 +1,5 @@
 #if Command
+    import Version
     import File_System
     import JSON
     import Process
@@ -7,7 +8,8 @@
 
     extension Rule.Application.Fork {
         static func comparison(of repository: Swift.String, matching version: Swift.String, at path: Swift.String) async throws(Rule::Rule.Error) -> JSON {
-            let location = Rule::Rule.Fork.Oracle.Original.location(of: repository)
+            guard let slug = Rule::Rule.Repository.Slug(repository) else { throw .configuration("\(repository) is not owner/name") }
+            let location = Rule::Rule.Fork.Oracle.Original.location(of: slug)
             let text = try await Rule.Inventory.text(path, from: location, as: "census's comparison of \(repository)", option: "--comparison")
             let comparison: JSON
             do throws(JSON.Error) {
@@ -15,7 +17,7 @@
             } catch {
                 throw .configuration("census's comparison of \(repository) is no JSON: \(error)")
             }
-            if let other = Rule::Rule.Fork.Oracle.Original.other(in: comparison, than: version) {
+            if let other = Rule::Rule.Fork.Oracle.Original.other(in: comparison, than: .init(version)) {
                 throw .configuration("census's comparison of \(repository) is with version \(other), and the fork matches \(version)")
             }
             return comparison

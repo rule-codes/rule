@@ -24,7 +24,7 @@
                 let fixture = try Fixture()
                 let folder = "\(fixture.checkout)"
                 func stale() throws -> Swift.Bool {
-                    try Rule.Application.Readme.stale(.init(sha: "\(fixture.base)", modules: []), in: folder)
+                    try Rule.Application.Readme.stale(.init(sha: fixture.base, modules: []), in: folder)
                 }
                 #expect(try !stale())
                 try Fixture.write("# kept\n", to: "README.md", in: fixture.checkout)
@@ -35,7 +35,7 @@
                 #expect(try stale())
                 #expect(try !Rule.Application.Readme.stale(nil, in: folder))
                 #expect(throws: Rule::Rule.Error.self) {
-                    try Rule.Application.Readme.stale(.init(sha: Swift.String(repeating: "1", count: 40), modules: []), in: folder)
+                    try Rule.Application.Readme.stale(.init(sha: Git.Object.ID(rawValue: Swift.String(repeating: "1", count: 40)), modules: []), in: folder)
                 }
             }
 

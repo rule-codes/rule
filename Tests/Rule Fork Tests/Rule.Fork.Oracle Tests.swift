@@ -1,8 +1,11 @@
 #if Command
+    import Git
     import JSON
+    import Path
     import Rule
     import Rule_Sweep
     import Testing
+    import Version
 
     @testable import Rule_Fork
 
@@ -134,7 +137,12 @@
         }
 
         @Test func `a gap is one JSON object with the fork it was found in`() {
-            let subject = Oracle.Subject(repository: "rule-forks/a-b", revision: "abc", upstream: "https://github.com/a/b", matches: "1.2.3")
+            let subject = Oracle.Subject(
+                repository: .init(owner: "rule-forks", name: "a-b"),
+                revision: Git.Object.ID(rawValue: "abc0000000000000000000000000000000000000")!,
+                upstream: "https://github.com/a/b",
+                matches: "1.2.3"
+            )
             let gap = Oracle.Gap(kind: .compile, file: "Tests/T/F.swift", line: 3, column: 8, symbol: "X", message: "no such module 'X'", round: 1)
             let json = gap.json(of: subject)
             #expect(Swift.String(json["repository"]) == "rule-forks/a-b")

@@ -1,4 +1,5 @@
 #if Command
+    internal import Path
     public import Lint
     public import Lint_Place
     internal import Lint_Rule_Scope
@@ -25,8 +26,8 @@
                     }
                     let original = source.tree.description
                     let contents = StructureCommentInSourceRewriter(
-                        ceiling: structureCommentInSourceIsCounted(path),
-                        verify: structureCommentInSourceIsTest(path),
+                        ceiling: structureCommentInSourceIsCounted(source.address),
+                        verify: structureCommentInSourceIsTest(source.address),
                         header: fork
                     )
                     .rewrite(Syntax(source.tree)).description
@@ -43,8 +44,8 @@
                     return []
                 }
                 let visitor = StructureCommentInSourceVisitor(
-                    ceiling: structureCommentInSourceIsCounted(path),
-                    verify: structureCommentInSourceIsTest(path),
+                    ceiling: structureCommentInSourceIsCounted(source.address),
+                    verify: structureCommentInSourceIsTest(source.address),
                     header: fork
                 )
                 return visitor.matches(in: source.tree)
@@ -90,8 +91,9 @@
         }
     }
 
-    internal func structureCommentInSourceIsTest(_ path: Swift::String) -> Swift::Bool {
-        path.hasPrefix("Tests/") || path.contains("/Tests/")
+    internal func structureCommentInSourceIsTest(_ file: Path::Path) -> Swift::Bool {
+        let path = file.portable
+        return path.hasPrefix("Tests/") || path.contains("/Tests/")
     }
 
     internal let structureCommentInSourceCeilingMarker: Swift::String = "CEILING:"
@@ -103,8 +105,9 @@
         return structureCommentInSourceMarkers.contains { body.hasPrefix($0) }
     }
 
-    internal func structureCommentInSourceIsCounted(_ path: Swift::String) -> Swift::Bool {
-        path.hasPrefix("Tests/Allocations/") || path.contains("/Tests/Allocations/")
+    internal func structureCommentInSourceIsCounted(_ file: Path::Path) -> Swift::Bool {
+        let path = file.portable
+        return path.hasPrefix("Tests/Allocations/") || path.contains("/Tests/Allocations/")
     }
 
     internal func structureCommentInSourceStartsCountedTest(_ token: TokenSyntax) -> Swift::Bool {

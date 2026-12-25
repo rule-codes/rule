@@ -1,4 +1,5 @@
 #if Command
+    internal import Path
     public import Lint
     public import Lint_Place
     internal import Lint_Rule_Scope
@@ -11,9 +12,9 @@
             guard isPackageManifest(source) else {
                 return nil
             }
-            let parentPackageName = manifestParentPackageName(source.file.name.id)
+            let parentPackageName = manifestParentPackageName(source.address)
             let visitor = ManifestPathDependencyVisitor(
-                nestedTestManifest: manifestIsNestedTestManifest(source.file.name.id),
+                nestedTestManifest: manifestIsNestedTestManifest(source.address),
                 parentPackageName: parentPackageName,
                 filmSiblingName: manifestFilmSiblingName(tree: source.tree, parentPackageName: parentPackageName)
             )
@@ -27,7 +28,8 @@
         return parentPackageName + "-app"
     }
 
-    internal func manifestIsNestedTestManifest(_ filePath: Swift::String) -> Swift::Bool {
+    internal func manifestIsNestedTestManifest(_ file: Path::Path) -> Swift::Bool {
+        let filePath = file.portable
         let components = filePath.split(separator: "/", omittingEmptySubsequences: true)
         return components.last == "Package.swift"
             && components.dropLast().last == "Tests"

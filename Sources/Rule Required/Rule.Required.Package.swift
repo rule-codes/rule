@@ -1,4 +1,5 @@
 #if Command
+    import Git
     import Compiler
     import Compiler_Symbol_Graph
     package import Rule
@@ -48,9 +49,9 @@
             for graph in input.graphs {
                 for symbol in graph.symbols where symbol.isDeclared {
                     guard symbol.location.hasPrefix(root), case let file = Swift.String(symbol.location.dropFirst(root.count)),
-                        input.sources[file] != nil, seen.insert(symbol.identifier).inserted
+                        input.sources[file] != nil, let path = Git::Git.Path(rawValue: file), seen.insert(symbol.identifier).inserted
                     else { continue }
-                    declared.append(.init(symbol: symbol, file: file, line: Swift.Int(symbol.line.underlying)))
+                    declared.append(.init(symbol: symbol, file: path, line: Swift.Int(symbol.line.underlying)))
                     kinds[symbol.identifier] = symbol.kind
                 }
                 for relationship in graph.relationships {
@@ -89,10 +90,10 @@
             var live: [Swift.String: Swift.String] = [:]
             for file in input.sources.keys {
                 for target in input.targets {
-                    guard let place = target.place(of: file) else { continue }
+                    guard let path = Git::Git.Path(rawValue: file), let place = target.place(of: path) else { continue }
                     places[file] = place
                     sources[place] = file
-                    if let apart = target.place(of: file, suffix: " Live Tests") { live[apart] = file }
+                    if let apart = target.place(of: path, suffix: " Live Tests") { live[apart] = file }
                 }
             }
             self.init(
@@ -126,7 +127,7 @@
 
         func fact(_ entry: Declared) -> Rule.Required.Fact? {
             let name = Rule.Required.base(entry.symbol.components.last ?? "")
-            return facts[entry.file]?[entry.line]?.first { $0.name == name }
+            return facts[entry.file.description]?[entry.line]?.first { $0.name == name }
         }
 
         func isThin(_ fact: Rule.Required.Fact) -> Swift.Bool {
@@ -194,7 +195,7 @@
                 if conformances[identifier]?.keys.contains(where: protocols.contains) == true { return true }
                 return entry.symbol.kind == "init" && parents[identifier].map(enclosing.contains) == true
             }
-            return Swift.Set(stores.compactMap { places[$0.file] })
+            return Swift.Set(stores.compactMap { places[$0.file.description] })
         }
 
         func conformance(of symbol: Compiler.Symbol) -> [(identifier: Swift.String, name: Swift.String)] {
@@ -446,7 +447,7 @@
                 $0.symbol.signature.firstRange(of: "throws") != nil && test.uses.contains($0.symbol.identifier)
                     && parents[$0.symbol.identifier] != error
             }
-            if !throwing.isEmpty { return throwing.map(\.file) }
+            if !throwing.isEmpty { return throwing.map(\.file.rawValue) }
             let outside = test.uses.contains { identifier in
                 Rule.Required.Suite.isCandidate(identifier) && kinds[identifier] == nil && !identifier.hasPrefix(error)
                     && identifier.last.map { "FZcp".contains($0) } == true
@@ -456,12 +457,12 @@
 
         func homes(of owed: Rule.Required.Owed) -> (Rule.Required.Test) -> Swift.Bool {
             let implementing = implementers(of: owed.need)
-            let place = places[owed.file]
-            let apart = live.filter { $0.value == owed.file }.map(\.key)
+            let place = places[owed.file.description]
+            let apart = live.filter { $0.value == owed.file.description }.map(\.key)
             return { test in
-                if test.file == place || apart.contains(test.file) || implementing.contains(test.file) { return true }
+                if test.file.description == place || apart.contains(test.file.description) || implementing.contains(test.file.description) { return true }
                 guard case .refusal(_, let error) = owed.need else { return false }
-                return failing(test, error: error).contains { places[$0] == test.file }
+                return failing(test, error: error).contains { places[$0] == test.file.description }
             }
         }
 
@@ -469,9 +470,9 @@
             let byFile = Dictionary(grouping: declared, by: \.file).mapValues { Swift.Set($0.map(\.symbol.identifier)) }
             return tests.compactMap { test in
                 if meeting.contains(test) { return nil }
-                if test.file.split(separator: "/").dropFirst().first?.hasSuffix(" Journeys") == true { return nil }
-                guard let source = sources[test.file] ?? live[test.file] else { return .init(test: test, source: nil) }
-                let own = byFile[source] ?? []
+                if test.file.components.dropFirst().first?.hasSuffix(" Journeys") == true { return nil }
+                guard let source = sources[test.file.description] ?? live[test.file.description] else { return .init(test: test, source: nil) }
+                let own = Git::Git.Path(rawValue: source).flatMap { byFile[$0] } ?? []
                 if !own.isDisjoint(with: test.uses) { return nil }
                 let made = test.uses.contains { used in kinds[used] == nil && own.contains { kinds[$0].map(Self.types.contains) == true && used.hasPrefix($0) } }
                 return made ? nil : .init(test: test, source: source)

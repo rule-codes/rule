@@ -102,7 +102,7 @@
             var unrecordable: [Swift.String: Rule::Rule.Coverage.Unrecordable] = [:]
             for library in libraries {
                 for file in try Rule.Application.Allocations.swiftFiles(under: library.path.description)
-                where !Rule::Rule.Coverage.Function.generated(file) {
+                where !file.split(separator: "/").dropLast().contains("Generated") {
                     let text = try Rule.Application.Rename.text(at: Rule.Application.Compose.path(file))
                     declarations[library.target, default: []] += Rule::Rule.Counted.declarations(in: text, traits: traits)
                     unrecordable[file.hasPrefix("\(root)/") ? Swift.String(file.dropFirst(root.count + 1)) : file] = .init(source: text)
@@ -130,7 +130,7 @@
                     let function = read[index]
                     read[index].name = names[function.mangled] ?? function.mangled
                     read[index].exception =
-                        unrecordable[function.file]?.exception(of: read[index]) ?? signatures[function.mangled]
+                        unrecordable[function.file.description]?.exception(of: read[index]) ?? signatures[function.mangled]
                 }
                 functions = read
             }
@@ -154,7 +154,7 @@
                         if let exception = function.exception, !function.generated {
                             print(
                                 JSON.object([
-                                    ("target", .string(function.target)), ("function", .string(function.name)), ("file", .string(function.file)),
+                                    ("target", .string(function.target)), ("function", .string(function.name)), ("file", .string(function.file.description)),
                                     ("line", .number(function.line)), ("reason", .string(exception.spelled)), ("state", .string("exception")),
                                 ]).serialize()
                             )
@@ -162,7 +162,7 @@
                         }
                         print(
                             JSON.object([
-                                ("target", .string(function.target)), ("function", .string(function.name)), ("file", .string(function.file)),
+                                ("target", .string(function.target)), ("function", .string(function.name)), ("file", .string(function.file.description)),
                                 ("line", .number(function.line)), ("count", .number(function.count)),
                                 ("state", .string(function.count > 0 ? "executed" : "never executed")),
                             ]).serialize()

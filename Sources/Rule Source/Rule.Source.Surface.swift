@@ -1,4 +1,5 @@
 #if Command
+    internal import Git
     package import Rule
     internal import SwiftParser
     internal import SwiftSyntax
@@ -26,7 +27,7 @@
                     upstream.declarations.insert(declaration.key)
                     if !declaration.renames.isEmpty { upstream.renamed.insert(declaration.key) }
                 }
-                guard let target = target(of: file.path) else { continue }
+                guard let target = Git.Path(rawValue: file.path).flatMap({ target(of: $0) }) else { continue }
                 upstream.targets.insert(target)
                 upstream.imports[target, default: []].formUnion(walker.imports.map(\.module))
             }
@@ -54,8 +55,8 @@
 
         package static let folders = ["Sources", "Source", "src", "srcs"]
 
-        static func target(of path: Swift.String) -> Swift.String? {
-            let components = path.split(separator: "/")
+        static func target(of path: Git.Path) -> Swift.String? {
+            let components = path.description.split(separator: "/")
             guard components.count > 2, folders.contains(Swift.String(components[0])) else { return nil }
             return Swift.String(components[1])
         }

@@ -1,4 +1,6 @@
 #if Command
+    import Git
+
     extension Rule.Source.Repair {
         package struct Transaction: Sendable {
             package init() {}
@@ -88,8 +90,12 @@
             journal: inout [(files: Rule.Source.Repair.Disk, operation: Rule.Source.Repair.Operation)]
         ) -> Result<Void, Rule::Rule.Source.Reason> {
             let expected = operation.expected
+            func escape(_ text: Swift.String) -> Result<Void, Rule::Rule.Source.Reason> {
+                .failure(.init(code: "path-escape", detail: text))
+            }
             switch operation.edit {
             case .rewrite(let path, let replacement):
+                guard let tracked = Git.Path(rawValue: path) else { return escape(path) }
                 switch files.read(path) {
                 case .failure(let reason): return .failure(reason)
 
@@ -105,7 +111,7 @@
                             (
                                 files,
                                 .rewrite(
-                                    path: path,
+                                    path: tracked,
                                     expected: digest(replacement),
                                     replacement: original
                                 )
@@ -116,6 +122,7 @@
                 }
 
             case .create(let path, let contents):
+                guard let tracked = Git.Path(rawValue: path) else { return escape(path) }
                 guard !files.exists(path) else {
                     return .failure(.init(code: "create-collision", detail: path))
                 }
@@ -123,7 +130,7 @@
                 case .failure(let reason): return .failure(reason)
 
                 case .success:
-                    journal.append((files, .delete(path: path, expected: digest(contents))))
+                    journal.append((files, .delete(path: tracked, expected: digest(contents))))
                     return .success(())
                 }
 
@@ -148,6 +155,7 @@
                 }
 
             case .delete(let path):
+                guard let tracked = Git.Path(rawValue: path) else { return escape(path) }
                 switch files.read(path) {
                 case .failure(let reason): return .failure(reason)
 
@@ -159,7 +167,7 @@
                     case .failure(let reason): return .failure(reason)
 
                     case .success:
-                        journal.append((files, .create(path: path, contents: contents)))
+                        journal.append((files, .create(path: tracked, contents: contents)))
                         return .success(())
                     }
                 }

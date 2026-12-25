@@ -1,4 +1,5 @@
 #if Command
+    package import Package
     internal import Rule
 
     extension Rule.Composition.Workspace {
@@ -6,13 +7,13 @@
             package let name: Swift.String
             package let container: Swift.String
             package let identifier: Swift.String
-            package let product: Swift.String
+            package let product: Package::Package.Product.Name
 
-            package init(name: Swift.String, container: Swift.String, identifier: Swift.String? = nil, product: Swift.String? = nil) {
+            package init(name: Swift.String, container: Swift.String, identifier: Swift.String? = nil, product: Package::Package.Product.Name? = nil) {
                 self.name = name
                 self.container = container
                 self.identifier = identifier ?? name
-                self.product = product ?? name
+                self.product = product ?? .init(_unchecked: name)
             }
         }
     }
@@ -24,7 +25,7 @@
                 \(pad)<BuildableReference
                 \(pad)   BuildableIdentifier = "primary"
                 \(pad)   BlueprintIdentifier = "\(identifier)"
-                \(pad)   BuildableName = "\(product)"
+                \(pad)   BuildableName = "\(product.underlying)"
                 \(pad)   BlueprintName = "\(name)"
                 \(pad)   ReferencedContainer = "container:\(container)">
                 \(pad)</BuildableReference>

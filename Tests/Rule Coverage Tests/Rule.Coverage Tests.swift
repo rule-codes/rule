@@ -1,4 +1,5 @@
 #if Command
+    import Git
     import JSON
     import Rule
     import Rule_Coverage

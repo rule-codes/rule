@@ -1,4 +1,5 @@
 #if Command
+    package import Git
     import Product_Macro
     package import Rule
 
@@ -6,7 +7,7 @@
         @Memberwise
         package struct Test: Hashable, Sendable {
             package let name: Swift.String
-            package let file: Swift.String
+            package let file: Git::Git.Path
             package let line: Swift.Int
             package let uses: Swift.Set<Swift.String>
             @Default([])

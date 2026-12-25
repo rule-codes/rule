@@ -1,5 +1,6 @@
 #if Command
     package import File_System
+    internal import Path
     internal import Package_Manager
     package import Package_Manager_Model
     package import Rule
@@ -444,11 +445,9 @@
             }
         }
 
-        package static func link(at link: Swift.String, to target: Swift.String) throws(Rule.Error) {
-            let from = try path(link)
-            let destination = try path(target)
+        package static func link(at link: File.Path, to target: File.Path) throws(Rule.Error) {
             do throws(File.System.Link.Symbolic.Error) {
-                try File.System.Link.Symbolic.create(at: from, pointingTo: destination)
+                try File.System.Link.Symbolic.create(at: link, pointingTo: target)
             } catch {
                 throw .filesystem("cannot link \(link) to \(target): \(error)")
             }

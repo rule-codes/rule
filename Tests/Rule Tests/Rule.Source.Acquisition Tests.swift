@@ -48,7 +48,7 @@
     func `the pinned toolchain tool is taken where it is, through its links, when its digest matches`() async throws {
         let toolchain = Toolchain(tool: "swift-format", contents: "pinned")
         let tool = Fixture.join(toolchain.bin, "swift-format")
-        let digest = try Rule.Source.Application.digest(file: tool)
+        let digest = try Rule.Source.Application.digest(file: "\(tool)")
         let tools = try File.Directory(validating: Fixture.join(toolchain.root, "tools"))
 
         let acquired = try await Rule.Source.Acquisition(
@@ -66,7 +66,7 @@
     func `a toolchain tool with another digest is refused, naming what is pinned`() async throws {
         let toolchain = Toolchain(tool: "swift-format", contents: "another build")
         let actual = try Rule.Source.Application.digest(
-            file: Fixture.join(toolchain.bin, "swift-format")
+            file: File.Path(Fixture.join(toolchain.bin, "swift-format"))
         )
         let pinned = Rule.Source.Profile.Digest(Swift.String(repeating: "a", count: 64))
         let tools = try File.Directory(validating: Fixture.join(toolchain.root, "tools"))
@@ -89,7 +89,7 @@
         let first = Toolchain(tool: "swift-format", contents: "first on the path")
         let second = Toolchain(tool: "swift-format", contents: "pinned")
         let digest = try Rule.Source.Application.digest(
-            file: Fixture.join(second.bin, "swift-format")
+            file: File.Path(Fixture.join(second.bin, "swift-format"))
         )
         let tools = try File.Directory(validating: Fixture.join(first.root, "tools"))
 
@@ -129,7 +129,7 @@
     func `an Xcode application is refused for a toolchain tool`() async throws {
         let toolchain = Toolchain(tool: "swift-format", contents: "pinned")
         let digest = try Rule.Source.Application.digest(
-            file: Fixture.join(toolchain.bin, "swift-format")
+            file: File.Path(Fixture.join(toolchain.bin, "swift-format"))
         )
         let tools = try File.Directory(validating: Fixture.join(toolchain.root, "tools"))
 
@@ -167,7 +167,7 @@
         let command = Rule.Source.Acquisition.unarchive(
             "/work/archive.zip",
             member: "swiftlint",
-            into: "/work/contents"
+            into: File.Directory("/work/contents")
         )
         #if os(macOS)
             #expect(command.executable == "/usr/bin/ditto")
@@ -186,7 +186,7 @@
             #expect(Fixture.makeDirectory(folder))
             #expect(Fixture.createFile(Fixture.join(folder, "swift-format"), contents: Swift.Array(contents.utf8)))
         }
-        let digest = try Rule.Source.Application.digest(file: Fixture.join(root, "Xcode-b.app/Contents/bin/swift-format"))
+        let digest = try Rule.Source.Application.digest(file: "\(Fixture.join(root, "Xcode-b.app/Contents/bin/swift-format"))")
         let pinned = Rule.Source.Policy.Asset(
             name: "swift-format",
             digest: digest,
@@ -197,8 +197,8 @@
         }
         let tools = try File.Directory(validating: Fixture.join(root, "tools"))
         let acquisition = Rule.Source.Acquisition(process: listing)
-        #expect(try await acquisition.application(for: pinned, given: nil, in: root, under: tools) == Fixture.join(root, "Xcode-b.app"))
-        #expect(try await acquisition.application(for: pinned, given: "/Applications/Named.app", in: root, under: tools) == "/Applications/Named.app")
+        #expect(try await acquisition.application(for: pinned, given: nil, in: try File.Directory(validating: root), under: tools) == Fixture.join(root, "Xcode-b.app"))
+        #expect(try await acquisition.application(for: pinned, given: "/Applications/Named.app", in: try File.Directory(validating: root), under: tools) == "/Applications/Named.app")
         Fixture.discard(root)
     }
 #endif

@@ -52,8 +52,8 @@
 
         @Test func `the sweep's README check reads the interface read at the same head`() {
             let check = ["rule", "codes", "readme", "--repository", "stack/a", "--check", "--json"]
-            #expect(Rule.Sweep.Reports.readme(rule: "rule", repository: "stack/a", interface: "/w/a.json") == check + ["--interface", "/w/a.json"])
-            #expect(Rule.Sweep.Reports.readme(rule: "rule", repository: "stack/a", interface: nil) == check)
+            #expect(Rule.Sweep.Reports.readme(rule: "rule", repository: .init(owner: "stack", name: "a"), interface: "/w/a.json") == check + ["--interface", "/w/a.json"])
+            #expect(Rule.Sweep.Reports.readme(rule: "rule", repository: .init(owner: "stack", name: "a"), interface: nil) == check)
         }
 
         func readme(_ output: Swift.String, status: Swift.Int = 1) -> Sweep::Sweep.Readme {

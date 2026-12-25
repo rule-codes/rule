@@ -1,4 +1,5 @@
 #if Command
+    internal import Path
     internal import Cardinal
     internal import File_System
     public import Lint
@@ -14,10 +15,8 @@
         public static let `file name nested path` = Lint.Rule(
             .`file name nested path`,
             repair: { source in
-                let path = source.path.portable
-                let filename = path.split(separator: "/").last.map(Swift::String.init) ?? path
                 if structureIsEntryPointFile(source) { return .unchanged }
-                guard let mismatch = structureFileNameNestedPathMismatch(basename: filename, tree: source.tree) else {
+                guard let mismatch = structureFileNameNestedPathMismatch(of: source.path, tree: source.tree) else {
                     return .unchanged
                 }
                 guard structurePathNamesFile(mismatch.dottedPath) else { return .unchanged }
@@ -39,7 +38,7 @@
             }
             if structureIsEntryPointFile(source) { return [] }
             let filename = path.lastIndex(of: "/").map { Swift::String(path[path.index(after: $0)...]) } ?? path
-            guard let mismatch = structureFileNameNestedPathMismatch(basename: filename, tree: source.tree) else { return [] }
+            guard let mismatch = structureFileNameNestedPathMismatch(of: source.address, tree: source.tree) else { return [] }
             return [
                 Lint.Rule.Site(
                     at: mismatch.position,
@@ -51,9 +50,11 @@
     }
 
     internal func structureFileNameNestedPathMismatch(
-        basename filename: Swift::String,
+        of file: Path::Path,
         tree: SourceFileSyntax
     ) -> (dottedPath: Swift::String, position: AbsolutePosition)? {
+        let path = file.portable
+        let filename = path.split(separator: "/").last.map(Swift::String.init) ?? path
         guard filename.hasSuffix(".swift") else { return nil }
         let basename = structureBareName(Swift::String(filename.dropLast(".swift".count)))
 
@@ -300,14 +301,15 @@
             default: .error
         ) { source in
             let path = source.file.name.id
-            guard let refusal = windowsPathNameRefusal(path) else { return [] }
+            guard let refusal = windowsPathNameRefusal(source.address) else { return [] }
             return [
                 Lint.Rule.Site(at: AbsolutePosition(utf8Offset: 0), case: "refused", ["path": path, "refusal": "\(refusal)"])
             ]
         }
     }
 
-    internal func windowsPathNameRefusal(_ path: Swift::String) -> Swift::String? {
+    internal func windowsPathNameRefusal(_ file: Path::Path) -> Swift::String? {
+        let path = file.portable
         let components = path.split(separator: "/", omittingEmptySubsequences: true)
         guard let root = components.firstIndex(where: { $0 == "Sources" || $0 == "Tests" }) else { return nil }
         for component in components[root...] {
@@ -321,7 +323,7 @@
             .`empty source file`,
             default: .error,
             repair: { source in
-                guard structureEmptySourceFileApplies(source.file.name.id), structureIsEmptySource(source.tree),
+                guard structureEmptySourceFileApplies(source.address), structureIsEmptySource(source.tree),
                     structureEmptySourceFileDeletable(source)
                 else {
                     return .unchanged
@@ -329,7 +331,7 @@
                 return .edits([.delete(path: source.path)])
             }
         ) { source in
-            guard structureEmptySourceFileApplies(source.file.name.id), structureIsEmptySource(source.tree) else { return [] }
+            guard structureEmptySourceFileApplies(source.address), structureIsEmptySource(source.tree) else { return [] }
             return [Lint.Rule.Site(at: AbsolutePosition(utf8Offset: 0))]
         }
     }
@@ -352,8 +354,9 @@
         return !(manifest.contains("sources:") && manifest.contains(Swift::String(filename)))
     }
 
-    internal func structureEmptySourceFileApplies(_ path: Swift::String) -> Swift::Bool {
-        path.hasSuffix(".swift")
+    internal func structureEmptySourceFileApplies(_ file: Path::Path) -> Swift::Bool {
+        let path = file.portable
+        return path.hasSuffix(".swift")
             && (path.hasPrefix("Sources/") || path.contains("/Sources/")
                 || path.hasPrefix("Tests/") || path.contains("/Tests/"))
     }

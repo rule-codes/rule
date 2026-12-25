@@ -1,4 +1,5 @@
 #if Command
+    import Git
     package import JSON
     import Product_Macro
     package import Rule
@@ -19,8 +20,8 @@
     extension Rule.Fork.Surface.Gap {
         package func json(of subject: Rule.Fork.Oracle.Subject, in review: Rule.Fork.Review<Self> = .init()) -> JSON {
             .object([
-                ("repository", .string(subject.repository)),
-                ("revision", .string(subject.revision)),
+                ("repository", .string(subject.repository.description)),
+                ("revision", .string(subject.revision.description)),
                 ("upstream", .string(subject.upstream)),
                 ("matches", .string(subject.matches)),
                 ("tag", .string(subject.tag)),

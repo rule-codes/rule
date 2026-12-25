@@ -156,7 +156,7 @@
                 lines.validate.measurement = measured(name, checks.validate)
                 allocations += lines.allocations.json.serialize() + "\n"
                 validate += lines.validate.json.serialize() + "\n"
-                unused += Rule::Rule.Sweep.Unused.notrun(name: name, sha: head.sha, detail: detail).owned(by: head.owner).serialize() + "\n"
+                unused += Rule::Rule.Sweep.Unused.notrun(name: name, sha: Git.Object.ID(rawValue: head.sha), detail: detail).owned(by: head.owner).serialize() + "\n"
                 try Rule.Application.Compose.write(allocations, at: allocationsFile)
                 try Rule.Application.Compose.write(validate, at: validateFile)
                 try Rule.Application.Compose.write(unused, at: unusedFile)
@@ -288,7 +288,7 @@
                 found.err + missing.map { "not fetched: \($0.name): \($0.error)\n" }.joined(),
                 at: "\(places.logs)/\(name).unused.txt"
             )
-            let line = Rule::Rule.Sweep.Unused.line(name: name, sha: sha, status: found.code, output: found.out, error: found.err, missing: missing.count)
+            let line = Rule::Rule.Sweep.Unused.line(name: name, sha: Git.Object.ID(rawValue: sha), status: found.code, output: found.out, error: found.err, missing: missing.count)
             if !census.isEmpty, !run.isEmpty, Swift.String(line["state"]) != "notrun" {
                 let made = try await Rule.Application.Sweep.step(
                     [

@@ -1,4 +1,6 @@
 #if Command
+    internal import Rule_Definitions
+    internal import Path
     internal import Lint
     internal import Lint_Place
     internal import Lint_Rule_Scope
@@ -13,7 +15,7 @@
         in source: borrowing Lint.Source.Parsed,
         at positions: (SourceFileSyntax) -> [AbsolutePosition]
     ) -> [Lint.Rule.Site]? {
-        guard let target = Manifest.target(ofPath: source.file.name.id), !allocationIsMacroTarget(target, source: source) else { return nil }
+        guard let target = Manifest.target(ofPath: source.address), !allocationIsMacroTarget(target, source: source) else { return nil }
         return positions(source.tree).map { Lint.Rule.Site(at: $0) }
     }
 

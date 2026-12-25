@@ -1,4 +1,6 @@
 #if Command
+    import Git
+    internal import Path
     package import JSON
     internal import Product_Macro
     package import Rule
@@ -17,8 +19,9 @@
             var declarations: [Rule.Fork.Own.Declaration] = []
             for file in files.sorted(by: { $0.path < $1.path }) {
                 let tree = Parser.parse(source: file.text)
+                guard let path = Path::Path(checking: file.path) else { continue }
                 var walker = Rule.Fork.Own.Walker(
-                    path: file.path,
+                    path: path,
                     converter: SourceLocationConverter(fileName: file.path, tree: tree)
                 )
                 walker.walk(tree.statements)
@@ -44,7 +47,7 @@
         ) -> Swift.String {
             let lines = fork.declarations.map { "\(subject.repository): \($0.message)" }
             let count =
-                "\(subject.repository)@\(subject.revision.prefix(12)): \(fork.declarations.count) declarations "
+                "\(subject.repository)@\(subject.revision.description.prefix(12)): \(fork.declarations.count) declarations "
                 + "of its own in \(fork.lines) lines; \(subject.upstream) \(subject.matches): "
                 + "\(upstream.declarations.count) declarations in \(upstream.lines) lines"
             return (lines + [count]).joined(separator: "\n")
@@ -56,8 +59,8 @@
             of subject: Rule.Fork.Oracle.Subject
         ) -> JSON {
             .object([
-                ("repository", .string(subject.repository)),
-                ("revision", .string(subject.revision)),
+                ("repository", .string(subject.repository.description)),
+                ("revision", .string(subject.revision.description)),
                 ("upstream", .string(subject.upstream)),
                 ("matches", .string(subject.matches)),
                 ("declarations", .number(fork.declarations.count)),

@@ -1,4 +1,5 @@
 #if Command && !os(Windows)
+    import Path
     import Rule
     import Rule_Composition
     import Rule_Fork

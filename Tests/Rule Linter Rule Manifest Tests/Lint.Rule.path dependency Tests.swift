@@ -1,6 +1,7 @@
 #if Command
     import Lint
     import Lint_Place
+    import Path
     import Lint_Rule_Test_Support
     import Testing
 
@@ -264,7 +265,7 @@
             manifest: Swift::String,
             parent: Swift::String
         ) {
-            #expect(manifestParentManifestPath(manifest) == parent, "\(manifest)")
+            #expect(manifestParentManifestPath(Path::Path(stringLiteral: manifest)) == parent, "\(manifest)")
         }
 
         @Test

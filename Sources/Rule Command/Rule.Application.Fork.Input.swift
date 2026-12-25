@@ -2,6 +2,7 @@
     package import Command
     import Console
     import File_System
+    import Git
     import JSON
     import Process
     import Product_Macro
@@ -159,7 +160,7 @@
                 print("rule codes fork input: \(subject.repository) holds no \(Rule::Rule.Fork.Input.folder)/main.swift, so nothing was compared")
                 return false
             }
-            let work = try Rule.Application.Fork.work(self.work, tool: "input", for: subject.repository)
+            let work = try Rule.Application.Fork.work(self.work, tool: "input", for: subject.repository.description)
             let name = Rule.Application.Fork.Eval.name(of: subject.upstream)
             try await Rule.Application.Compose.blocking { () throws(Rule::Rule.Error) in
                 try Rule.Application.Compose.make("\(work)/upstream")
@@ -186,7 +187,7 @@
             if !output.isEmpty { try Rule.Application.Compose.write(lines.joined(), at: output) }
             let differing = Swift.Set(found.flatMap(\.numbers)).count
             print(
-                "rule codes fork input: \(subject.repository)@\(subject.revision.prefix(12)) beside \(subject.upstream) \(subject.matches): "
+                "rule codes fork input: \(subject.repository)@\(subject.revision.description.prefix(12)) beside \(subject.upstream) \(subject.matches): "
                     + "inputs \(from) to \(from + count - 1) of seed \(seed), \(sides.fork.operations.count) operations, \(differing) inputs differ, "
                     + "\(review.accepted.count) accepted causes, \(review.unlisted.count) gaps, \(review.stale.count) listed without an input, in "
                     + "\((ready - started).components.seconds) s to build and \((Swift.ContinuousClock.now - ready).components.seconds) s to run"

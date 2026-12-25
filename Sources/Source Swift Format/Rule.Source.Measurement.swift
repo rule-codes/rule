@@ -232,21 +232,22 @@
                 findings.contains(where: { $0.diagnostic.identifier == "AvoidRetroactiveConformances" })
             else { return self }
             var trees: [Swift.String: SourceFileSyntax] = [:]
-            func tree(_ path: Swift.String) -> SourceFileSyntax? {
-                if let cached = trees[path] { return cached }
-                guard let source = text(path) else { return nil }
+            func tree(_ path: Path::Path) -> SourceFileSyntax? {
+                let name = path.description
+                if let cached = trees[name] { return cached }
+                guard let source = text(name) else { return nil }
                 let parsed = Parser.parse(source: source)
-                trees[path] = parsed
+                trees[name] = parsed
                 return parsed
             }
             let protocols = SourceRetroactiveProtocols(viewMode: .sourceAccurate)
-            for file in files { if let parsed = tree(file) { protocols.walk(parsed) } }
+            for file in files { if let parsed = Path::Path(checking: file).flatMap(tree) { protocols.walk(parsed) } }
 
             let kept = findings.filter { finding in
                 guard finding.diagnostic.identifier == "AvoidRetroactiveConformances",
-                    let file = finding.diagnostic.location.file.path?.string, let parsed = tree(file)
+                    let file = finding.diagnostic.location.file.path, let parsed = tree(file)
                 else { return true }
-                let converter = SourceLocationConverter(fileName: file, tree: parsed)
+                let converter = SourceLocationConverter(fileName: file.description, tree: parsed)
                 let line = Swift.Int(finding.diagnostic.location.line.underlying)
                 let finder = SourceRetroactiveExtension(converter: converter, line: line)
                 finder.walk(parsed)
@@ -256,7 +257,7 @@
             guard kept.count != findings.count else { return self }
             let reported = Swift.Set(
                 (kept + suppressions).compactMap { finding in
-                    finding.diagnostic.location.file.path.map { Self.key(finding.rule, $0.string) }
+                    finding.diagnostic.location.file.path.map { Self.key(finding.rule, $0) }
                 }
             )
             return Self(
@@ -266,14 +267,14 @@
                 files: files,
                 observations: observations,
                 suppressions: suppressions,
-                repairs: repairs.filter { reported.contains(Self.key($0.rule, $0.file)) },
+                repairs: repairs.filter { evidence in Path::Path(checking: evidence.file).map { reported.contains(Self.key(evidence.rule, $0)) } ?? false },
                 controls: controls,
                 verdict: kept.isEmpty ? .clean : .findings(kept)
             )
         }
 
-        private static func key(_ rule: Rule.Source.Check.ID, _ file: Swift.String) -> Swift.String {
-            rule.engine.token + "\u{0}" + rule.token + "\u{0}" + file
+        private static func key(_ rule: Rule.Source.Check.ID, _ file: Path::Path) -> Swift.String {
+            rule.engine.token + "\u{0}" + rule.token + "\u{0}" + file.description
         }
     }
 

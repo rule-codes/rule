@@ -144,7 +144,7 @@
             }
             try Rule.Application.Allocations.create("\(build)/conformances")
             let scratch = try Self.absolute("\(build)/conformances")
-            let products = targets.map(\.library.product)
+            let products = targets.map { "\($0.library.product)" }
             let modules = targets.map(\.module)
             answers = try await Self.ask(questions, dependency: root, products: products, modules: modules, probe: "\(scratch)/probe")
 

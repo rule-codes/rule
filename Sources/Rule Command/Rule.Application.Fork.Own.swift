@@ -99,7 +99,7 @@
     extension Rule.Application.Fork.Own {
         private func measure(_ directory: Swift.String) async throws(Rule::Rule.Error) -> Swift.String {
             let (subject, checkout) = try await Rule.Application.Fork.subject(of: directory, inventory: inventory)
-            let work = try Rule.Application.Fork.work(self.work, tool: "own", for: subject.repository)
+            let work = try Rule.Application.Fork.work(self.work, tool: "own", for: subject.repository.description)
             let clone = "\(work)/upstream"
             let json = self.json
             return try await Rule.Application.Compose.blocking { () throws(Rule::Rule.Error) in

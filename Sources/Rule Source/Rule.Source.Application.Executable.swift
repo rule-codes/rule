@@ -74,8 +74,11 @@
                 swiftLint = .init(origin: .published(asset: asset.name), digest: asset.digest)
 
             case .local(let executable):
+                guard let path = File.Path(checking: executable) else {
+                    throw .configuration("invalid local source tool path")
+                }
                 let snapshot = try acquisition.snapshot(
-                    executable: executable,
+                    executable: path,
                     name: "swiftlint",
                     into: tools
                 )
@@ -89,8 +92,11 @@
                 throw .configuration("the source policy pins no linter runner; the rule executable is the runner")
 
             case .local(let executable):
+                guard let path = File.Path(checking: executable) else {
+                    throw .configuration("invalid local source tool path")
+                }
                 let snapshot = try acquisition.snapshot(
-                    executable: executable,
+                    executable: path,
                     name: Executable.runner,
                     into: tools
                 )
@@ -131,7 +137,7 @@
                     profile: linter.description,
                     bundle: bundle,
                     linterExecutable: linterExecutable,
-                    directory: directory.description,
+                    directory: directory,
                     environment: Self.runtime(swiftFormat: swiftFormatExecutable),
                     process: process
                 )
@@ -168,14 +174,14 @@
             profile: Swift.String,
             bundle: Rule.Source.Bundle,
             linterExecutable: Swift.String,
-            directory: Swift.String,
+            directory: File.Directory,
             environment: [Swift.String: Swift.String] = [:],
             process: Rule::Rule.Source.Engine.Process
         ) async throws(Rule.Error) {
             let result = await process.run(
                 linterExecutable,
-                ["--profile", profile, directory],
-                directory,
+                ["--profile", profile, directory.description],
+                directory.description,
                 ["SWIFT_LINTER_BUNDLE": bundle.token].merging(environment, uniquingKeysWith: { bundle, _ in bundle })
             )
             guard result.status == 0 else {
@@ -236,24 +242,19 @@
         }
 
         static func digest(
-            file path: Swift.String
+            file path: File.Path
         ) throws(Rule.Error)
             -> Rule::Rule.Source.Profile.Digest
         {
-            let file: File.Path
-            do throws(File.Path.Error) { file = try File.Path(path) } catch { return try Self.hash(file: path) }
-            return try Rule.Source.Digests.shared.digest(of: file) { () throws(Rule.Error) in try Self.hash(file: path) }
+            try Rule.Source.Digests.shared.digest(of: path) { () throws(Rule.Error) in try Self.hash(file: path) }
         }
 
         static func hash(
-            file path: Swift.String
+            file path: File.Path
         ) throws(Rule.Error)
             -> Rule::Rule.Source.Profile.Digest
         {
-            let file: File
-            do throws(File.Path.Error) { file = File(try .init(path)) } catch {
-                throw .configuration("invalid tool path \(path)")
-            }
+            let file = File(path)
             let bytes: [Byte]
             do throws(Either<File.System.Read.Full.Error, Never>) {
                 bytes = try File.System.Read.Full.read(from: file.path) { span in
@@ -267,7 +268,7 @@
         }
 
         static func matches(
-            file path: Swift.String,
+            file path: File.Path,
             digest expected: Rule::Rule.Source.Profile.Digest
         ) -> Swift.Bool {
             do throws(Rule.Error) { return try Self.digest(file: path) == expected } catch {

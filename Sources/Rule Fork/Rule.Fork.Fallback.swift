@@ -1,4 +1,5 @@
 #if Command
+    import Git
     package import JSON
     package import Rule
 
@@ -21,8 +22,8 @@
 
         package func json(of subject: Rule.Fork.Oracle.Subject) -> JSON {
             .object([
-                ("repository", .string(subject.repository)),
-                ("revision", .string(subject.revision)),
+                ("repository", .string(subject.repository.description)),
+                ("revision", .string(subject.revision.description)),
                 ("upstream", .string(subject.upstream)),
                 ("matches", .string(subject.matches)),
                 ("tag", .string(subject.tag)),

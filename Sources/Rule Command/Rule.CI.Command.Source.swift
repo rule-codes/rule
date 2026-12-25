@@ -3,6 +3,7 @@
     import Console
     import Environment
     import File_System
+    import Git
     import JSON
     import Process
     import Product_Macro
@@ -291,9 +292,12 @@
             let bundle = try Rule.Source.Application.bundle(
                 Rule.Repository.Coordinate.bundle(kind: standing.kind)
             )
+            guard let commit = Git.Object.ID(rawValue: revision) else {
+                throw .configuration("source package revision \(revision) is not a commit")
+            }
             let subject = try Rule.Source.Workspace.subject(
                 repository: slug,
-                revision: revision,
+                revision: commit,
                 root: root
             )
             let application = Rule.Source.Application(standing: standing)

@@ -1,4 +1,5 @@
 #if Command
+    internal import Path
     public import Lint
     public import Lint_Place
     internal import Lint_Rule_Scope
@@ -7,7 +8,7 @@
 
     extension Lint.Rule {
         public static let `isolation assumption` = Lint.Rule(.`isolation assumption`, suppression: .next) { source in
-            guard concurrencyIsSourceFile(source.file.name.id) else { return [] }
+            guard concurrencyIsSourceFile(source.address) else { return [] }
             var findings: [(position: AbsolutePosition, isImport: Swift::Bool)] = []
             Lint.Syntax.walk(in: source.tree) { node in
                 if let node = node.as(ImportDeclSyntax.self) {

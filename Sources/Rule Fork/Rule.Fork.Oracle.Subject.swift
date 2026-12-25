@@ -1,17 +1,18 @@
 #if Command
-    internal import Rule
+    package import Git
+    package import Rule
 
     extension Rule.Fork.Oracle {
         package struct Subject: Swift.Sendable, Swift.Hashable {
-            package var repository: Swift.String
-            package var revision: Swift.String
+            package var repository: Rule::Rule.Repository.Slug
+            package var revision: Git::Git.Object.ID
             package var upstream: Swift.String
             package var matches: Swift.String
             package var tag: Swift.String
 
             package init(
-                repository: Swift.String,
-                revision: Swift.String,
+                repository: Rule::Rule.Repository.Slug,
+                revision: Git::Git.Object.ID,
                 upstream: Swift.String,
                 matches: Swift.String,
                 tag: Swift.String? = nil

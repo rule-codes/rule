@@ -122,7 +122,7 @@
                 case .tests: tests.append(upstream)
                 }
             }
-            var kept = noticed.filter { Closure.kept[$0.upstream.repository.lowercased()] != nil && fork($0.upstream) == nil }
+            var kept = noticed.filter { Closure.kept[$0.upstream.repository.description.lowercased()] != nil && fork($0.upstream) == nil }
             noticed.removeAll { entry in kept.contains { $0.upstream == entry.upstream } }
             while true {
                 let brought = kept.reduce(into: Swift.Set<Closure.Upstream>()) { $0.formUnion(originals($1.upstream)) }
@@ -167,7 +167,7 @@
         ) -> (index: Swift.Int, brought: Closure.Upstream)? {
             for (index, upstream) in tests.enumerated() where Closure.reason(upstream) == nil {
                 let met = originals(upstream).intersection(taken)
-                if let brought = met.min(by: { $0.repository < $1.repository }) { return (index, brought) }
+                if let brought = met.min(by: { $0.repository.description < $1.repository.description }) { return (index, brought) }
             }
             return nil
         }

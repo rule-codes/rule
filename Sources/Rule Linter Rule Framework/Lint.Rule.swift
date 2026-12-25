@@ -1,4 +1,5 @@
 #if Command
+    internal import Path
     public import Lint
     public import Lint_Place
     internal import Lint_Rule_Scope
@@ -119,7 +120,7 @@
 
     extension Lint.Rule {
         public static let `xcuitest reference` = Lint.Rule(.`xcuitest reference`) { source in
-            guard frameworkXCUITestIsUITestTarget(source.file.name.id) else { return [] }
+            guard frameworkXCUITestIsUITestTarget(source.address) else { return [] }
             var sites: [Lint.Rule.Site] = []
             for node in Lint.Syntax.collect(
                 ImportDeclSyntax.self,
@@ -142,7 +143,8 @@
         "XCUIApplication", "XCUIElement", "XCUIElementQuery",
     ]
 
-    private func frameworkXCUITestIsUITestTarget(_ filePath: Swift::String) -> Swift::Bool {
+    private func frameworkXCUITestIsUITestTarget(_ file: Path::Path) -> Swift::Bool {
+        let filePath = file.portable
         let components = filePath.split(whereSeparator: { $0 == "/" || $0 == "\\" })
         guard let tests = components.lastIndex(of: "Tests") else { return false }
         let target = components.index(after: tests)

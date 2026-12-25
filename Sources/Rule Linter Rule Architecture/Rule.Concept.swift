@@ -1,4 +1,5 @@
 #if Command
+    package import Path
     public import Cardinal
     internal import Lint
     internal import Lint_Place
@@ -122,16 +123,17 @@
 
         package static let leaves: [Swift::String] = [" SQL", " Schema", " Command", " CLI", " MCP", " Integration"]
 
-        package static func isLeaf(_ filePath: Swift::String) -> Swift::Bool {
-            guard let target = target(of: filePath) else { return true }
+        package static func isLeaf(_ file: Path::Path) -> Swift::Bool {
+            guard let target = target(of: file) else { return true }
             return Self.leaves.contains { target.hasSuffix($0) }
         }
 
-        package static func isWords(_ filePath: Swift::String) -> Swift::Bool {
-            target(of: filePath)?.hasSuffix(" Words") == true
+        package static func isWords(_ file: Path::Path) -> Swift::Bool {
+            target(of: file)?.hasSuffix(" Words") == true
         }
 
-        package static func target(of filePath: Swift::String) -> Swift::String? {
+        package static func target(of file: Path::Path) -> Swift::String? {
+            let filePath = file.portable
             let directories = filePath.split(separator: "/", omittingEmptySubsequences: true).dropLast()
             guard let anchor = directories.lastIndex(of: "Sources"), anchor + 1 < directories.endIndex else { return nil }
             guard !directories.contains("Tests") else { return nil }

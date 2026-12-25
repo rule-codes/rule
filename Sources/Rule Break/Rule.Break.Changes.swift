@@ -1,4 +1,5 @@
 #if Command
+    package import Git
     internal import Rule
 
     extension Rule.Break {
@@ -26,9 +27,9 @@
             self.init(lines: lines, whole: Swift.Set(untracked))
         }
 
-        package func holds(_ file: Swift.String, _ first: Swift.Int, through last: Swift.Int) -> Swift.Bool {
-            if whole.contains(file) { return true }
-            guard let changed = lines[file], first <= last else { return false }
+        package func holds(_ file: Git::Git.Path, _ first: Swift.Int, through last: Swift.Int) -> Swift.Bool {
+            if whole.contains(file.description) { return true }
+            guard let changed = lines[file.description], first <= last else { return false }
             return (first...last).contains { changed.contains($0) }
         }
     }

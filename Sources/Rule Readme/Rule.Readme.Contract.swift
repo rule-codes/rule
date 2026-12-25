@@ -36,7 +36,7 @@
                         return Contract.Operation(
                             name: requirement.name,
                             method: route?.method,
-                            path: route.map { $0.path(naming: requirement.parameters) }
+                            path: route.map { .init($0.path(naming: requirement.parameters)) }
                         )
                     }
                 )

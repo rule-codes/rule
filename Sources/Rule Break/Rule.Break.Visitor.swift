@@ -1,4 +1,5 @@
 #if Command
+    internal import Git
     internal import Rule
     internal import Rule_Reason
     internal import Rule_Coverage
@@ -6,13 +7,13 @@
 
     extension Rule.Break {
         final class Visitor: SyntaxVisitor {
-            let file: Swift.String
+            let file: Git::Git.Path
             let converter: SourceLocationConverter
             let uses: Rule.Break.Uses
             var breaks: [Rule.Break] = []
             var seen: [Swift.String: Swift.Int] = [:]
 
-            init(file: Swift.String, converter: SourceLocationConverter, uses: Rule.Break.Uses) {
+            init(file: Git::Git.Path, converter: SourceLocationConverter, uses: Rule.Break.Uses) {
                 self.file = file
                 self.uses = uses
                 self.converter = converter
@@ -273,7 +274,7 @@
             let declaration = Rule.Break.Declaration(holding: node)
             if let names = declaration?.names, names.contains(where: Self.texts.contains) { return }
             if Rule.Break.Declaration.isSize(around: node, in: uses) { return }
-            let held = [file, declaration?.path.joined(separator: ".") ?? "", declaration?.tokens ?? "", kind.spelled, change]
+            let held = [file.description, declaration?.path.joined(separator: ".") ?? "", declaration?.tokens ?? "", kind.spelled, change]
                 .joined(separator: "\n")
             let ordinal = seen[held, default: 0]
             seen[held] = ordinal + 1
@@ -285,7 +286,7 @@
                     last: converter.location(for: node.endPositionBeforeTrailingTrivia).line,
                     change: change,
                     isPublic: declaration?.isPublic ?? false,
-                    place: .init([file, declaration?.title ?? "", kind.spelled], code: [held, "\(ordinal)"]),
+                    place: .init([file.description, declaration?.title ?? "", kind.spelled], code: [held, "\(ordinal)"]),
                     span: Self.span(node),
                     pieces: pieces
                 )

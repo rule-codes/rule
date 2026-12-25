@@ -100,7 +100,7 @@
             let stated = noticed
             let inventory = try await Rule.Inventory.obtain(self.inventory)
             let forks = Rule::Rule.Fork.Closure.forks(in: inventory)
-            let work = try Rule.Application.Fork.work(self.work, tool: "closure", for: upstream.repository)
+            let work = try Rule.Application.Fork.work(self.work, tool: "closure", for: upstream.repository.description)
             let closure = try await Rule.Application.Compose.blocking { () throws(Rule::Rule.Error) in
                 guard let root = Self.package(upstream, in: work) else {
                     throw .repository("cannot clone \(upstream.address) and read its Package.swift")

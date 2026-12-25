@@ -1,11 +1,12 @@
 #if Command
+    import NIST_FIPS_180_4
     import Rule
     import Rule_Required
     import Testing
 
     @Suite struct `Rule.Required.Body Tests` {
         static func digests(_ text: Swift.String) -> [Swift.String?] {
-            Rule.Required.spans(in: text).map { $0.body?.digest }
+            Rule.Required.spans(in: text).map { $0.body?.digest.hex }
         }
 
         static let written = """

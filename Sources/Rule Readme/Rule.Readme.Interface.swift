@@ -1,4 +1,5 @@
 #if Command
+    package import Git
     import JSON
     import Product_Macro
     package import Rule
@@ -6,7 +7,7 @@
     extension Rule.Readme {
         @Memberwise
         package struct Interface: Sendable, Hashable {
-            package let sha: Swift.String
+            package let sha: Git::Git.Object.ID?
             package let modules: [Module]
         }
     }
@@ -21,7 +22,7 @@
             }
             if let modules = document["modules"].array {
                 self.init(
-                    sha: Swift.String(document["sha"] as JSON?) ?? "",
+                    sha: Git::Git.Object.ID(rawValue: Swift.String(document["sha"] as JSON?) ?? ""),
                     modules: modules.map { module in
                         Module(
                             name: Swift.String(module["module"] as JSON?) ?? "",
@@ -42,7 +43,7 @@
                 grouped[module, default: []].append(Self.symbol(symbol))
             }
             self.init(
-                sha: Swift.String(document["head"] as JSON?) ?? "",
+                sha: Git::Git.Object.ID(rawValue: Swift.String(document["head"] as JSON?) ?? ""),
                 modules: names.map { name in Module(name: name, symbols: grouped[name] ?? []) }
             )
         }
@@ -51,7 +52,7 @@
             Symbol(kind: Swift.String(record["kind"] as JSON?) ?? "", name: Swift.String(record["name"] as JSON?) ?? "")
         }
 
-        package static func location(of repository: Swift.String) -> Swift.String {
+        package static func location(of repository: Rule.Repository.Slug) -> Swift.String {
             "https://rule.codes/packages/\(repository)/interface.json"
         }
     }

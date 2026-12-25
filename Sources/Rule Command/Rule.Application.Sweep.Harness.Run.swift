@@ -306,7 +306,7 @@
                 )
                 let line = verdict.line(
                     name: name,
-                    sha: heads[name]?.sha ?? "",
+                    sha: heads[name].flatMap { Git.Object.ID(rawValue: $0.sha) },
                     tool: command.tool,
                     part: plan.id,
                     before: before,

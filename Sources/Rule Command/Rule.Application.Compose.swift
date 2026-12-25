@@ -913,11 +913,11 @@
             wait "$p"
             """
 
-        static func sha(of member: Rule::Rule.Composition.Member) -> Swift.String {
+        static func sha(of member: Rule::Rule.Composition.Member) -> Git::Git.Object.ID? {
             do throws(Git.Client.Error) {
-                return try Git.Client().head(at: member.checkout.path).description
+                return try Git.Client().head(at: member.checkout.path)
             } catch {
-                return ""
+                return nil
             }
         }
 

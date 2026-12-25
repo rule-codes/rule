@@ -1,4 +1,5 @@
 #if Command
+    internal import Git
     internal import File_System
     internal import Product_Macro
     package import Rule
@@ -20,7 +21,7 @@
             if let last = settings.document.groups.last, !only.isEmpty {
                 return [.init(name: last.name, locations: try packages(only, root: root))]
             }
-            let omitted = Swift.Set(settings.document.omitted.map(\.path))
+            let omitted = Swift.Set(settings.document.omitted.map(\.path.rawValue))
             var groups: [Self] = []
             for group in settings.document.groups {
                 var walked: [Swift.String] = []

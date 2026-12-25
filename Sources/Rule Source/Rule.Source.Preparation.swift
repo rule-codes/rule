@@ -4,11 +4,12 @@
     import Product_Macro
     package import Rule
     package import Source_Profile
+    package import Version
 
     extension Rule.Source {
         @Memberwise
         package struct Preparation: Sendable {
-            package let policyRevision: Swift.String
+            package let policyRevision: Version.Opaque
             package let binding: Binding
             package let format: Format
             package let lint: Installation

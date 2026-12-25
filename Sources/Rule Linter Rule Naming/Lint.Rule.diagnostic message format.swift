@@ -1,4 +1,5 @@
 #if Command
+    internal import Path
     internal import Byte
     public import Lint
     public import Lint_Place
@@ -8,7 +9,7 @@
 
     extension Lint.Rule {
         public static let `diagnostic message format` = Lint.Rule(.`diagnostic message format`) { source in
-            guard namingDiagnosticFormatIsLintRuleSource(source.file.name.id) else {
+            guard namingDiagnosticFormatIsLintRuleSource(source.address) else {
                 return []
             }
             return Lint.Syntax.collect(PatternBindingSyntax.self, in: source.tree, where: namingDiagnosticFormatIsMalformed)
@@ -16,7 +17,8 @@
         }
     }
 
-    internal func namingDiagnosticFormatIsLintRuleSource(_ filePath: Swift::String) -> Swift::Bool {
+    internal func namingDiagnosticFormatIsLintRuleSource(_ file: Path::Path) -> Swift::Bool {
+        let filePath = file.portable
         let components = filePath.split(separator: "/", omittingEmptySubsequences: true)
         guard let filename = components.last else { return false }
         guard components.dropLast().contains("Sources") else { return false }

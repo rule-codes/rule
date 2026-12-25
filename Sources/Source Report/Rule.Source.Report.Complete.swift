@@ -1,5 +1,6 @@
 #if Command
     import Git
+    import Version
 
     extension Rule.Source.Report {
         package struct Complete: Sendable {
@@ -227,7 +228,7 @@
                         guard !binding.owner.identity.isEmpty,
                             subjectIDs.contains(binding.owner.identity),
                             !binding.input.isEmpty,
-                            !binding.revision.isEmpty,
+                            !binding.revision.value.isEmpty,
                             !binding.digest.hex.isEmpty
                         else { throw .artifacts(subject.identity) }
                     }

@@ -1,4 +1,5 @@
 #if Command
+    package import Path
     package import Lint
     package import Lint_Place
     package import Package
@@ -21,8 +22,9 @@
             return [concept(of: name)] + (vendor.map { [$0] } ?? [])
         }
 
-        package static func isRoot(path: Swift::String) -> Swift::Bool {
-            path.split(separator: "/").filter { $0 != "." } == ["Package.swift"]
+        package static func isRoot(path file: Path::Path) -> Swift::Bool {
+            let path = file.portable
+            return path.split(separator: "/").filter { $0 != "." } == ["Package.swift"]
         }
 
         package static func isUpstream(_ license: Lint.Source.Index.License) -> Swift::Bool {
@@ -49,7 +51,8 @@
             !ManifestPackageSources.relative(source).contains("/")
         }
 
-        package static func target(ofPath path: Swift::String) -> Swift::String? {
+        package static func target(ofPath file: Path::Path) -> Swift::String? {
+            let path = file.portable
             let directories = path.split(separator: "/").dropLast().map(Swift::String.init)
             guard let sources = directories.lastIndex(of: "Sources"), sources + 1 < directories.count
             else { return nil }

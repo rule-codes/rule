@@ -1,5 +1,7 @@
 #if Command
+    import Git
     import JSON
+    import Path
     import Rule
     import Testing
 
@@ -154,7 +156,12 @@
         }
 
         @Test func `a listed gap is written as listed, and a listed difference without a gap as a finding of kind listed`() {
-            let subject = Oracle.Subject(repository: "rule-forks/a-b", revision: "abc", upstream: "https://github.com/a/b", matches: "1.2.3")
+            let subject = Oracle.Subject(
+                repository: .init(owner: "rule-forks", name: "a-b"),
+                revision: Git.Object.ID(rawValue: "abc0000000000000000000000000000000000000")!,
+                upstream: "https://github.com/a/b",
+                matches: "1.2.3"
+            )
             let gap = Surface.Gap(kind: .missing, module: "Box", symbol: "Box.value", message: "")
             let review = Self.accepted.review([gap])
             #expect(Swift.Bool(gap.json(of: subject, in: review)["listed"]) == true)

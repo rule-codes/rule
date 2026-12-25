@@ -1,4 +1,5 @@
 #if Command
+    import Git
     package import Command
     import File_System
     import JSON
@@ -119,7 +120,7 @@
         ) -> [Swift.String] {
             let judged = eval.measures.filter(\.metric.judged)
             let head =
-                "rule codes fork eval: \(eval.subject.repository)@\(eval.subject.revision.prefix(12)) beside \(eval.subject.upstream) "
+                "rule codes fork eval: \(eval.subject.repository)@\(eval.subject.revision.description.prefix(12)) beside \(eval.subject.upstream) "
                 + "\(eval.subject.matches) on \(eval.platform), under \(eval.load.said): \(judged.count) counts of "
                 + "\(Swift.Set(eval.measures.map(\.suite)).count) benchmarks, \(eval.gaps.count) gaps, \(worse.count) worse than reached, "
                 + "\(eval.unmeasured.count) not measured, in \(eval.seconds) s"
@@ -136,12 +137,14 @@
             let started = clock.now
             let end = started.advanced(by: .seconds(minutes * 60))
             var (subject, checkout) = try await Rule.Application.Fork.subject(of: directory, inventory: inventory)
-            guard let baseline = try await Rule.Inventory.obtain(inventory)[subject.repository]?.baseline else {
+            guard let baseline = try await Rule.Inventory.obtain(inventory)[subject.repository.description]?.baseline else {
                 throw .configuration("rule.codes' inventory states no baseline of \(subject.repository) at \(subject.matches), the version it matches")
             }
-            let work = try Rule.Application.Fork.work(self.work, tool: "eval", for: subject.repository)
+            let work = try Rule.Application.Fork.work(self.work, tool: "eval", for: subject.repository.description)
             let sides = Sides(work: work, name: Self.name(of: subject.upstream))
-            subject.revision = try await sides.take(checkout, at: revision.isEmpty ? subject.revision : revision, beside: subject.upstream, at: baseline)
+            let taken = try await sides.take(checkout, at: revision.isEmpty ? subject.revision.description : revision, beside: subject.upstream, at: baseline)
+            guard let measured = Git::Git.Object.ID(rawValue: taken) else { throw .repository("\(taken) is not a commit") }
+            subject.revision = measured
             let platform = Rule.Application.Compose.platformName
             let stored = await stored(of: subject)
             let counter = try await Counter(work: work, end: end)
@@ -178,7 +181,7 @@
 
         private func stored(of subject: Rule::Rule.Fork.Oracle.Subject) async -> JSON {
             do throws(Rule::Rule.Error) {
-                return try await Rule.Application.Fork.comparison(of: subject.repository, matching: subject.matches, at: comparison)
+                return try await Rule.Application.Fork.comparison(of: subject.repository.description, matching: subject.matches, at: comparison)
             } catch {
                 print("rule codes fork eval: \(error); no count is compared with one that was reached")
                 return .null

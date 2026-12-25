@@ -19,7 +19,7 @@
 
     extension Rule.Laws.Function {
         package func count(in measured: [Rule.Coverage.Function]) -> Swift.Int? {
-            measured.filter { $0.file == file.description && $0.line == body?.line && $0.column == body?.column }.map(\.count).max()
+            measured.filter { $0.file == file && $0.line == body?.line && $0.column == body?.column }.map(\.count).max()
         }
     }
 #endif

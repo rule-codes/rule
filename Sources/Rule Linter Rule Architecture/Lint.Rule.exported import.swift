@@ -1,4 +1,5 @@
 #if Command
+    internal import Path
     public import Lint
     public import Lint_Place
     internal import Lint_Rule_Scope
@@ -11,7 +12,7 @@
             guard path.hasPrefix("Sources/") || path.contains("/Sources/") else {
                 return []
             }
-            let exportsFile = architectureExportedImportIsTargetExportsFile(path)
+            let exportsFile = architectureExportedImportIsTargetExportsFile(source.address)
             return Lint.Syntax.collect(ImportDeclSyntax.self, in: source.tree).flatMap { node -> [Lint.Rule.Site] in
                 if exportsFile, node.importKindSpecifier == nil,
                     node.modifiers.contains(where: { $0.name.tokenKind == .keyword(.public) })
@@ -28,7 +29,8 @@
         }
     }
 
-    internal func architectureExportedImportIsTargetExportsFile(_ path: Swift::String) -> Swift::Bool {
+    internal func architectureExportedImportIsTargetExportsFile(_ file: Path::Path) -> Swift::Bool {
+        let path = file.portable
         let components = path.split(separator: "/", omittingEmptySubsequences: true)
         return components.last == "exports.swift"
             && components.dropLast(2).last == "Sources"

@@ -1,4 +1,5 @@
 #if Command
+    internal import Path
     public import Lint
     public import Lint_Place
     internal import Rule_Definitions
@@ -15,7 +16,7 @@
             }
         ) { source in
             guard let name = structureJudgedFileName(source) else { return [] }
-            let other = structureNamesakes(of: source.path.portable, besides: source.path.portable, in: source)
+            let other = structureNamesakes(of: source.path, besides: source.path, in: source)
                 .filter { $0.split(separator: "/").last.map { $0 != "\(name).swift" } ?? false }
                 .min()
             let start = AbsolutePosition(utf8Offset: 0)
@@ -37,24 +38,25 @@
     }
 
     internal func structureNamesakes(
-        of path: Swift::String,
-        besides own: Swift::String,
+        of path: Path::Path,
+        besides own: Path::Path,
         in source: borrowing Lint.Source.Parsed
     ) -> [Swift::String] {
-        let others = source.index.imports.keys.map(\.portable).filter { $0 != own && structureHasOneFileName($0, path) }
+        let others = source.index.imports.keys.filter { $0.portable != own.portable && structureHasOneFileName($0, path) }
         guard !others.isEmpty else { return [] }
         let targets = ManifestPackageSources.of(source)?.graph.targets.map { $0.directory + "/" } ?? []
-        func target(_ path: Swift::String) -> Swift::String {
-            targets.filter { path.hasPrefix($0) }.max { $0.count < $1.count }
+        func target(_ file: Path::Path) -> Swift::String {
+            let path = file.portable
+            return targets.filter { path.hasPrefix($0) }.max { $0.count < $1.count }
                 ?? path.split(separator: "/").prefix(2).joined(separator: "/")
         }
         let home = target(path)
-        return others.filter { target($0) == home }
+        return others.filter { target($0) == home }.map(\.portable)
     }
 
-    private func structureHasOneFileName(_ first: Swift::String, _ second: Swift::String) -> Swift::Bool {
-        func letters(_ path: Swift::String) -> some Swift::Sequence<UInt8> {
-            path.utf8.reversed().lazy.prefix { $0 != UInt8(ascii: "/") }.filter { $0 != UInt8(ascii: "`") }
+    private func structureHasOneFileName(_ first: Path::Path, _ second: Path::Path) -> Swift::Bool {
+        func letters(_ path: Path::Path) -> some Swift::Sequence<UInt8> {
+            path.portable.utf8.reversed().lazy.prefix { $0 != UInt8(ascii: "/") }.filter { $0 != UInt8(ascii: "`") }
                 .map { (UInt8(ascii: "A")...UInt8(ascii: "Z")).contains($0) ? $0 | 0x20 : $0 }
         }
         return letters(first).elementsEqual(letters(second))

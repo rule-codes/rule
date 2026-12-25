@@ -29,7 +29,7 @@
         #expect(throws: Rule.Error.self) {
             _ = try Rule.Source.Workspace.subject(
                 repository: .init(owner: "rule-codes", name: "example"),
-                revision: Swift.String(repeating: "0", count: 40),
+                revision: try Git.Object.ID(Swift.String(repeating: "0", count: 40)),
                 root: fixture.root
             )
         }
@@ -96,7 +96,7 @@
         }
     }
 
-    private func sourcePackageFixture() throws(Fixture.Fault) -> (root: Swift.String, revision: Swift.String) {
+    private func sourcePackageFixture() throws(Fixture.Fault) -> (root: Swift.String, revision: Git.Object.ID) {
         do {
             let rootName = Fixture.uniqueName()
             let root = Fixture.temporaryPath(rootName)
@@ -110,7 +110,7 @@
             try Fixture.gitRequiringSuccess(["config", "user.name", "Rule Tests"], inTemporary: rootName)
             try Fixture.gitRequiringSuccess(["add", "Package.swift", "Sources/Example.swift"], inTemporary: rootName)
             try Fixture.gitRequiringSuccess(["commit", "-m", "Fixture package"], inTemporary: rootName)
-            return (root, try git.head(at: directory).rawValue)
+            return (root, try git.head(at: directory))
         } catch {
             throw Fixture.Fault(error)
         }

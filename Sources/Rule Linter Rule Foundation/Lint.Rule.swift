@@ -1,4 +1,5 @@
 #if Command
+    internal import Path
     public import Lint
     public import Lint_Place
     internal import Lint_Rule_Scope
@@ -8,7 +9,7 @@
 
     extension Lint.Rule {
         public static let `foundation import` = Lint.Rule(.`foundation import`) { source in
-            guard !foundationImportIsInsideFoundationIntegrationTarget(source.file.name.id) else {
+            guard !foundationImportIsInsideFoundationIntegrationTarget(source.address) else {
                 return []
             }
             guard (try? Path::Path(validating: source.file.name.id)).map(Lint.Framework.isGlue(at:)) != true else {
@@ -17,7 +18,7 @@
             guard !foundationImportIsPackagePlugin(source.tree) else {
                 return []
             }
-            guard !foundationImportIsOutsideMainTarget(source.file.name.id) else {
+            guard !foundationImportIsOutsideMainTarget(source.address) else {
                 return []
             }
             guard !Lint.Rule.Scope.File.isManifest(source.path) else {
@@ -36,8 +37,9 @@
     private let foundationIntegrationTargetSuffix: Swift::String = " Foundation Integration"
 
     private func foundationImportIsInsideFoundationIntegrationTarget(
-        _ filePath: Swift::String
+        _ file: Path::Path
     ) -> Swift::Bool {
+        let filePath = file.portable
         let components = filePath.split(separator: "/", omittingEmptySubsequences: true)
         guard components.count > 1 else { return false }
         return components.dropLast().contains {
@@ -53,7 +55,8 @@
         "Examples",
     ]
 
-    private func foundationImportIsOutsideMainTarget(_ filePath: Swift::String) -> Swift::Bool {
+    private func foundationImportIsOutsideMainTarget(_ file: Path::Path) -> Swift::Bool {
+        let filePath = file.portable
         let components = filePath.split(separator: "/", omittingEmptySubsequences: true)
         guard components.count > 1 else { return false }
         return components.dropLast().contains { component in

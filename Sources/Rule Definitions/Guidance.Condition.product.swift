@@ -3,14 +3,14 @@
 
     extension Guidance.Condition<Lint.Place> {
         public static var shippedTarget: Self {
-            .holds(Guidance.Fact("in a target under Sources/", test: Predicate { $0.isInTarget(below: ["Sources", "Tests"], is: "Sources") }))
+            .holds(Guidance.Fact("in a target under Sources/", test: Predicate { $0.isInSources(below: ["Sources", "Tests"]) }))
         }
 
         public static var hostOrSourceTarget: Self {
             .holds(
                 Guidance.Fact(
                     "under Hosts/ or in a target under Sources/",
-                    test: Predicate { $0.folders.contains("Hosts") || $0.isInTarget(below: ["Sources"], is: "Sources") }
+                    test: Predicate { $0.folders.contains("Hosts") || $0.isInSources(below: ["Sources"]) }
                 )
             )
         }
@@ -42,10 +42,10 @@
 
         fileprivate var folders: Swift::ArraySlice<Swift::Substring> { components.dropLast() }
 
-        fileprivate func isInTarget(below anchors: Swift::Set<Swift::Substring>, is folder: Swift::Substring) -> Swift::Bool {
+        fileprivate func isInSources(below anchors: Swift::Set<Swift::Substring>) -> Swift::Bool {
             let parts = components
             guard let anchor = parts.dropLast().firstIndex(where: anchors.contains) else { return false }
-            return anchor + 2 < parts.count && parts[anchor] == folder
+            return anchor + 2 < parts.count && parts[anchor] == "Sources"
         }
     }
 #endif

@@ -95,7 +95,7 @@
                         JSON.object([
                             ("kind", .string(place.kind.rawValue)), ("file", .string(place.file.description)), ("line", .number(place.line)),
                             ("subject", .string(place.subject)), ("text", .string(place.text)), ("place", .string(place.place.name)),
-                            ("digest", .string(place.place.digest)), ("claim", .string(reason?.claim.spelled ?? "")),
+                            ("digest", .string(place.place.digest.description)), ("claim", .string(reason?.claim.spelled ?? "")),
                             ("reason", .string(reason?.text ?? "")), ("fault", .string(judged.fault(at: place.place)?.spelled ?? "")),
                         ]).serialize()
                     )

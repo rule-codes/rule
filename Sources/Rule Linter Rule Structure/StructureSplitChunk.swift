@@ -38,16 +38,16 @@
                     let plain = StructurePlainImportRewriter().rewrite(Syntax(statement))
                     plainImports.append(commented ? structureTrimmedLines(plain.description) : plain.trimmedDescription)
                 }
-                chunks.append(.init(Syntax(statement), path: nil, unit: false))
+                chunks.append(.init(Syntax(statement), nesting: nil, unit: false))
                 continue
             }
             guard case .decl(let declaration) = statement.item else {
-                chunks.append(.init(Syntax(statement), path: nil, unit: false))
+                chunks.append(.init(Syntax(statement), nesting: nil, unit: false))
                 continue
             }
             if declaration.is(IfConfigDeclSyntax.self) {
                 guard !structureDeclaresType(Syntax(declaration)) else { return .unchanged }
-                chunks.append(.init(Syntax(statement), path: nil, unit: false))
+                chunks.append(.init(Syntax(statement), nesting: nil, unit: false))
                 continue
             }
             if let modifiers = declaration.asProtocol((any WithModifiersSyntax).self)?.modifiers,
@@ -56,11 +56,11 @@
                 return .unchanged
             }
             if let name = structureTypeName(declaration) {
-                chunks.append(.init(Syntax(statement), path: Lint.Syntax.Identifier.unescaped(name), unit: true))
+                chunks.append(.init(Syntax(statement), nesting: Lint.Syntax.Identifier.unescaped(name), unit: true))
                 continue
             }
             guard let extensionDecl = declaration.as(ExtensionDeclSyntax.self) else {
-                chunks.append(.init(Syntax(statement), path: nil, unit: false))
+                chunks.append(.init(Syntax(statement), nesting: nil, unit: false))
                 continue
             }
             guard !structureDeclaresConditionalType(extensionDecl.memberBlock) else { return .unchanged }
@@ -74,17 +74,17 @@
             }
             guard let base = structureDottedName(of: extensionDecl.extendedType) else {
                 guard typed.isEmpty else { return .unchanged }
-                chunks.append(.init(Syntax(statement), path: nil, unit: false))
+                chunks.append(.init(Syntax(statement), nesting: nil, unit: false))
                 continue
             }
             if typed.isEmpty {
-                chunks.append(.init(Syntax(statement), path: base, unit: false))
+                chunks.append(.init(Syntax(statement), nesting: base, unit: false))
                 continue
             }
             if members.count == 1 {
                 let name = structureTypeName(members[0].decl) ?? ""
                 chunks.append(
-                    .init(Syntax(statement), path: "\(base).\(Lint.Syntax.Identifier.unescaped(name))", unit: true)
+                    .init(Syntax(statement), nesting: "\(base).\(Lint.Syntax.Identifier.unescaped(name))", unit: true)
                 )
                 continue
             }
@@ -108,13 +108,13 @@
                 return statement.with(\.item, .decl(DeclSyntax(piece)))
             }
             let others = members.indices.filter { !typed.contains($0) }.map { members[$0] }
-            if !others.isEmpty { chunks.append(.init(Syntax(part(others)), path: base, unit: false)) }
+            if !others.isEmpty { chunks.append(.init(Syntax(part(others)), nesting: base, unit: false)) }
             for index in typed {
                 let name = structureTypeName(members[index].decl) ?? ""
                 chunks.append(
                     .init(
                         Syntax(part([members[index]])),
-                        path: "\(base).\(Lint.Syntax.Identifier.unescaped(name))",
+                        nesting: "\(base).\(Lint.Syntax.Identifier.unescaped(name))",
                         unit: true
                     )
                 )
@@ -122,21 +122,21 @@
         }
         let units = chunks.indices.filter { chunks[$0].unit }
         guard units.count > 1 else { return .unchanged }
-        guard Swift::Set(units.map { chunks[$0].path }).count == units.count else { return .unchanged }
+        guard Swift::Set(units.map { chunks[$0].nesting }).count == units.count else { return .unchanged }
 
         let path = source.path.portable
         let filename = path.split(separator: "/").last.map(Swift::String.init) ?? path
         let basename = Swift::String(filename.dropLast(".swift".count))
         let directory = path.lastIndex(of: "/").map { Swift::String(path[...$0]) } ?? ""
         let home =
-            units.first { chunks[$0].path == basename }
-            ?? units.first { basename.hasSuffix("." + (chunks[$0].path ?? "")) }
+            units.first { chunks[$0].nesting == basename }
+            ?? units.first { basename.hasSuffix("." + (chunks[$0].nesting ?? "")) }
             ?? units[0]
 
         var destination: [Swift::Int] = chunks.indices.map { _ in home }
-        let unitByPath = Swift::Dictionary(units.map { (chunks[$0].path ?? "", $0) }, uniquingKeysWith: { first, _ in first })
+        let unitByPath = Swift::Dictionary(units.map { (chunks[$0].nesting ?? "", $0) }, uniquingKeysWith: { first, _ in first })
         for index in chunks.indices {
-            guard let own = chunks[index].path else { continue }
+            guard let own = chunks[index].nesting else { continue }
             if chunks[index].unit {
                 destination[index] = index
                 continue
@@ -155,9 +155,9 @@
         guard destination.contains(where: { $0 != home }) else { return .unchanged }
 
         for outer in chunks.indices {
-            guard let enclosing = chunks[outer].path, chunks[outer].hasPrivate else { continue }
+            guard let enclosing = chunks[outer].nesting, chunks[outer].hasPrivate else { continue }
             for inner in chunks.indices where destination[inner] != destination[outer] {
-                guard let nested = chunks[inner].path, nested.hasPrefix(enclosing + ".") else { continue }
+                guard let nested = chunks[inner].nesting, nested.hasPrefix(enclosing + ".") else { continue }
                 if chunks[outer].opaque || !chunks[outer].privateNames.isDisjoint(with: chunks[inner].names) {
                     return .unchanged
                 }
@@ -168,16 +168,16 @@
         var taken: Swift::Set<Swift::String> = []
         let header = plainImports.isEmpty ? "" : plainImports.joined(separator: "\n") + "\n\n"
         for unit in units where unit != home && destination[unit] == unit {
-            let name = Swift::String((chunks[unit].path ?? "").filter { $0 != "`" })
+            let name = Swift::String((chunks[unit].nesting ?? "").filter { $0 != "`" })
             let target = directory + name + ".swift"
             guard structurePathNamesFile(name), !name.contains("/"), target != path,
                 taken.insert(target.lowercased()).inserted,
-                structureNamesakes(of: target, besides: path, in: source).isEmpty
+                let created = try? Path::Path(validating: target),
+                structureNamesakes(of: created, besides: source.path, in: source).isEmpty
             else { return .unchanged }
             let text = chunks.indices.filter { destination[$0] == unit }.map { chunks[$0].text }.joined()
             var contents = header + structureTrimmedLines(text) + "\n"
             if let condition { contents = condition + "\n" + contents + "#endif\n" }
-            guard let created = try? Path::Path(validating: target) else { return .unchanged }
             edits.append(.create(path: created, contents: contents))
         }
         let whole = Swift::Array(tree.description.utf8)
@@ -203,7 +203,7 @@
 
     private struct StructureSplitChunk {
         let text: Swift::String
-        let path: Swift::String?
+        let nesting: Swift::String?
         let unit: Swift::Bool
         var names: Swift::Set<Swift::String> = []
         var privateNames: Swift::Set<Swift::String> = []
@@ -211,9 +211,9 @@
         var opaque = false
         var exposed = false
 
-        init(_ node: Syntax, path: Swift::String?, unit: Swift::Bool) {
+        init(_ node: Syntax, nesting: Swift::String?, unit: Swift::Bool) {
             self.text = node.description
-            self.path = path
+            self.nesting = nesting
             self.unit = unit
             for token in node.tokens(viewMode: .sourceAccurate) {
                 switch token.tokenKind {

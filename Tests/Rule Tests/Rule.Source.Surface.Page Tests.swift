@@ -1,4 +1,5 @@
 #if Command
+    import Git
     import Rule
     import Rule_Source
     import Source_Measurement
@@ -76,7 +77,7 @@
             _ rule: Swift.String,
             at word: Swift.String,
             in text: Swift.String,
-            path: Swift.String = "Sources/Combine/Fork.swift"
+            path: Git.Path = "Sources/Combine/Fork.swift"
         ) -> Swift.Bool {
             let lines = text.split(separator: "\n", omittingEmptySubsequences: false)
             for (index, line) in lines.enumerated() {
@@ -164,7 +165,7 @@
             original rule: Swift.String,
             at word: Swift.String,
             in text: Swift.String,
-            path: Swift.String = "Sources/Metrics/Elsewhere.swift"
+            path: Git.Path = "Sources/Metrics/Elsewhere.swift"
         ) -> Swift.Bool {
             guard let found = text.firstRange(of: word) else { return false }
             let before = text[..<found.lowerBound]
@@ -180,7 +181,7 @@
 
         @Test func `the name of a file the upstream has passes, and the name of the fork's own file is found`() {
             for rule in ["extension file naming", "file name nested path", "bare file name", "test file suffix"] {
-                for path in ["Sources/Metrics/Metrics.swift", "Tests/Metrics Tests/Metrics.swift"] {
+                for path: Git.Path in ["Sources/Metrics/Metrics.swift", "Tests/Metrics Tests/Metrics.swift"] {
                     #expect(Self.passes(original: rule, at: "extension", in: "extension Timer {}\n", path: path))
                 }
                 #expect(!Self.passes(original: rule, at: "extension", in: "extension Timer {}\n", path: "Sources/Metrics/Own.swift"))
@@ -313,7 +314,7 @@
             #expect(Self.passes("foundation import", at: "Foundation", in: "internal import Foundation\n"))
             #expect(Self.passes("foundation import", at: "Foundation", in: "import Foundation\n"))
             #expect(!Self.passes("foundation import", at: "Foundation", in: "import FoundationNetworking\n"))
-            let shim = "Sources/Shim/Shim.swift"
+            let shim: Git.Path = "Sources/Shim/Shim.swift"
             #expect(!Self.passes("foundation import", at: "Foundation", in: "import Foundation\n", path: shim))
         }
 
@@ -370,7 +371,7 @@
                     }
                 }
                 """
-            let path = "Sources/Combine/Elsewhere.swift"
+            let path: Git.Path = "Sources/Combine/Elsewhere.swift"
             #expect(Self.passes("nonstandard lock", at: "private let", in: text, path: path))
             #expect(Self.passes("legacy lock", at: "NSRecursiveLock()", in: text, path: path))
             #expect(Self.passes("nonstandard lock", at: "var lock", in: text, path: path))

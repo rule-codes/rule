@@ -1,4 +1,5 @@
 #if Command
+    internal import Git
     package import JSON
     import Product_Macro
     package import Rule
@@ -83,7 +84,7 @@
         package var json: JSON {
             .object([
                 ("name", .string(name)),
-                ("sha", .string(sha)),
+                ("sha", .string(sha?.description ?? "")),
                 ("class", .string(kind?.name ?? "")),
                 ("platforms", .string(platforms.joined(separator: ","))),
                 ("target", .string(target)),
@@ -101,7 +102,7 @@
                 kind: Rule.Kind(name: Swift.String(json["class"])),
                 files: Swift.Int(json["files"]) ?? 0,
                 dependencies: (json["deps"].array ?? []).map { Swift.String($0) },
-                sha: Swift.String(json["sha"]),
+                sha: Git::Git.Object.ID(rawValue: Swift.String(json["sha"])),
                 platforms: Self.platforms(Swift.String(json["platforms"])),
                 target: Swift.String(json["target"]),
                 content: Swift.String(json["content"]),

@@ -8,8 +8,8 @@
         package struct Scenario: Sendable, Equatable {
             package let directory: File.Path.Component
             package let expectation: Expectation
-            package let name: String
-            package let root: String
+            package let name: Swift.String
+            package let root: Swift.String
         }
     }
 

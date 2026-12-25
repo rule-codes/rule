@@ -1,4 +1,5 @@
 #if Command
+    internal import Path
     public import Lint
     public import Lint_Place
     internal import Package
@@ -23,7 +24,7 @@
                 empty = !namespace && files.allSatisfy { sources.facts[$0]?.empty ?? false }
                 target = owner.name
             } else {
-                guard let owner = Manifest.target(ofPath: source.file.name.id),
+                guard let owner = Manifest.target(ofPath: source.address),
                     !source.file.name.id.split(separator: "/").contains("Tests")
                 else { return nil }
                 empty = Manifest.Facts(tree: source.tree).empty
@@ -52,7 +53,7 @@
                     }
                 }
             } else {
-                guard Manifest.target(ofPath: source.file.name.id) != nil,
+                guard Manifest.target(ofPath: source.address) != nil,
                     !source.file.name.id.split(separator: "/").contains("Tests")
                 else { return nil }
             }
@@ -91,7 +92,7 @@
             )
             return Lint.Rule(definition) { source in
                 guard let repository, (repository.kind ?? .control) != .control,
-                    let target = Manifest.target(ofPath: source.file.name.id),
+                    let target = Manifest.target(ofPath: source.address),
                     !target.hasSuffix("Test Support")
                 else { return nil }
                 let own = Manifest.Facts(tree: source.tree).declarations.filter(\.isPublic)

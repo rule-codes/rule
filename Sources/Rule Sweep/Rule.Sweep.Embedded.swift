@@ -1,5 +1,7 @@
 #if Command
     package import JSON
+    internal import Package
+    internal import Tagged
     internal import Rule
 
     extension Rule.Sweep {
@@ -23,11 +25,11 @@
                     }
                     if let product = dependency["product"].array, let name = product.first {
                         let package = product.count > 1 ? Swift.String(product[1]).lowercased() : ""
-                        return package == "swift-syntax" || syntax(Swift.String(name))
+                        return package == "swift-syntax" || syntax(.init(_unchecked: Swift.String(name)))
                     }
                     if let named = dependency["byName"].array?.first {
                         let name = Swift.String(named)
-                        return by[name] != nil ? links(name) : syntax(name)
+                        return by[name] != nil ? links(name) : syntax(.init(_unchecked: name))
                     }
                     return false
                 }
@@ -68,12 +70,12 @@
             name == "Embedded Tests" || name.hasSuffix(" Embedded Tests")
         }
 
-        static func syntax(_ product: Swift.String) -> Swift.Bool {
+        static func syntax(_ product: Package::Package.Product.Name) -> Swift.Bool {
             let exact: Swift.Set<Swift.String> = [
                 "SwiftCompilerPlugin", "SwiftDiagnostics", "SwiftOperators", "SwiftBasicFormat", "SwiftIDEUtils",
                 "SwiftRefactor", "SwiftLexicalLookup", "SwiftIfConfig", "SwiftWarningControl",
             ]
-            return exact.contains(product) || product.hasPrefix("SwiftSyntax") || product.hasPrefix("SwiftParser")
+            return exact.contains(product.underlying) || product.underlying.hasPrefix("SwiftSyntax") || product.underlying.hasPrefix("SwiftParser")
         }
 
         package static func imports(test source: Swift.String) -> Swift.Bool {

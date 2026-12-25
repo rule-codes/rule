@@ -1,4 +1,5 @@
 #if Command
+    internal import Path
     public import Lint
     public import Lint_Place
     internal import Lint_Rule_Scope
@@ -19,7 +20,7 @@
             )
             return Lint.Rule(definition) { source in
                 guard repository?.kind == .composition,
-                    let target = Manifest.target(ofPath: source.file.name.id),
+                    let target = Manifest.target(ofPath: source.address),
                     !target.hasSuffix("Shims")
                 else { return nil }
                 return PlatformLibcImport.sites(in: source.tree)

@@ -1,4 +1,5 @@
 #if Command
+    import Git
     import Rule
 
     extension Rule.Sweep.Expectations {
@@ -12,7 +13,7 @@
             let earlier: [Swift.String: [Signature]]
             let later: [Swift.String: [Signature]]
             let renamed: Swift.Set<Swift.String>
-            let rewritten: Swift.Set<Swift.String>
+            let rewritten: Swift.Set<Git::Git.Path>
             let kept: Swift.Set<Swift.String>
             let standing: Standing
             let bags: [Bag]
@@ -269,7 +270,7 @@
         }
 
         private func isGone(_ test: Test) -> Swift.Bool {
-            let name = test.file.split(separator: "/").last.map { Swift.String($0.replacing(" Tests.swift", with: "")) } ?? ""
+            let name = test.file.components.last.map { Swift.String($0.replacing(" Tests.swift", with: "")) } ?? ""
             return standing.gone.contains(name) || !standing.gone.isDisjoint(with: test.modules)
         }
 
@@ -391,7 +392,7 @@
     extension Rule.Sweep.Expectations.Comparison {
         private func pairs() -> [Swift.Int?] {
             struct Place: Hashable {
-                var file: Swift.String
+                var file: Git::Git.Path
                 var name: Swift.String
             }
             var partners = [Swift.Int?](repeating: nil, count: before.count)

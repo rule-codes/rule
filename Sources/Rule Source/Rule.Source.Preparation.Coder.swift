@@ -1,14 +1,16 @@
 #if Command
     internal import File_System
     package import JSON
+    internal import JSON_Version
     package import Rule
     package import Source_Profile
+    package import Version
 
     extension Rule.Source.Preparation {
         package struct Coder: JSON.Coding {
             package let object = JSON.Object(
                 JSON.Member("schema", JSON.Number<Swift.Int>()),
-                JSON.Member("policyRevision", JSON.String()),
+                JSON.Member("policyRevision", Version.Opaque.coder),
                 JSON.Member("binding", Rule.Source.Preparation.Binding.coder),
                 JSON.Member("swiftFormatExecutable", JSON.String()),
                 JSON.Member("swiftFormatTool", Rule::Rule.Source.Profile.Digest.coder),

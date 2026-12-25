@@ -261,7 +261,7 @@
                 interface = Rule::Rule.Sweep.Reports.interface(name: name, owner: head.owner, sha: commit, status: read.code, error: read.err)
             }
             let checked = try await Self.run(
-                Rule::Rule.Sweep.Reports.readme(rule: rule, repository: repository, interface: interface.state == .green ? record : nil),
+                Rule::Rule.Sweep.Reports.readme(rule: rule, repository: .init(owner: head.owner, name: name), interface: interface.state == .green ? record : nil),
                 in: root
             )
             try Rule.Application.Compose.write(checked.out + checked.err, at: "\(logs)/\(name).readme.txt")
@@ -269,7 +269,7 @@
             readme = Rule::Rule.Sweep.Reports.readme(readme, read: interface.state)
             if Rule::Rule.Sweep.Reports.writes(readme, output: checked.out) {
                 let written = try await Self.run(
-                    Rule::Rule.Sweep.Reports.readme(rule: rule, repository: repository, interface: record, checking: false),
+                    Rule::Rule.Sweep.Reports.readme(rule: rule, repository: .init(owner: head.owner, name: name), interface: record, checking: false),
                     in: root
                 )
                 if written.code == 0, !written.out.isEmpty {

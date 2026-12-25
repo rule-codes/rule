@@ -1,11 +1,12 @@
 #if Command
     import Product_Macro
+    package import Git
     package import Rule
 
     extension Rule.Coverage {
         @Memberwise
         package struct Region: Sendable, Hashable {
-            package let file: Swift.String
+            package let file: Git::Git.Path
             package let start: Position
             package let end: Position
             package let count: Swift.Int

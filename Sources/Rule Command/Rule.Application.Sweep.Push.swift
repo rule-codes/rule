@@ -95,7 +95,7 @@
                 let text = message.isEmpty ? "Apply the harness's proven change (rule codes sweep harness --tool \(tool))" : message
                 let change = Change.patch("\(work)/patches/\(name).patch")
                 let outcome = await self.push(name, owner: owner, proven: proven, change: change, message: text, into: checkouts)
-                lines += Rule::Rule.Sweep.Harness.Push.line(name: name, owner: owner, proven: proven, tool: tool, commit: outcome.commit?.description, reason: outcome.reason).serialize() + "\n"
+                lines += Rule::Rule.Sweep.Harness.Push.line(name: name, owner: owner, proven: proven, tool: tool, commit: outcome.commit, reason: outcome.reason).serialize() + "\n"
                 table.append("\(outcome.commit == nil ? "left" : "pushed")\t\(owner)/\(name)\t\(outcome.reason)")
             }
             Rule.Application.Sweep.remove(checkouts)

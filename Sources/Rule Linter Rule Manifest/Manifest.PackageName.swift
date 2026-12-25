@@ -1,4 +1,5 @@
 #if Command
+    internal import Path
     internal import Lint
     internal import Lint_Place
     internal import Lint_Rule_Scope
@@ -6,15 +7,16 @@
     internal import SwiftSyntax
     internal import Lint_Rule_Package
 
-    internal func manifestParentPackageName(_ filePath: Swift::String) -> Swift::String? {
-        guard let parent = manifestParentManifestPath(filePath),
+    internal func manifestParentPackageName(_ file: Path::Path) -> Swift::String? {
+        guard let parent = manifestParentManifestPath(file),
             Lint.Rule.Scope.File.isFile(parent),
             let text = Lint.Rule.Scope.File.text(at: parent)
         else { return nil }
         return manifestPackageName(in: Parser.parse(source: text))
     }
 
-    internal func manifestParentManifestPath(_ filePath: Swift::String) -> Swift::String? {
+    internal func manifestParentManifestPath(_ file: Path::Path) -> Swift::String? {
+        let filePath = file.portable
         let path = Swift::String(filePath.map { $0 == "\\" ? "/" : $0 })
         let rooted = path.hasPrefix("/")
         var folder = path.split(separator: "/", omittingEmptySubsequences: true).dropLast().filter { $0 != "." }

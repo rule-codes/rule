@@ -155,10 +155,10 @@
             let checkout = try Rule.Application.Rename.resolved(directory)
             let git = Git.Client()
             let remote: Swift.String
-            let revision: Swift.String
+            let revision: Git::Git.Object.ID
             do throws(Git.Client.Error) {
                 remote = try git.remote("origin", at: checkout)
-                revision = try git.head(at: checkout).description
+                revision = try git.head(at: checkout)
             } catch {
                 throw .repository("cannot read the Git checkout at \(checkout): \(error)")
             }
@@ -170,7 +170,7 @@
                 throw .configuration("rule.codes' inventory states no fork \(repository) with an upstream and the version it matches")
             }
             let subject = Rule::Rule.Fork.Oracle.Subject(
-                repository: "\(repository)",
+                repository: repository,
                 revision: revision,
                 upstream: upstream,
                 matches: matches

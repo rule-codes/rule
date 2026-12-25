@@ -1,4 +1,5 @@
 #if Command
+    internal import Path
     public import Lint
     public import Lint_Place
     internal import Lint_Rule_Scope
@@ -7,16 +8,16 @@
 
     extension Lint.Rule {
         public static let `platform layer import` = Lint.Rule(.`platform layer import`) { source in
-            guard !platformLayerImportIsInsidePlatformStackPackage(source.file.name.id) else {
+            guard !platformLayerImportIsInsidePlatformStackPackage(source.address) else {
                 return []
             }
-            guard !platformLayerImportIsOutsideMainTarget(source.path.portable) else {
+            guard !platformLayerImportIsOutsideMainTarget(source.path) else {
                 return []
             }
             guard !Lint.Rule.Scope.File.isManifest(source.path) else {
                 return []
             }
-            guard !platformLayerImportIsInsideHiddenDirectory(source.path.portable) else {
+            guard !platformLayerImportIsInsideHiddenDirectory(source.path) else {
                 return []
             }
             let imports = PlatformLayerImportCollector.collect(in: source.tree)
@@ -65,8 +66,9 @@
     ]
 
     private func platformLayerImportIsInsidePlatformStackPackage(
-        _ filePath: Swift::String
+        _ file: Path::Path
     ) -> Swift::Bool {
+        let filePath = file.portable
         let components = filePath.split(separator: "/", omittingEmptySubsequences: true)
         guard components.count > 1 else { return false }
         return components.dropLast().contains { component in
@@ -81,7 +83,8 @@
         "Examples",
     ]
 
-    private func platformLayerImportIsOutsideMainTarget(_ filePath: Swift::String) -> Swift::Bool {
+    private func platformLayerImportIsOutsideMainTarget(_ file: Path::Path) -> Swift::Bool {
+        let filePath = file.portable
         let components = filePath.split(separator: "/", omittingEmptySubsequences: true)
         guard components.count > 1 else { return false }
         return components.dropLast().contains { component in
@@ -89,7 +92,8 @@
         }
     }
 
-    private func platformLayerImportIsInsideHiddenDirectory(_ filePath: Swift::String) -> Swift::Bool {
+    private func platformLayerImportIsInsideHiddenDirectory(_ file: Path::Path) -> Swift::Bool {
+        let filePath = file.portable
         let components = filePath.split(separator: "/", omittingEmptySubsequences: true)
         return components.contains { $0.hasPrefix(".") }
     }

@@ -1,4 +1,6 @@
 #if Command
+    import Git
+
     extension Rule.Source.Repair.Operation: JSON.Coded {
         package struct Coder: JSON.Coding {
             package let object = JSON.Object(
@@ -30,7 +32,9 @@
 
         package func parse(_ input: inout JSON.Span.Stream) throws(JSON.Error) -> Rule::Rule.Source.Repair.Operation {
             let (kind, path, from, to, expected, replacement, contents) = try object.parse(&input)
-            switch (kind, path, from, to, expected, replacement, contents) {
+            let tracked = path.flatMap(Git.Path.init(rawValue:))
+            guard path == nil || tracked != nil else { throw .typeMismatch(expected: "repository path", got: path ?? "") }
+            switch (kind, tracked, from, to, expected, replacement, contents) {
             case ("rewrite", let path?, nil, nil, let expected?, let replacement?, nil):
                 return try .rewrite(path: path, expected: expected, replacement: bytes(replacement))
 

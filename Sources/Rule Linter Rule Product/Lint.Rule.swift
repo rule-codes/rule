@@ -1,12 +1,13 @@
 #if Command
+    internal import Path
     internal import File_System
     public import Lint
     public import Lint_Place
     internal import Lint_Rule_Scope
     internal import Rule_Definitions
-    internal import Rule_Linter_Rule_Adapter
     internal import Rule_Linter_Rule_Manifest
     internal import Rule_Linter_Rule_Seam
+    internal import Rule_Linter_Rule_Adapter
     internal import SwiftSyntax
 
     extension Lint.Rule {
@@ -275,7 +276,7 @@
         public static let `layer import` = Lint.Rule(
             .`layer import`,
             observe: { source, severity in
-                guard Lint.Seam.Manifest.prefix(of: source.path.portable) != nil else {
+                guard Lint.Seam.Manifest.prefix(of: source.path) != nil else {
                     return Lint.Framework.layers(source, severity)
                 }
                 let layers = Lint.Seam.Manifest.observation(
@@ -472,7 +473,7 @@
                 let leaf = nested ? linted.map { $0 + "/" + relative.dropLast().joined(separator: "/") } : linted
                 return Lint.Rule.observation(manifest: source, severity: severity, identifier: "nested package") { graph in
                     guard productManifestIsLeaf(nested: nested, graph) else { return nil }
-                    return productNestedPackageFindings(graph, folder: folder)
+                    return productNestedPackageFindings(graph, leaf: folder)
                         + productNestedPackageDependentFindings(graph, root: root, leaf: leaf)
                 }
             }
@@ -481,7 +482,7 @@
 
     internal func productNestedPackageFindings(
         _ graph: Manifest.Graph,
-        folder: Swift::String?
+        leaf folder: Swift::String?
     ) -> [(position: AbsolutePosition, message: Swift::String)] {
         let definition = Guidance.Rule<Lint.Place>.`nested package`
         guard let position = graph.position else { return [] }
@@ -552,7 +553,7 @@
         public static let `string catalog` = Lint.Rule(
             .`string catalog`,
             observe: { source, severity in
-                guard let folder = Lint.Seam.Manifest.prefix(of: source.path.portable) else {
+                guard let folder = Lint.Seam.Manifest.prefix(of: source.path) else {
                     return Lint.Rule.Observation(findings: [], coverage: .measured, applicability: .inapplicable)
                 }
                 let catalogs: [(path: Swift::String, keys: [Swift::String]?)]
@@ -698,7 +699,7 @@
                         coverage: .measured
                     )
                 }
-                guard Manifest.isRoot(path: path), let root = Lint.Rule.Scope.File.root(of: source) else {
+                guard Manifest.isRoot(path: source.path), let root = Lint.Rule.Scope.File.root(of: source) else {
                     return Lint.Rule.Observation(findings: [], coverage: .measured, applicability: .inapplicable)
                 }
                 var findings: [Diagnostic.Record] = []

@@ -1,5 +1,6 @@
 #if Command
     #if os(Linux)
+        import Git
         import Rule
         import Rule_Break
         import Rule_Coverage

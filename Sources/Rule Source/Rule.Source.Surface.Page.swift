@@ -1,5 +1,6 @@
 #if Command
     internal import File_System
+    package import Git
     package import Rule
     internal import SwiftParser
     internal import SwiftSyntax
@@ -12,7 +13,7 @@
             let locks: Locks
             let converter: SourceLocationConverter
 
-            package init(path: Swift.String, text: Swift.String) {
+            package init(path: Git.Path, text: Swift.String) {
                 let tree = Parser.parse(source: text)
                 var walker = Walker()
                 walker.walk(tree.statements, in: .file)
@@ -20,7 +21,7 @@
                 self.walker = walker
                 self.tree = Syntax(tree)
                 self.locks = Locks(of: Syntax(tree))
-                self.converter = SourceLocationConverter(fileName: path, tree: tree)
+                self.converter = SourceLocationConverter(fileName: path.description, tree: tree)
             }
         }
     }
@@ -137,9 +138,9 @@
     }
 
     extension Rule.Source.Surface.Page {
-        static func read(_ path: Swift.String, at root: Swift.String) -> Self? {
+        static func read(_ path: Git.Path, at root: Swift.String) -> Self? {
             let parsed: File_System::File.Path
-            do { parsed = try File_System::File.Path(root + path) } catch { return nil }
+            do { parsed = try File_System::File.Path(root + path.description) } catch { return nil }
             do throws(Either<File_System::File.System.Read.Full.Error, Never>) {
                 let bytes: [Swift.UInt8] = try File_System::File.System.Read.Full.read(from: parsed) { span in
                     var result: [Swift.UInt8] = []

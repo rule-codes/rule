@@ -1,4 +1,5 @@
 #if Command
+    import Tagged
     import Git
     import Rule
     import Rule_Counted

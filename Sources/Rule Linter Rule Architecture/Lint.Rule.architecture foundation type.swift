@@ -1,4 +1,5 @@
 #if Command
+    internal import Path
     public import Lint
     public import Lint_Place
     internal import Lint_Rule_Scope
@@ -22,14 +23,14 @@
         ) -> Lint.Rule {
             Lint.Rule(.`architecture foundation type`(interfaces: interfaces, delegates: delegates)) { source in
                 guard
-                    !architectureFoundationTypeIsInsideFoundationIntegrationTarget(source.file.name.id)
+                    !architectureFoundationTypeIsInsideFoundationIntegrationTarget(source.address)
                 else {
                     return []
                 }
                 guard (try? Path::Path(validating: source.file.name.id)).map(Lint.Framework.isGlue(at:)) != true else {
                     return []
                 }
-                guard !architectureFoundationTypeIsOutsideMainTarget(source.file.name.id) else {
+                guard !architectureFoundationTypeIsOutsideMainTarget(source.address) else {
                     return []
                 }
                 guard !Lint.Rule.Scope.File.isManifest(source.path) else {
@@ -101,8 +102,9 @@
         " Foundation Integration"
 
     private func architectureFoundationTypeIsInsideFoundationIntegrationTarget(
-        _ filePath: Swift::String
+        _ file: Path::Path
     ) -> Swift::Bool {
+        let filePath = file.portable
         let components = filePath.split(separator: "/", omittingEmptySubsequences: true)
         guard components.count > 1 else { return false }
         return components.dropLast().contains {
@@ -120,8 +122,9 @@
     ]
 
     private func architectureFoundationTypeIsOutsideMainTarget(
-        _ filePath: Swift::String
+        _ file: Path::Path
     ) -> Swift::Bool {
+        let filePath = file.portable
         let components = filePath.split(separator: "/", omittingEmptySubsequences: true)
         guard components.count > 1 else { return false }
         return components.dropLast().contains { component in

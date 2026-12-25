@@ -1,4 +1,5 @@
 #if Command
+    internal import Path
     public import Lint
     public import Lint_Place
     internal import Lint_Rule_Scope
@@ -7,7 +8,7 @@
 
     extension Lint.Rule {
         public static let `detached task` = Lint.Rule(.`detached task`, suppression: .next) { source in
-            guard concurrencyIsSourceFile(source.file.name.id) else { return [] }
+            guard concurrencyIsSourceFile(source.address) else { return [] }
             let detached = Lint.Syntax.collect(
                 MemberAccessExprSyntax.self,
                 in: source.tree,

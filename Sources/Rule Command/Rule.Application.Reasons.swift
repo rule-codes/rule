@@ -34,7 +34,7 @@
             let refused = judged.refused.map { reason, fault in
                 json
                     ? JSON.object([
-                        ("state", .string("reason that does not count")), ("place", .string(reason.place.name)), ("digest", .string(reason.place.digest)),
+                        ("state", .string("reason that does not count")), ("place", .string(reason.place.name)), ("digest", .string(reason.place.digest.description)),
                         ("cause", .string(fault.spelled)), ("reason", .string(reason.text)),
                     ]).serialize()
                     : "reason that does not count\t\(reason.place.name)\t\(reason.place.digest)\t\(fault.spelled)\t\(reason.text)"

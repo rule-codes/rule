@@ -1,4 +1,5 @@
 #if Command
+    package import Git
     package import Rule
     internal import SwiftOperators
     internal import SwiftParser
@@ -9,10 +10,10 @@
             package let breaks: [Rule.Break]
             let bytes: [Swift.UInt8]
 
-            package init(_ text: Swift.String, file: Swift.String, uses: Rule.Break.Uses? = nil) {
+            package init(_ text: Swift.String, file: Git::Git.Path, uses: Rule.Break.Uses? = nil) {
                 bytes = Swift.Array(text.utf8)
                 let tree = OperatorTable.standardOperators.foldAll(Parser.parse(source: text)) { _ in }
-                let visitor = Visitor(file: file, converter: SourceLocationConverter(fileName: file, tree: tree), uses: uses ?? .init([text]))
+                let visitor = Visitor(file: file, converter: SourceLocationConverter(fileName: file.rawValue, tree: tree), uses: uses ?? .init([text]))
                 visitor.walk(tree)
                 breaks = visitor.breaks
             }

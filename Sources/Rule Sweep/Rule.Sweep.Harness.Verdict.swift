@@ -1,4 +1,5 @@
 #if Command
+    package import Git
     package import JSON
     package import Rule
 
@@ -53,7 +54,7 @@
 
         package func line(
             name: Swift.String,
-            sha: Swift.String,
+            sha: Git.Object.ID?,
             tool: Swift.String,
             part: Swift.String,
             before: Rule.Sweep.Lint,
@@ -66,7 +67,7 @@
             }
             return .object([
                 ("name", .string(name)),
-                ("sha", .string(sha)),
+                ("sha", .string(sha?.description ?? "")),
                 ("tool", .string(tool)),
                 ("part", .string(part)),
                 ("verdict", .string(verdict)),

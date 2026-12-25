@@ -1,4 +1,5 @@
 #if Command
+    package import Git
     package import JSON
     internal import Package_Manager
     package import Package_Manager_Model
@@ -9,7 +10,7 @@
         @Memberwise
         package struct Result: Swift.Sendable, Swift.Equatable {
             package var name: Package.Name
-            package var sha: Swift.String
+            package var sha: Git::Git.Object.ID?
             package var platform: Swift.String
             package var state: State
             package var detail: Swift.String
@@ -31,7 +32,7 @@
             }
             return Rule.Composition.Result(
                 name: .init(_unchecked: name),
-                sha: sha,
+                sha: Git::Git.Object.ID(rawValue: sha),
                 platform: platform,
                 state: state,
                 detail: detail,
@@ -45,7 +46,7 @@
         ) throws(JSON.Error) {
             let result = copy output
             try object.serialize(
-                ("\(result.name)", result.sha, result.platform, result.state.rawValue, result.detail, result.tests),
+                ("\(result.name)", result.sha?.description ?? "", result.platform, result.state.rawValue, result.detail, result.tests),
                 into: &buffer
             )
         }

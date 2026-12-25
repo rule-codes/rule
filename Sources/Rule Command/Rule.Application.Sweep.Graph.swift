@@ -152,7 +152,7 @@
                 kind: row?.kind.flatMap(Rule::Rule.Kind.init(name:)),
                 files: try swiftFiles(in: root),
                 dependencies: derived.dependencies,
-                sha: sha,
+                sha: Git::Git.Object.ID(rawValue: sha),
                 platforms: row?.platforms ?? [],
                 target: row?.embeddedTarget ?? "",
                 content: derived.content,

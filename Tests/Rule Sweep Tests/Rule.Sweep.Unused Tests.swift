@@ -1,4 +1,5 @@
 #if Command
+    import Git
     import JSON
     import Rule
     import Rule_Composition
@@ -7,7 +8,7 @@
     @testable import Rule_Sweep
 
     @Suite struct `Rule.Sweep.Unused Tests` {
-        let sha = "000000000000000000000000000000000000000a"
+        let sha = Git.Object.ID(rawValue: "000000000000000000000000000000000000000a")
 
         @Test func `the dependents are the repositories of the graph that name the repository, sorted`() {
             let graph: [Rule.Composition.Plan.Node] = [

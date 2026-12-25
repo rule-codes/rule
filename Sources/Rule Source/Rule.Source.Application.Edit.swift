@@ -131,10 +131,10 @@
                 throw .filesystem("cannot read \(path)")
             }
 
-            func selected(_ path: Swift.String) -> Swift.Bool {
-                if upstream?.kept.contains(path) == true { return false }
+            func selected(_ path: Git.Path) -> Swift.Bool {
+                if upstream?.kept.contains(path.description) == true { return false }
                 guard let only else { return true }
-                return only.contains(path) || originals[path] == nil
+                return only.contains(path.description) || originals[path.description] == nil
             }
 
             var state = originals
@@ -176,14 +176,15 @@
                 var rules: [Swift.String: [Swift.String: Swift.Int]] = [:]
                 for finding in findings {
                     guard let file = finding.diagnostic.location.file.path?.string, file.hasPrefix(prefix) else { continue }
-                    let path = Swift.String(file.dropFirst(prefix.count))
+                    guard let path = Git.Path(rawValue: Swift.String(file.dropFirst(prefix.count))) else { continue }
                     counts[Self.key(finding.rule, path), default: 0] += 1
-                    rules[path, default: [:]][finding.rule.token, default: 0] += 1
+                    rules[path.description, default: [:]][finding.rule.token, default: 0] += 1
                 }
                 var excused: Swift.Set<Swift.String> = []
                 for finding in measurement.suppressions {
                     guard let file = finding.diagnostic.location.file.path?.string, file.hasPrefix(prefix) else { continue }
-                    excused.insert(Self.key(finding.rule, Swift.String(file.dropFirst(prefix.count))))
+                    guard let path = Git.Path(rawValue: Swift.String(file.dropFirst(prefix.count))) else { continue }
+                    excused.insert(Self.key(finding.rule, path))
                 }
 
                 if narrow != nil {
@@ -191,9 +192,8 @@
                         guard case .edits = evidence.disposition, evidence.file.hasPrefix(prefix),
                             wanted.isEmpty ? !Rule.Source.Bundle.asked.contains(evidence.rule.token) : wanted.contains(evidence.rule.token)
                         else { return false }
-                        let file = Swift.String(evidence.file.dropFirst(prefix.count))
-                        let key = Self.key(evidence.rule, file)
-                        return selected(file) && (counts[key] ?? 0) > 0
+                        guard let file = Git.Path(rawValue: Swift.String(evidence.file.dropFirst(prefix.count))) else { return false }
+                        return selected(file) && (counts[Self.key(evidence.rule, file)] ?? 0) > 0
                     }
                     guard repairable else { break }
                     narrow = nil
@@ -202,7 +202,7 @@
 
                 var reverted = false
                 for edit in pending {
-                    let after = edit.changes.keys.reduce(0) { $0 + (counts[Self.key(edit.rule, $1)] ?? 0) }
+                    let after = edit.changes.keys.compactMap(Git.Path.init(rawValue:)).reduce(0) { $0 + (counts[Self.key(edit.rule, $1)] ?? 0) }
                     var others: [Swift.String: Swift.Int] = [:]
                     for path in edit.changes.keys {
                         for (rule, count) in rules[path] ?? [:] { others[rule, default: 0] += count }
@@ -223,11 +223,11 @@
                         continue
                     }
                     for (path, contents) in edit.snapshot {
-                        try Self.stage(contents, at: path, in: staged)
+                        try Self.stage(contents, at: try Self.tracked(path), in: staged)
                         state[path] = contents
                     }
                     refused.insert(edit.identity)
-                    declined[edit.file] =
+                    declined[edit.file.description] =
                         after >= edit.before
                         ? "the repair of '\(edit.rule.token)' cleared no finding and was taken back"
                         : "the repair of '\(edit.rule.token)' made a finding of another rule and was taken back"
@@ -248,8 +248,8 @@
                         continue
                     }
                     let file = Swift.String(evidence.file.dropFirst(prefix.count))
-                    guard selected(file) else { continue }
-                    let key = Self.key(evidence.rule, file)
+                    guard let tracked = Git.Path(rawValue: file), selected(tracked) else { continue }
+                    let key = Self.key(evidence.rule, tracked)
                     guard let before = counts[key], before > 0, let contents = state[file] else { continue }
                     guard !excused.contains(key) else {
                         declined[file] = "a finding of '\(evidence.rule.token)' is suppressed there, so its repair is a person's"
@@ -272,7 +272,7 @@
                     }
                     if let broken = unparsed.min() {
                         refused.insert(identity)
-                        declined[file] = Self.unparsed(rule: evidence.rule.token, file: broken)
+                        declined[file] = Self.unparsed(rule: evidence.rule.token, file: try Self.tracked(broken))
                         continue
                     }
                     if let reason = refusal(of: changes, in: state, rule: evidence.rule.token) {
@@ -285,15 +285,15 @@
                     var snapshot: [Swift.String: [Swift.UInt8]?] = [:]
                     for (path, contents) in changes {
                         snapshot[path] = .some(state[path])
-                        try Self.stage(contents, at: path, in: staged)
+                        try Self.stage(contents, at: try Self.tracked(path), in: staged)
                         state[path] = contents
                     }
                     pending.append(
                         .init(
                             rule: evidence.rule,
-                            file: file,
+                            file: tracked,
                             identity: identity,
-                            before: changes.keys.reduce(0) { $0 + (counts[Self.key(evidence.rule, $1)] ?? 0) },
+                            before: changes.keys.compactMap(Git.Path.init(rawValue:)).reduce(0) { $0 + (counts[Self.key(evidence.rule, $1)] ?? 0) },
                             others: changes.keys.reduce(into: [:]) { sum, path in
                                 for (rule, count) in rules[path] ?? [:] { sum[rule, default: 0] += count }
                             },
@@ -305,7 +305,7 @@
                 if pending.isEmpty { break }
             }
 
-            governed = governed.filter(selected)
+            governed = governed.filter { Git.Path(rawValue: $0).map(selected) ?? false }
             if wanted.isEmpty, let engine = profile.engines.first(where: { $0.id == swiftLint }), !governed.isEmpty {
                 let correctable = engine.rules.filter { policy.lint.correctable.contains($0) }
                 let found = await process.run(
@@ -324,7 +324,7 @@
                     guard let contents = state[path] else { continue }
                     let escaped = Rule.Source.Literals.escaped(contents)
                     guard escaped != contents, !changes(contents, to: escaped) else { continue }
-                    try Self.stage(escaped, at: path, in: staged)
+                    try Self.stage(escaped, at: try Self.tracked(path), in: staged)
                     repairs.append(
                         .init(
                             rule: "invisible_character",
@@ -359,10 +359,10 @@
                             guard state[path] != contents else { continue }
                         }
                         if !Self.parses(contents), state[path].map(Self.parses) ?? true {
-                            try Self.stage(state[path], at: path, in: staged)
+                            try Self.stage(state[path], at: try Self.tracked(path), in: staged)
                             declined[path] = Self.unparsed(
                                 rule: tokens.isEmpty ? "swiftlint" : tokens.joined(separator: ", "),
-                                file: path
+                                file: try Self.tracked(path)
                             )
                             continue
                         }
@@ -391,22 +391,22 @@
                     engine.environment
                 )
                 for (path, disables) in Self.superfluousDisables(in: linted.output, prefix: prefix) {
-                    guard selected(path), let contents = state[path] else { continue }
+                    guard let tracked = Git.Path(rawValue: path), selected(tracked), let contents = state[path] else { continue }
                     let text = Swift.String(decoding: contents, as: Swift.UTF8.self)
                     let mended = Swift.Array(Self.withoutSuperfluousDisables(text, disables).utf8)
                     guard mended != contents else { continue }
                     guard Self.parses(mended) || !Self.parses(contents) else {
-                        declined[path] = Self.unparsed(rule: "superfluous_disable_command", file: path)
+                        declined[path] = Self.unparsed(rule: "superfluous_disable_command", file: tracked)
                         continue
                     }
                     repairs.append(
                         .init(
                             rule: "superfluous_disable_command",
-                            file: try Self.tracked(path),
+                            file: tracked,
                             lines: Rule.Source.Repaired.Repair.lines(before: contents, after: mended)
                         )
                     )
-                    try Self.stage(mended, at: path, in: staged)
+                    try Self.stage(mended, at: tracked, in: staged)
                     state[path] = mended
                 }
             }
@@ -420,6 +420,7 @@
             var createdByContents = Swift.Dictionary(grouping: created) { state[$0] }.mapValues { $0[...] }
             for path in originals.keys.sorted() {
                 guard let original = originals[path] else { continue }
+                let tracked = try Self.tracked(path)
                 guard let contents = state[path] else {
                     postconditions.append(.absent(path: path))
                     if let destination = createdByContents[original]?.popFirst() {
@@ -428,19 +429,19 @@
                         postconditions.append(.file(path: destination, digest: Self.digest(original)))
                         moved.append(.init(from: path, to: destination))
                     } else {
-                        operations.append(.delete(path: path, expected: Self.digest(original)))
+                        operations.append(.delete(path: tracked, expected: Self.digest(original)))
                         deleted.append(path)
                     }
                     continue
                 }
                 guard contents != original else { continue }
-                operations.append(.rewrite(path: path, expected: Self.digest(original), replacement: contents))
+                operations.append(.rewrite(path: tracked, expected: Self.digest(original), replacement: contents))
                 postconditions.append(.file(path: path, digest: Self.digest(contents)))
                 rewritten.append(path)
             }
             for path in created {
                 guard let contents = state[path] else { continue }
-                operations.append(.create(path: path, contents: contents))
+                operations.append(.create(path: try Self.tracked(path), contents: contents))
                 postconditions.append(.file(path: path, digest: Self.digest(contents)))
             }
             let refusals = declined.map { Rule.Source.Repaired.Declined(file: $0.key, reason: $0.value) }
@@ -511,13 +512,13 @@
         ) async throws(Rule.Error) -> (contents: [Swift.UInt8], tokens: [Swift.String]) {
             var kept = original
             var tokens: [Swift.String] = []
-            try Self.stage(kept, at: path.description, in: staged)
+            try Self.stage(kept, at: path, in: staged)
             for rule in rules {
                 let corrected = await correct([rule], in: [prefix + path.description], under: scratch, with: engine)
                 guard corrected.status == 0, case .success(let contents) = staged.read(path.description),
                     !changes(original, to: contents), !Rule.Source.Literals.altered(original, to: contents)
                 else {
-                    try Self.stage(kept, at: path.description, in: staged)
+                    try Self.stage(kept, at: path, in: staged)
                     continue
                 }
                 kept = contents
@@ -551,7 +552,7 @@
     extension Rule.Source.Application {
         private struct Edit {
             let rule: Rule::Rule.Source.Check.ID
-            let file: Swift.String
+            let file: Git.Path
             let identity: Swift.String
             let before: Swift.Int
             let others: [Swift.String: Swift.Int]
@@ -559,8 +560,8 @@
             let snapshot: [Swift.String: [Swift.UInt8]?]
         }
 
-        private static func key(_ rule: Rule::Rule.Source.Check.ID, _ file: Swift.String) -> Swift.String {
-            rule.token + "\u{0}" + file
+        private static func key(_ rule: Rule::Rule.Source.Check.ID, _ file: Git.Path) -> Swift.String {
+            rule.token + "\u{0}" + file.description
         }
 
         private static func reasons(_ reasons: [Rule::Rule.Source.Reason]) -> Swift.String {
@@ -587,20 +588,21 @@
             !SwiftParser.Parser.parse(source: Swift.String(decoding: contents, as: Swift.UTF8.self)).hasError
         }
 
-        static func unparsed(rule: Swift.String, file: Swift.String) -> Swift.String {
+        static func unparsed(rule: Swift.String, file: Git.Path) -> Swift.String {
             "the repair of '\(rule)' left \(file) with Swift that does not parse and was taken back"
         }
 
         private static func stage(
             _ contents: [Swift.UInt8]?,
-            at path: Swift.String,
+            at path: Git.Path,
             in staged: Rule::Rule.Source.Repair.Disk
         ) throws(Rule.Error) {
+            let file = path.description
             let result: Result<Void, Rule::Rule.Source.Reason> =
                 if let contents {
-                    staged.write(path, contents)
-                } else if staged.exists(path) {
-                    staged.delete(path)
+                    staged.write(file, contents)
+                } else if staged.exists(file) {
+                    staged.delete(file)
                 } else {
                     .success(())
                 }
@@ -615,29 +617,25 @@
             in state: [Swift.String: [Swift.UInt8]]
         ) -> Result<[Swift.String: [Swift.UInt8]?], Rule.Source.Repaired.Refusal> {
             var changes: [Swift.String: [Swift.UInt8]?] = [:]
-            func current(_ path: Swift.String) -> [Swift.UInt8]? {
-                if let change = changes[path] { return change }
-                return state[path]
+            func current(_ path: Git.Path) -> [Swift.UInt8]? {
+                if let change = changes[path.description] { return change }
+                return state[path.description]
             }
-            func relative(_ path: Swift.String) -> Swift.String? {
-                let relative = path.hasPrefix(prefix) ? Swift.String(path.dropFirst(prefix.count)) : path
-                guard !relative.isEmpty, !relative.hasPrefix("/"), relative.hasSuffix(".swift"),
-                    !relative.split(separator: "/", omittingEmptySubsequences: false).contains(where: {
-                        $0.isEmpty || $0 == "." || $0 == ".."
-                    })
-                else { return nil }
-                return relative
+            func relative(_ text: Swift.String) -> Git.Path? {
+                let relative = text.hasPrefix(prefix) ? Swift.String(text.dropFirst(prefix.count)) : text
+                guard relative.hasSuffix(".swift") else { return nil }
+                return Git.Path(rawValue: relative)
             }
-            func free(_ path: Swift.String) -> Swift.Bool {
+            func free(_ path: Git.Path) -> Swift.Bool {
                 guard current(path) == nil else { return false }
-                let folded = path.lowercased().split(separator: "/")
+                let folded = path.description.lowercased().split(separator: "/")
                 func clashes(_ other: Swift.String) -> Swift.Bool {
                     let components = other.lowercased().split(separator: "/")
                     guard components != folded else { return true }
                     return folded.count > 2 && components.count > 2 && components.last == folded.last
                         && components.prefix(2).elementsEqual(folded.prefix(2))
                 }
-                return !state.keys.contains { current($0) != nil && clashes($0) }
+                return !state.keys.contains { Git.Path(rawValue: $0).flatMap(current) != nil && clashes($0) }
                     && !changes.contains { $0.value != nil && clashes($0.key) }
             }
             for edit in edits {
@@ -645,26 +643,26 @@
                 case .rewrite(let path, let contents):
                     guard let path = relative(path) else { return .failure(.init("\(path) is no source file of the package")) }
                     guard current(path) != nil else { return .failure(.init("\(path) is not there to rewrite")) }
-                    changes[path] = .some(Swift.Array(contents.utf8))
+                    changes[path.description] = .some(Swift.Array(contents.utf8))
 
                 case .create(let path, let contents):
                     guard let path = relative(path) else { return .failure(.init("\(path) is no source file of the package")) }
                     guard free(path) else { return .failure(.init("\(path) is there already")) }
-                    changes[path] = .some(Swift.Array(contents.utf8))
+                    changes[path.description] = .some(Swift.Array(contents.utf8))
 
                 case .move(let from, let to):
                     guard let from = relative(from), let to = relative(to) else {
                         return .failure(.init("\(from) or \(to) is no source file of the package"))
                     }
                     guard let contents = current(from) else { return .failure(.init("\(from) is not there to move")) }
-                    changes[from] = .some(nil)
+                    changes[from.description] = .some(nil)
                     guard free(to) else { return .failure(.init("\(to) is there already")) }
-                    changes[to] = .some(contents)
+                    changes[to.description] = .some(contents)
 
                 case .delete(let path):
                     guard let path = relative(path) else { return .failure(.init("\(path) is no source file of the package")) }
                     guard current(path) != nil else { return .failure(.init("\(path) is not there to remove")) }
-                    changes[path] = .some(nil)
+                    changes[path.description] = .some(nil)
                 }
             }
             return .success(changes)
@@ -672,9 +670,9 @@
     }
 
     extension Rule.Source.Application {
-        fileprivate static func tracked(_ path: Swift.String) throws(Rule.Error) -> Git.Path {
-            guard let tracked = Git.Path(rawValue: path) else {
-                throw .filesystem("a repaired file is not a path Git can track: \(path)")
+        fileprivate static func tracked(_ text: Swift.String) throws(Rule.Error) -> Git.Path {
+            guard let tracked = Git.Path(rawValue: text) else {
+                throw .filesystem("a repaired file is not a path Git can track: \(text)")
             }
             return tracked
         }

@@ -2,13 +2,13 @@
     internal import Byte
     internal import NIST_FIPS_180_4
     internal import Product_Macro
-    internal import Rule
+    package import Rule
 
     extension Rule.Reason {
         @Memberwise
         package struct Place: Sendable, Hashable {
             package let name: Swift.String
-            package let digest: Swift.String
+            package let digest: Rule.Reason.Digest
         }
     }
 
@@ -17,7 +17,7 @@
             let bytes = code.joined(separator: "\u{0}").utf8.map(Byte.init(_:))
             self.init(
                 name: parts.filter { !$0.isEmpty }.joined(separator: " "),
-                digest: Swift.String(NIST.FIPS.`180-4`.SHA256.digest(bytes).hex.prefix(16))
+                digest: .init(Swift.String(NIST.FIPS.`180-4`.SHA256.digest(bytes).hex.prefix(16)))
             )
         }
     }

@@ -1,14 +1,15 @@
 #if Command
+    internal import Path
     import Rule
     internal import SwiftSyntax
 
     extension Rule.Fork.Own {
         struct Walker {
-            let path: Swift.String
+            let path: Path::Path
             let converter: SourceLocationConverter
             var declarations: [Rule.Fork.Own.Declaration] = []
 
-            init(path: Swift.String, converter: SourceLocationConverter) {
+            init(path: Path::Path, converter: SourceLocationConverter) {
                 self.path = path
                 self.converter = converter
             }
@@ -57,7 +58,7 @@
         }
 
         private mutating func keep(_ name: Swift.String, at start: Swift.Int, lines: Swift.Int) {
-            declarations.append(.init(path: path, line: start, name: name, lines: lines))
+            declarations.append(.init(path: path.string, line: start, name: name, lines: lines))
         }
 
         private func line(_ position: AbsolutePosition) -> Swift.Int {

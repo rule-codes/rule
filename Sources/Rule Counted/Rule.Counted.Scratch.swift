@@ -29,7 +29,7 @@
             let identity = Self.identity(of: location ?? checkout ?? package)
             let supported = support.map { "\n                .product(name: \"\($0)\", package: \"\(identity)\")," }.joined()
             let targets = libraries.map { library in
-                let taken = (products[library.target] ?? []).filter { $0 != library.product && !support.contains($0) }
+                let taken = (products[library.target] ?? []).filter { $0 != "\(library.product)" && !support.contains($0) }
                 let others =
                     taken.map { "\n                .product(name: \"\($0)\", package: \"\(identity)\")," }.joined()
                     + (foreign[library.target] ?? []).map {
@@ -97,7 +97,7 @@
             let byModule = Dictionary(grouping: libraries) { Package::Package.Module(of: $0.target).name }
             for library in libraries {
                 guard let modules = imported[library.target] else { continue }
-                let taken = modules.flatMap { byModule[$0] ?? [] }.filter { $0.target != library.target }.map(\.product)
+                let taken = modules.flatMap { byModule[$0] ?? [] }.filter { $0.target != library.target }.map { "\($0.product)" }
                 if !taken.isEmpty { products[library.target] = Swift.Array(Swift.Set(taken)).sorted() }
             }
             return products

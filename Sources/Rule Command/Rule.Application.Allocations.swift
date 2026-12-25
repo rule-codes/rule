@@ -661,7 +661,7 @@
                 if !more.declarations.isEmpty || !more.conformances.isEmpty { countings[index].replan(knowing: more) }
                 countings[index].foreign = countings[index].modules.sorted().compactMap { module in
                     guard let found = modules[module], let location = locations[Self.basename(found.folder).lowercased()] else { return nil }
-                    return (found.library.product, location)
+                    return ("\(found.library.product)", location)
                 }
             }
         }

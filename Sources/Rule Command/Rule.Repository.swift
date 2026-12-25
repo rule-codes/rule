@@ -25,7 +25,7 @@
 
         static func isFork(_ row: Rule.Inventory.Row?, of origin: Rule.Repository.Slug) -> Swift.Bool {
             guard let upstream = row?.upstream.flatMap(Rule.Fork.Closure.Upstream.init) else { return false }
-            return upstream.repository.lowercased() == origin.description.lowercased()
+            return upstream.repository.description.lowercased() == origin.description.lowercased()
         }
 
         static func present(

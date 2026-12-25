@@ -241,7 +241,7 @@
                 }
                 let replacement = [UInt8](contents.utf8)
                 files[path] = .init(path: path, contents: replacement)
-                return .rewrite(path: path.description, expected: digest(original), replacement: replacement)
+                return .rewrite(path: path, expected: digest(original), replacement: replacement)
 
             case .create(let path, let contents):
                 let path = try relative(path, root: root)
@@ -249,7 +249,7 @@
                 guard files[path] == nil else { throw .init(code: "create-collision", detail: path.description) }
                 let bytes = [UInt8](contents.utf8)
                 files[path] = .init(path: path, contents: bytes)
-                return .create(path: path.description, contents: bytes)
+                return .create(path: path, contents: bytes)
 
             case .move(let from, let to):
                 let from = try relative(from, root: root)
@@ -271,7 +271,7 @@
                     throw .init(code: "delete-source", detail: path.description)
                 }
                 files[path] = .init(path: path, contents: nil)
-                return .delete(path: path.description, expected: digest(contents))
+                return .delete(path: path, expected: digest(contents))
             }
         }
 
@@ -285,19 +285,19 @@
         }
 
         private static func relative(
-            _ path: Swift.String,
+            _ text: Swift.String,
             root: Swift.String
         ) throws(Rule::Rule.Source.Reason) -> Git.Path {
             let relative: Swift.String
             let prefix = root.hasSuffix("/") ? root : root + "/"
-            if path.hasPrefix(prefix) {
-                relative = Swift.String(path.dropFirst(prefix.count))
-            } else if path.hasPrefix("/") {
-                throw .init(code: "path-escape", detail: path)
+            if text.hasPrefix(prefix) {
+                relative = Swift.String(text.dropFirst(prefix.count))
+            } else if text.hasPrefix("/") {
+                throw .init(code: "path-escape", detail: text)
             } else {
-                relative = path
+                relative = text
             }
-            guard let tracked = Git.Path(rawValue: relative) else { throw .init(code: "path-escape", detail: path) }
+            guard let tracked = Git.Path(rawValue: relative) else { throw .init(code: "path-escape", detail: text) }
             return tracked
         }
 

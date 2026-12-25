@@ -1,4 +1,5 @@
 #if Command
+    package import Path
     import Product_Macro
     package import Rule
 
@@ -6,7 +7,7 @@
         @Memberwise
         package struct Unit: Hashable, Sendable {
             package let module: Swift.String
-            package let file: Swift.String
+            package let file: Path::Path?
             package let isDebug: Swift.Bool
             package let records: [Source]
         }
@@ -42,11 +43,11 @@
             for entry in entries where entry.block == 10 && entry.code == 2 {
                 guard entry.values.count >= 3 else { throw .malformed }
                 guard entry.values[0] == 1 else { continue }
-                records.append(.init(file: try path(entry.values[2]), record: Swift.String(decoding: entry.blob, as: Swift.UTF8.self)))
+                records.append(.init(file: Path::Path(checking: try path(entry.values[2])), record: Swift.String(decoding: entry.blob, as: Swift.UTF8.self)))
             }
             self.init(
                 module: Swift.String(decoding: info.blob.prefix(Swift.Int(clamping: info.values[10])), as: Swift.UTF8.self),
-                file: try path(info.values[7]),
+                file: Path::Path(checking: try path(info.values[7])),
                 isDebug: info.values[8] == 1,
                 records: records
             )

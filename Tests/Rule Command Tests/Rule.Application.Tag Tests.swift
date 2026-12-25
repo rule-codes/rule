@@ -32,7 +32,7 @@
                 snapshot.map {
                     .init(
                         name: .init(_unchecked: $0.name),
-                        sha: $0.sha,
+                        sha: Git.Object.ID(rawValue: $0.sha),
                         platform: "linux",
                         state: states[$0.name] ?? .green,
                         detail: "its detail"

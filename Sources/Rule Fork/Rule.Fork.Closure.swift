@@ -48,7 +48,7 @@
                     case .tests: standing = fork(node).map(Standing.forked) ?? .original
 
                     case .noticed:
-                        let kept = fork(node) == nil ? Self.kept[node.repository.lowercased()] : nil
+                        let kept = fork(node) == nil ? Self.kept[node.repository.description.lowercased()] : nil
                         standing = kept.map(Standing.kept) ?? fork(node).map(Standing.forked) ?? .wanted
 
                     case .brought(let by, _): standing = .kept("which \(by.repository) brings in")

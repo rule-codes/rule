@@ -1,4 +1,5 @@
 #if Command
+    internal import Package
     package import Rule
     package import Rule_Laws
     internal import Markdown
@@ -11,7 +12,7 @@
         package static let listed: Swift.Set<Swift.String> = ["struct", "enum", "class", "actor", "protocol", "typealias", "macro"]
 
         package static func render(
-            repository: Swift.String,
+            repository: Rule.Repository.Slug,
             row: Rule.Inventory.Row?,
             manifest: Manifest,
             interface: Interface?,
@@ -23,7 +24,7 @@
             existing: Swift.String? = nil,
             earlier: Swift.String? = nil
         ) -> Swift.String {
-            let name = repository.split(separator: "/").last.map(Swift.String.init) ?? repository
+            let name = repository.name
             var lines: [Swift.String] = ["# \(name)", ""]
             if let vendor = row?.vendor, !vendor.isEmpty { lines += [unofficial(vendor), ""] }
             if let description = row?.description, !description.isEmpty { lines += [description, ""] }
@@ -58,7 +59,7 @@
                 for contract in contracts {
                     lines += ["### \(code(contract.name))", ""]
                     for operation in contract.operations {
-                        let route = [operation.method, operation.path].compactMap(\.self).joined(separator: " ")
+                        let route = [operation.method, operation.path?.text].compactMap(\.self).joined(separator: " ")
                         lines.append(route.isEmpty ? "- \(code(operation.name))" : "- \(code(operation.name)): \(code(route))")
                     }
                     lines.append("")
@@ -133,7 +134,7 @@
             "\(vendored)\(vendor) API. Not affiliated with \(vendor)."
         }
 
-        package static func beside(_ clash: Clash, repository: Swift.String, package: Swift.String, manifest: Manifest) -> [Swift.String] {
+        package static func beside(_ clash: Clash, repository: Rule.Repository.Slug, package: Swift.String, manifest: Manifest) -> [Swift.String] {
             guard !clash.shares(packageNameOf: repository) else {
                 let alias = clash.module.map { " and give its \(code($0)) module an alias with `moduleAliases`" } ?? ""
                 return [
@@ -144,13 +145,13 @@
             }
             guard let module = clash.module else { return [] }
             let opening = "\(Clash.shared)\(code(module)) here has the same name as the one of \(clash.other)"
-            func line(_ product: Swift.String, _ package: Swift.String, _ new: Swift.String) -> [Swift.String] {
-                let line = ".product(name: \"\(product)\", package: \"\(package)\", moduleAliases: [\"\(module)\": \"\(new)\"])"
+            func line(_ product: Package::Package.Product.Name, _ package: Swift.String, _ new: Swift.String) -> [Swift.String] {
+                let line = ".product(name: \"\(product.underlying)\", package: \"\(package)\", moduleAliases: [\"\(module)\": \"\(new)\"])"
                 return ["\(opening); to use both, write:", "", code(line), ""]
             }
             switch clash.alias {
-            case .theirs(let new): return line(clash.product ?? module, clash.package, new)
-            case .ours(let new): return line(manifest.libraries.first ?? module, package, new)
+            case .theirs(let new): return line(clash.product ?? .init(_unchecked: module), clash.package, new)
+            case .ours(let new): return line(.init(_unchecked: manifest.libraries.first ?? module), package, new)
             case .unknown: return ["\(opening), and no alias is known to build both into one app.", ""]
             }
         }
@@ -159,7 +160,7 @@
             "\(later.follows ? "Follows" : "Does not follow") \(later.document): \(later.reason)"
         }
 
-        package static func install(repository: Swift.String, package: Swift.String, manifest: Manifest) -> [Swift.String] {
+        package static func install(repository: Rule.Repository.Slug, package: Swift.String, manifest: Manifest) -> [Swift.String] {
             let libraries = manifest.libraries
             guard !libraries.isEmpty else { return [] }
             return [code(".package(url: \"https://github.com/\(repository)\", branch: \"main\")")]

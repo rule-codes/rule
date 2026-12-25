@@ -1,4 +1,5 @@
 #if Command
+    import Git
     import JSON
     import Rule
     import Testing
@@ -22,7 +23,12 @@
                 """
         )
 
-        static let subject = Oracle.Subject(repository: "rule-forks/a-b", revision: "abc", upstream: "https://github.com/a/b", matches: "1.2.3")
+        static let subject = Oracle.Subject(
+            repository: .init(owner: "rule-forks", name: "a-b"),
+            revision: Git.Object.ID(rawValue: "abc0000000000000000000000000000000000000")!,
+            upstream: "https://github.com/a/b",
+            matches: "1.2.3"
+        )
 
         static func fallback(_ standing: Fallback.Standing) -> [Fallback] {
             accepted.fallbacks.map { Fallback(difference: $0, standing: standing) }

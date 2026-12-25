@@ -7,6 +7,7 @@
     import JSON
     import Package_Manager
     import Package_Manager_Model
+    import Path
     import Process
     import Product_Macro
     package import Rule
@@ -151,8 +152,8 @@
             _ directory: Swift.String
         ) async throws(Rule::Rule.Error) -> (lines: Swift.String, work: Swift.String, failed: Swift.Bool) {
             let (subject, checkout) = try await Rule.Application.Fork.subject(of: directory, inventory: inventory)
-            let repository = subject.repository
-            let revision = subject.revision
+            let repository = subject.repository.description
+            let revision = subject.revision.description
             let upstream = subject.upstream
             let matches = subject.matches
             let work = try Rule.Application.Fork.work(self.work, tool: "oracle", for: repository)
@@ -235,7 +236,7 @@
             let review = accepted.review(gaps)
             for gap in gaps {
                 let test = gap.kind == .test ? " \(gap.symbol):" : ""
-                let place = gap.file.isEmpty ? test : " \(gap.file):\(gap.line):\(gap.column):"
+                let place = gap.file.map { " \($0):\(gap.line):\(gap.column):" } ?? test
                 let listed = review.accepted.contains(gap) ? " (listed in the README)" : ""
                 print("\(gap.kind.rawValue)\(gap.round > 0 ? " (build \(gap.round))" : "")\(listed):\(place) \(gap.message)")
             }
@@ -448,7 +449,7 @@
 
         private static func mirror(_ source: Swift.String, at destination: Swift.String) throws(Rule::Rule.Error) {
             guard File(try Rule.Application.Compose.path(source)).stat.isDirectory else {
-                return try Rule::Rule.Composition.link(at: destination, to: source)
+                return try Rule::Rule.Composition.link(at: "\(destination)", to: "\(source)")
             }
             try Rule.Application.Compose.make(destination)
             for entry in try Rule.Application.Sweep.Graph.entries(of: source) {
@@ -461,7 +462,7 @@
             at destination: Swift.String
         ) throws(Rule::Rule.Error) {
             guard try Self.supports(source) else {
-                return try Rule::Rule.Composition.link(at: destination, to: source)
+                return try Rule::Rule.Composition.link(at: "\(destination)", to: "\(source)")
             }
             try Rule.Application.Compose.make(destination)
             for entry in try Rule.Application.Sweep.Graph.entries(of: source) {

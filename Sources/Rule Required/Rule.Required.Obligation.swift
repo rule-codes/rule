@@ -1,4 +1,5 @@
 #if Command
+    package import Git
     import Product_Macro
     package import Rule
 
@@ -8,7 +9,7 @@
             package let declaration: Swift.String
             package let kind: Kind
             package let detail: Swift.String
-            package let file: Swift.String
+            package let file: Git::Git.Path
             package let line: Swift.Int
             package let place: Swift.String
             package let state: State

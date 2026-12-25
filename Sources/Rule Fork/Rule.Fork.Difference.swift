@@ -1,5 +1,7 @@
 #if Command
+    import Git
     package import JSON
+    import Path
     package import Rule
 
     extension Rule.Fork {
@@ -46,7 +48,7 @@
         package static func subjects(of gap: Rule.Fork.Oracle.Gap) -> [Swift.String]? {
             switch gap.kind {
             case .target: [gap.symbol]
-            case .compile: [gap.file] + heads(of: gap.file, before: "/")
+            case .compile: [gap.file?.string ?? ""] + heads(of: gap.file?.string ?? "", before: "/")
             case .test: [gap.symbol] + heads(of: gap.symbol, before: ".")
             case .run: nil
             }
@@ -69,8 +71,8 @@
 
         package func json(of subject: Rule.Fork.Oracle.Subject) -> JSON {
             .object([
-                ("repository", .string(subject.repository)),
-                ("revision", .string(subject.revision)),
+                ("repository", .string(subject.repository.description)),
+                ("revision", .string(subject.revision.description)),
                 ("upstream", .string(subject.upstream)),
                 ("matches", .string(subject.matches)),
                 ("tag", .string(subject.tag)),

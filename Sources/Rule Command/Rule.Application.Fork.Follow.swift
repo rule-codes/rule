@@ -77,18 +77,18 @@
             guard Self.isNewer(tag, than: subject.matches) else {
                 throw .configuration("\(subject.repository) matches \(subject.matches) already, and \(tag) is not newer")
             }
-            let work = try Rule.Application.Fork.work(self.work, tool: "follow", for: subject.repository)
+            let work = try Rule.Application.Fork.work(self.work, tool: "follow", for: subject.repository.description)
             defer { for name in ["index", "before", "after"] { Rule.Application.Sweep.remove("\(work)/\(name)") } }
             let git = Checkout(root: checkout, index: "\(work)/index")
             let base = try await git.commit(at: subject.matches, of: subject.upstream)
             let tagged = try await git.commit(at: tag, of: subject.upstream)
-            guard try await git.isRelated(tagged, to: subject.revision) else {
+            guard try await git.isRelated(tagged, to: subject.revision.description) else {
                 throw .repository("\(checkout) shares no commit with \(subject.upstream), so it is no fork of it that can follow a tag")
             }
             let (old, new) = (try await git.files(at: base), try await git.files(at: tagged))
             let before = try await git.manifest(at: base, among: old, into: "\(work)/before")
             let after = try await git.manifest(at: tagged, among: new, into: "\(work)/after")
-            let fork = try await git.files(at: subject.revision)
+            let fork = try await git.files(at: subject.revision.description)
             let follow = Rule::Rule.Fork.Follow(
                 fork: fork,
                 from: old,
@@ -101,10 +101,10 @@
             lines += manifest.isEmpty ? ["the upstream's manifest: no change"] : manifest
             let sides = follow.sides(of: new)
             lines.append("files after it: \(follow.tree.count), of which \(sides.upstream) are the upstream's at \(tag) and \(sides.fork) the fork's own")
-            if follow.tree == fork, try await git.isAncestor(tagged, of: subject.revision) {
+            if follow.tree == fork, try await git.isAncestor(tagged, of: subject.revision.description) {
                 lines.append("the checkout holds all of this already, so no commit was made")
             } else {
-                let commit = try await git.merge(tagged, into: subject.revision, from: fork, as: follow.tree, message: Self.message(tag, tagged))
+                let commit = try await git.merge(tagged, into: subject.revision.description, from: fork, as: follow.tree, message: Self.message(tag, tagged))
                 lines.append("made the merge commit \(commit); `git reset --hard \(subject.revision)` takes it back")
             }
             return lines + Self.next(tag: tag, commit: tagged, applying: !manifest.isEmpty)

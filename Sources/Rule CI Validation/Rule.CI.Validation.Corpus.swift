@@ -9,12 +9,12 @@
     extension Rule.CI.Validation {
         @Memberwise
         package struct Corpus: Sendable {
-            package let root: String
+            package let root: Swift.String
         }
     }
 
     extension Rule.CI.Validation.Corpus {
-        internal func ruleDirectories(matching prefix: String = "") throws(Rule.CI.Validation.Defect) -> [File.Path.Component] {
+        internal func ruleDirectories(matching prefix: Swift.String = "") throws(Rule.CI.Validation.Defect) -> [File.Path.Component] {
             guard let names = names(below: "") else {
                 throw Rule.CI.Validation.Defect.unreadableSubject(root: root)
             }
@@ -47,15 +47,15 @@
             return scenarios
         }
 
-        private func location(_ relative: String) -> File.Directory? {
+        private func location(_ relative: Swift.String) -> File.Directory? {
             do { return try File.Directory(validating: relative.isEmpty ? root : "\(root)/\(relative)") } catch { return nil }
         }
 
-        private func names(below relative: String) -> [String]? {
+        private func names(below relative: Swift.String) -> [Swift.String]? {
             location(relative).flatMap(Rule::Rule.CI.Validation.names(at:))
         }
 
-        private func isFolder(below relative: String) -> Bool {
+        private func isFolder(below relative: Swift.String) -> Bool {
             location(relative).map { File($0.path).stat.isDirectory } ?? false
         }
     }

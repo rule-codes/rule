@@ -1,4 +1,5 @@
 #if Command
+    import Git
     import Compiler
     import Compiler_Symbol_Graph
     import Rule
@@ -8,7 +9,7 @@
     extension Rule.Required.Package {
         struct Declared {
             let symbol: Compiler.Symbol
-            let file: Swift.String
+            let file: Git::Git.Path
             let line: Swift.Int
         }
     }

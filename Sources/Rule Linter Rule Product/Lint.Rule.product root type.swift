@@ -1,4 +1,5 @@
 #if Command
+    internal import Path
     public import Lint
     public import Lint_Place
     internal import Rule_Definitions
@@ -7,7 +8,7 @@
     extension Lint.Rule {
 
         public static let `product root type` = Lint.Rule(.`product root type`, suppression: .both) { source in
-            guard let target = productRootSourceTarget(of: source.file.name.id),
+            guard let target = productRootSourceTarget(of: source.address),
                 !target.hasSuffix("Test Support"),
                 !target.split(separator: " ").contains(where: {
                     $0 == "Macro" || $0 == "Macros" || $0 == "Plugin" || $0 == "Plugins"
@@ -21,7 +22,8 @@
         }
     }
 
-    private func productRootSourceTarget(of filePath: Swift::String) -> Swift::String? {
+    private func productRootSourceTarget(of file: Path::Path) -> Swift::String? {
+        let filePath = file.portable
         let parts = filePath.split(separator: "/", omittingEmptySubsequences: true)
         guard let index = parts.firstIndex(of: "Sources") else { return nil }
         let next = parts.index(after: index)

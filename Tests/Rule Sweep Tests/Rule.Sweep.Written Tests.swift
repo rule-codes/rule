@@ -2,6 +2,7 @@
     import Byte
     import Git
     import JSON
+    import Path
     import Rule
     import Sweep
     import Testing
@@ -88,12 +89,12 @@
         }
 
         @Test func `a loosened expectation is written with the name and owner of its repository first`() throws {
-            let finding = Rule.Sweep.Expectations.Finding(commit: sha.description, file: "Tests/A.swift", line: 4, kind: .known, test: "adds", named: true)
+            let finding = Rule.Sweep.Expectations.Finding(commit: sha, file: "Tests/A.swift", line: 4, kind: .known, test: "adds", named: true)
             #expect(
                 try finding.loosening(name: "a", owner: "o").json.serialize()
                     == #"{"name":"a","owner":"o","commit":"000000000000000000000000000000000000000a","file":"Tests/A.swift","line":4,"kind":"known issue","test":"adds","named":true}"#
             )
-            let nowhere = Rule.Sweep.Expectations.Finding(commit: "c", file: "Tests/A.swift", line: 4, kind: .known, test: "adds", named: true)
+            let nowhere = Rule.Sweep.Expectations.Finding(commit: sha, file: "/Tests/A.swift", line: 4, kind: .known, test: "adds", named: true)
             #expect(throws: Rule.Error.self) { try nowhere.loosening(name: "a", owner: "o") }
         }
     }

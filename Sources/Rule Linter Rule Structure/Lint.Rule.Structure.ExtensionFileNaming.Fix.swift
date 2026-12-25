@@ -14,7 +14,7 @@
         let filename = path.split(separator: "/").last.map(Swift::String.init) ?? path
         guard filename.hasSuffix(".swift"), !structureIsEntryPointFile(source) else { return .unchanged }
         let basename = structureBareName(Swift::String(filename.dropLast(".swift".count)))
-        guard structureFileNameNestedPathMismatch(basename: filename, tree: source.tree) == nil else { return .unchanged }
+        guard structureFileNameNestedPathMismatch(of: source.path, tree: source.tree) == nil else { return .unchanged }
         let collector = StructureExtensionFileNamingCollector(source.tree)
         let verdict = structureExtensionFileNamingVerdict(basename: basename, collector: collector)
         if let type = collector.declared.first {

@@ -96,8 +96,8 @@
             let findings = try Rule.Sweep.Expectations.reading(in: directory, after: start, through: named).findings()
             #expect(
                 findings == [
-                    .init(commit: unnamed.description, file: file, line: 6, kind: .expectation, test: "a number parses", named: false),
-                    .init(commit: named.description, file: file, line: 10, kind: .expectation, test: "a string parses", named: true),
+                    .init(commit: unnamed, file: Path::Path(stringLiteral: file), line: 6, kind: .expectation, test: "a number parses", named: false),
+                    .init(commit: named, file: Path::Path(stringLiteral: file), line: 10, kind: .expectation, test: "a string parses", named: true),
                 ]
             )
         }

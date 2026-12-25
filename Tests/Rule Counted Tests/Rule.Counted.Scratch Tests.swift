@@ -1,4 +1,5 @@
 #if Command
+    import Package
     import Rule
     import Rule_Counted
     import Testing

@@ -22,7 +22,7 @@
                 guard reader != nil || (entry.object ?? []).allSatisfy({ $0.key != "reader" }) else {
                     throw .configuration("the reader of a reason is a job's number: \(entry.serialize())")
                 }
-                reasons.append(.init(place: .init(name: name, digest: digest), claim: claim, text: text, writer: writer, reader: reader))
+                reasons.append(.init(place: .init(name: name, digest: .init(digest)), claim: claim, text: text, writer: writer, reader: reader))
             }
             return reasons
         }

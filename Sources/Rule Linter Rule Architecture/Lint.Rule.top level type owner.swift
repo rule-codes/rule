@@ -1,4 +1,5 @@
 #if Command
+    internal import Path
     public import Lint
     public import Lint_Place
     internal import Package
@@ -18,7 +19,7 @@
             let layered = repository.map { ($0.kind ?? .control) != .control } ?? false
             return Lint.Rule(.`top level type owner`(package: name, owner: owner, target: spaced, layered: layered)) { source in
                 guard let repository, (repository.kind ?? .control) != .control,
-                    let target = Manifest.target(ofPath: source.file.name.id),
+                    let target = Manifest.target(ofPath: source.address),
                     !target.hasSuffix("Test Support"),
                     !target.split(separator: " ").contains(where: { $0 == "Macro" || $0 == "Macros" })
                 else { return nil }

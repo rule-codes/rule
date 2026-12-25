@@ -41,7 +41,7 @@
             .`state library`,
             observe: { source, severity in
                 let definition = Guidance.Rule<Lint.Place>.`state library`
-                guard Lint.Seam.Manifest.prefix(of: source.path.portable) == nil else {
+                guard Lint.Seam.Manifest.prefix(of: source.path) == nil else {
                     return Lint.Seam.observation(of: source, severity: severity, identifier: "state library") { site in
                         guard Lint.Seam.Role.isStateLibrary(site.module),
                             site.module != "ComposableArchitecture1"

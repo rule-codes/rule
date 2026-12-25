@@ -22,7 +22,7 @@
             identifier: Swift::String,
             message: (Site) -> Swift::String?
         ) -> Lint.Rule.Observation {
-            guard let prefix = Manifest.prefix(of: source.path.portable) else {
+            guard let prefix = Manifest.prefix(of: source.path) else {
                 return Lint.Rule.Observation(findings: [], coverage: .measured, applicability: .inapplicable)
             }
             let manifest = Manifest.read(source.tree, nested: !prefix.isEmpty)
@@ -34,7 +34,7 @@
             for key in source.index.imports.keys.sorted(by: { $0.portable < $1.portable }) where key.portable.hasPrefix(prefix) {
                 let path = Swift::String(key.portable.dropFirst(prefix.count))
                 let isHost = path.hasPrefix("Hosts/")
-                let target = Manifest.target(of: path, in: manifest)
+                let target = Path::Path(checking: path).flatMap { Manifest.target(of: $0, in: manifest) }
                 guard isHost || target != nil else { continue }
                 for entry in source.index.imports[key] ?? [] {
                     let module = entry.module.split(separator: ".").first.map(Swift::String.init) ?? entry.module

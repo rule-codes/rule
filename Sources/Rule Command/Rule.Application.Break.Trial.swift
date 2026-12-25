@@ -2,6 +2,7 @@
     import Async_Fanout
     import Console
     import File_System
+    import Git
     import JSON
     import Rule
     import Rule_Break
@@ -35,7 +36,7 @@
             for target in targets {
                 for file in try Rule.Application.Allocations.swiftFiles(under: "\(root)/\(target.path)") {
                     let relative = Swift.String(file.dropFirst(root.count + 1))
-                    guard !Rule::Rule.Coverage.Function.generated(relative) else { continue }
+                    guard let path = Git::Git.Path(rawValue: relative), !Rule::Rule.Coverage.Function.generated(path) else { continue }
                     sources[relative] = try Rule.Application.Rename.text(at: Rule.Application.Compose.path(file))
                 }
             }
@@ -79,7 +80,7 @@
             let all = export.regions(root: root, libraries: libraries, excepting: Swift.Set(excepted.keys))
             let unrecordable = sources.mapValues { Rule::Rule.Coverage.Unrecordable(source: $0) }
             let judged = all.filter { region in
-                unrecordable[region.file].map { $0.exception(line: region.start.line, column: region.start.column) == nil } ?? false
+                unrecordable[region.file.description].map { $0.exception(line: region.start.line, column: region.start.column) == nil } ?? false
             }
             return (judged, judged.filter { $0.count == 0 }, processor)
         }
@@ -87,7 +88,9 @@
         func tried(_ regions: [Rule::Rule.Coverage.Region]) async throws(Rule::Rule.Error) -> Rule.Application.Break.Outcome {
             let copy = "\(build)/break/\(root.split(separator: "/").last ?? "package")"
             let uses = Rule::Rule.Break.Uses(sources.values)
-            let read = sources.sorted { $0.key < $1.key }.map { (file: $0.key, source: Rule::Rule.Break.Source($0.value, file: $0.key, uses: uses)) }
+            let read = sources.sorted { $0.key < $1.key }.compactMap { entry in
+                Git::Git.Path(rawValue: entry.key).map { (file: $0, source: Rule::Rule.Break.Source(entry.value, file: $0, uses: uses)) }
+            }
             let every = read.flatMap(\.source.breaks)
             let found = every.filter { candidate in
                 (candidate.kind == .body) == bodies && (!exported || candidate.isPublic) && (changes.map(candidate.isOn) ?? true)
@@ -135,7 +138,7 @@
 
         private func built(
             _ breaks: [Swift.Int: Rule::Rule.Break],
-            _ read: [(file: Swift.String, source: Rule::Rule.Break.Source)],
+            _ read: [(file: Git::Git.Path, source: Rule::Rule.Break.Source)],
             in copy: Swift.String,
             _ configuration: Rule.Application.Test.Limits.Configuration
         ) async throws(Rule::Rule.Error) -> Built {
@@ -284,11 +287,11 @@
         func show(_ regions: Regions, json: Swift.Bool) {
             let shown = Rule::Rule.Coverage.Region.outermost(regions.unrun)
             for region in shown {
-                let text = sources[region.file].map(region.text) ?? ""
+                let text = sources[region.file.description].map(region.text) ?? ""
                 if json {
                     print(
                         JSON.object([
-                            ("state", .string("unrun")), ("file", .string(region.file)), ("line", .number(region.start.line)),
+                            ("state", .string("unrun")), ("file", .string(region.file.description)), ("line", .number(region.start.line)),
                             ("column", .number(region.start.column)), ("last line", .number(region.end.line)),
                             ("last column", .number(region.end.column)), ("text", .string(text)),
                         ]).serialize()
@@ -318,9 +321,9 @@
                     if json {
                         print(
                             JSON.object([
-                                ("state", .string(state)), ("kind", .string(found.kind.spelled)), ("file", .string(found.file)),
+                                ("state", .string(state)), ("kind", .string(found.kind.spelled)), ("file", .string(found.file.description)),
                                 ("line", .number(found.position.line)), ("change", .string(found.change)), ("place", .string(found.place.name)),
-                                ("digest", .string(found.place.digest)), ("recorded", .string(outcome.judged.said(at: found.place))),
+                                ("digest", .string(found.place.digest.description)), ("recorded", .string(outcome.judged.said(at: found.place))),
                             ]).serialize()
                         )
                     } else {
@@ -332,8 +335,8 @@
                 if json {
                     print(
                         JSON.object([
-                            ("state", .string("reasoned")), ("file", .string(found.file)), ("line", .number(found.position.line)),
-                            ("change", .string(found.change)), ("place", .string(found.place.name)), ("digest", .string(found.place.digest)), ("reason", .string(reason)),
+                            ("state", .string("reasoned")), ("file", .string(found.file.description)), ("line", .number(found.position.line)),
+                            ("change", .string(found.change)), ("place", .string(found.place.name)), ("digest", .string(found.place.digest.description)), ("reason", .string(reason)),
                         ]).serialize()
                     )
                 } else {

@@ -1,4 +1,5 @@
 #if Command
+    internal import Path
     public import Lint
     public import Lint_Place
     internal import Package
@@ -14,7 +15,7 @@
             let name = repository?.name ?? "swift-radix"
             let formatter = Package.Concept(Package.Name(_unchecked: name)) == Package.Concept(type: ["Formatter"])
             return Lint.Rule(.`capability before noun`(package: name, ownsFormatter: formatter), suppression: .both) { source in
-                guard let target = Manifest.target(ofPath: source.file.name.id),
+                guard let target = Manifest.target(ofPath: source.address),
                     !target.hasSuffix("Test Support"),
                     !target.split(separator: " ").contains(where: { $0 == "Macro" || $0 == "Macros" })
                 else { return nil }

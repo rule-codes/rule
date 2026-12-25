@@ -13,11 +13,11 @@
 
     extension Rule.Fork.Closure.Upstream {
         package static func == (lhs: Rule.Fork.Closure.Upstream, rhs: Rule.Fork.Closure.Upstream) -> Swift.Bool {
-            lhs.repository.lowercased() == rhs.repository.lowercased()
+            lhs.repository.description.lowercased() == rhs.repository.description.lowercased()
         }
 
         package func hash(into hasher: inout Swift.Hasher) {
-            hasher.combine(repository.lowercased())
+            hasher.combine(repository.description.lowercased())
         }
     }
 
@@ -43,7 +43,7 @@
             self.init(owner: Swift.String(parts[0]), name: Swift.String(parts[1]), address: address)
         }
 
-        package var repository: Swift.String { "\(owner)/\(name)" }
+        package var repository: Rule::Rule.Repository.Slug { .init(owner: owner, name: name) }
 
         package var fork: Swift.String { fork(under: nil) }
 

@@ -46,12 +46,12 @@
             compute: () throws(Failure) -> Rule::Rule.Source.Profile.Digest
         ) throws(Failure) -> Rule::Rule.Source.Profile.Digest {
             let path = "\(file)"
-            guard let before = Self.fingerprint(path) else { return try compute() }
+            guard let before = Self.fingerprint(file) else { return try compute() }
             if let kept = state.withLock({ $0.entries[path] }), kept.fingerprint == before {
                 return kept.digest
             }
             let digest = try compute()
-            guard Self.fingerprint(path) == before else { return digest }
+            guard Self.fingerprint(file) == before else { return digest }
             let snapshot: (entries: [Swift.String: Entry], store: File.Path?) = state.withLock { state in
                 state.entries[path] = .init(fingerprint: before, digest: digest)
                 return (state.entries, state.store)
@@ -60,9 +60,7 @@
             return digest
         }
 
-        static func fingerprint(_ path: Swift.String) -> Swift.String? {
-            let parsed: File.Path
-            do { parsed = try File.Path(path) } catch { return nil }
+        static func fingerprint(_ parsed: File.Path) -> Swift.String? {
             let info: File.System.Metadata.Info
             do throws(Kernel.File.Stats.Error) {
                 info = try File.System.Stat.info(at: parsed)
@@ -107,7 +105,7 @@
         private static func write(_ entries: [Swift.String: Entry], to store: File.Path) {
             let text = entries.keys.sorted().compactMap { path -> Swift.String? in
                 guard let entry = entries[path], !path.contains("\t"), !path.contains("\n"),
-                    fingerprint(path) == entry.fingerprint
+                    File.Path(checking: path).flatMap(fingerprint) == entry.fingerprint
                 else { return nil }
                 return path + "\t" + entry.fingerprint + "\t" + entry.digest.hex + "\n"
             }.joined()

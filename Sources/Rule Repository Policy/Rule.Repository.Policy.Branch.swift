@@ -15,7 +15,7 @@
         ) -> [Finding] {
             dependencies.compactMap { dependency in
                 guard let branch = dependency.branch, branch != "main",
-                    let organization = organization(of: dependency.url.text),
+                    let organization = organization(of: dependency.url),
                     organizations.contains(organization)
                 else { return nil }
                 return .init(
@@ -28,8 +28,8 @@
             }
         }
 
-        private static func organization(of url: Swift.String) -> Swift.String? {
-            var value = url[...]
+        private static func organization(of url: Package.Manifest.Dependency.Location) -> Swift.String? {
+            var value = url.text[...]
             if let colon = value.firstIndex(of: ":") {
                 value = value[value.index(after: colon)...]
             }

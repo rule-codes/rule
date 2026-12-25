@@ -1,4 +1,5 @@
 #if Command
+    package import Path
     package import Lint_Place
     package import SwiftSyntax
 
@@ -23,7 +24,8 @@
 
         package static let name: Swift::String = "Package.swift"
 
-        package static func prefix(of path: Swift::String) -> Swift::String? {
+        package static func prefix(of file: Path::Path) -> Swift::String? {
+            let path = file.portable
             if path == name { return "" }
             guard path.hasSuffix("/" + name) else { return nil }
             return Swift::String(path.dropLast(name.count))
@@ -43,7 +45,8 @@
             manifest.libraries.union(manifest.executables)
         }
 
-        package static func target(of path: Swift::String, in manifest: Lint.Seam.Manifest) -> Swift::String? {
+        package static func target(of file: Path::Path, in manifest: Lint.Seam.Manifest) -> Swift::String? {
+            let path = file.portable
             let holders = targets(of: manifest).flatMap { target in
                 [manifest.paths[target], "Sources/\(target)"].compactMap { directory -> (name: Swift::String, directory: Swift::String)? in
                     guard let directory, path.hasPrefix(directory + "/") else { return nil }

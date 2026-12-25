@@ -1,9 +1,12 @@
 #if Command
+    internal import JSON_Version
+    package import Version
+
     extension Rule.Source.Profile {
         package struct Coder: JSON.Coding {
             package let object = JSON.Object(
                 JSON.Member("schema", JSON.Number<Swift.Int>()),
-                JSON.Member("revision", JSON.String()),
+                JSON.Member("revision", Version.Opaque.coder),
                 JSON.Member("engines", JSON.Array(Rule::Rule.Source.Profile.Engine.coder))
             )
 

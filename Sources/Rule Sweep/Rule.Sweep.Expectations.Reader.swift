@@ -1,10 +1,11 @@
 #if Command
+    import Git
     import Rule
     import SwiftParser
     import SwiftSyntax
 
     extension Rule.Sweep.Expectations {
-        static func tests(in text: Swift.String, file: Swift.String) -> [Test] {
+        static func tests(in text: Swift.String, file: Git::Git.Path) -> [Test] {
             let tree = Parser.parse(source: text)
             let reader = Reader(tree: tree, file: file)
             reader.walk(tree)
@@ -13,12 +14,12 @@
 
         final class Reader: SyntaxVisitor {
             let converter: SourceLocationConverter
-            let file: Swift.String
+            let file: Git::Git.Path
             var tests: [Test] = []
             var modules: Swift.Set<Swift.String> = []
 
-            init(tree: SourceFileSyntax, file: Swift.String) {
-                converter = SourceLocationConverter(fileName: file, tree: tree)
+            init(tree: SourceFileSyntax, file: Git::Git.Path) {
+                converter = SourceLocationConverter(fileName: file.rawValue, tree: tree)
                 self.file = file
                 super.init(viewMode: .sourceAccurate)
             }

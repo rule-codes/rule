@@ -1,4 +1,5 @@
 #if Command
+    import Git
     package import JSON
     import Product_Macro
     package import Rule
@@ -24,8 +25,8 @@
 
         package var json: JSON {
             .object([
-                ("repository", .string(subject.repository)),
-                ("sha", .string(subject.revision)),
+                ("repository", .string(subject.repository.description)),
+                ("sha", .string(subject.revision.description)),
                 ("upstream", .string(subject.upstream)),
                 ("matches", .string(subject.matches)),
                 ("baseline", .string(baseline)),

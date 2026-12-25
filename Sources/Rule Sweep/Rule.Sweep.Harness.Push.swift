@@ -1,4 +1,5 @@
 #if Command
+    package import Git
     package import JSON
     package import Rule
 
@@ -20,15 +21,11 @@
                 self = .left("main could not be read: \(error)")
 
             case .success(let head) where head != proven:
-                self = .left("main moved from \(Self.short(proven)) to \(Self.short(head)); the change was proven on \(Self.short(proven))")
+                self = .left("main moved from \(proven.prefix(7)) to \(head.prefix(7)); the change was proven on \(proven.prefix(7))")
 
             case .success:
                 self = .due
             }
-        }
-
-        static func short(_ sha: Swift.String) -> Swift.String {
-            Swift.String(sha.prefix(7))
         }
 
         package static func line(
@@ -36,7 +33,7 @@
             owner: Swift.String,
             proven: Swift.String,
             tool: Swift.String,
-            commit: Swift.String?,
+            commit: Git.Object.ID?,
             reason: Swift.String
         ) -> JSON {
             .object([
@@ -45,7 +42,7 @@
                 ("sha", .string(proven)),
                 ("tool", .string(tool)),
                 ("outcome", .string(commit == nil ? "left" : "pushed")),
-                ("commit", commit.map(JSON.string) ?? .null),
+                ("commit", commit.map { .string($0.description) } ?? .null),
                 ("reason", .string(reason)),
             ])
         }

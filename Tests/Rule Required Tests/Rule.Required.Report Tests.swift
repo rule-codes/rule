@@ -1,6 +1,7 @@
 #if Command
     import Compiler
     import Compiler_Symbol_Graph
+    import Git
     import Rule
     import Rule_Index
     import Rule_Required

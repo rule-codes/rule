@@ -1,4 +1,5 @@
 #if Command
+    internal import Path
     public import Lint
     public import Lint_Place
     internal import Lint_Rule_Scope
@@ -7,7 +8,7 @@
 
     extension Lint.Rule {
         public static let `stdlib forwarder outside sli` = Lint.Rule(.`stdlib forwarder outside sli`) { source in
-            guard !byteStdlibForwarderHostIsSLI(source.file.name.id) else { return [] }
+            guard !byteStdlibForwarderHostIsSLI(source.address) else { return [] }
             var positions: [AbsolutePosition] = []
             Lint.Syntax.walk(in: source.tree) { node in
                 if let function = node.as(FunctionDeclSyntax.self),
@@ -33,7 +34,8 @@
         }
     }
 
-    private func byteStdlibForwarderHostIsSLI(_ filePath: Swift::String) -> Swift::Bool {
+    private func byteStdlibForwarderHostIsSLI(_ file: Path::Path) -> Swift::Bool {
+        let filePath = file.portable
         let components = filePath.split(separator: "/", omittingEmptySubsequences: true).map(
             Swift::String.init
         )

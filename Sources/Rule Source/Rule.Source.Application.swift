@@ -176,7 +176,7 @@
             for (path, replacement) in proposed
             where !Self.parses(replacement) && (originals[path].map(Self.parses) ?? true) {
                 proposed[path] = nil
-                declined[path.description] = Self.unparsed(rule: "swift-format", file: path.description)
+                declined[path.description] = Self.unparsed(rule: "swift-format", file: path)
             }
             for (path, replacement) in proposed
             where Rule.Source.Literals.altered(originals[path] ?? [], to: replacement) {
@@ -342,8 +342,8 @@
         ) -> Rule::Rule.Source.Measurement {
             let from = scratch.hasSuffix("/") ? scratch : scratch + "/"
             let to = subject.root.hasSuffix("/") ? subject.root : subject.root + "/"
-            func moved(_ path: Swift.String) -> Swift.String {
-                path.hasPrefix(from) ? to + path.dropFirst(from.count) : path
+            func moved(_ text: Swift.String) -> Swift.String {
+                text.hasPrefix(from) ? to + text.dropFirst(from.count) : text
             }
             func moved(_ path: File.Path) -> File.Path? {
                 do throws(File.Path.Error) { return try File.Path(moved(path.string)) } catch { return nil }
@@ -428,18 +428,18 @@
         }
 
         static func files(root: Swift.String) -> Rule::Rule.Source.Repair.Disk {
-            @Sendable func file(_ path: Swift.String) -> Result<File, Rule::Rule.Source.Reason> {
-                guard !path.isEmpty, !path.hasPrefix("/"), !path.split(separator: "/").contains("..") else {
-                    return .failure(.init(code: "path-escape", detail: path))
+            @Sendable func file(_ text: Swift.String) -> Result<File, Rule::Rule.Source.Reason> {
+                guard !text.isEmpty, !text.hasPrefix("/"), !text.split(separator: "/").contains("..") else {
+                    return .failure(.init(code: "path-escape", detail: text))
                 }
                 do throws(File.Path.Error) {
-                    return .success(File(try File.Path(root) / File.Path(path)))
+                    return .success(File(try File.Path(root) / File.Path(text)))
                 } catch {
-                    return .failure(.init(code: "invalid-path", detail: path))
+                    return .failure(.init(code: "invalid-path", detail: text))
                 }
             }
-            @Sendable func write(_ path: Swift.String, _ contents: [Swift.UInt8]) -> Result<Void, Rule::Rule.Source.Reason> {
-                switch file(path) {
+            @Sendable func write(_ text: Swift.String, _ contents: [Swift.UInt8]) -> Result<Void, Rule::Rule.Source.Reason> {
+                switch file(text) {
                 case .failure(let reason): return .failure(reason)
 
                 case .success(let file):
@@ -448,13 +448,13 @@
                             try File.System.Create.Directory.create(at: parent, intermediates: true ? .created : .required)
                         }
                     } catch {
-                        return .failure(.init(code: "write", detail: "\(path): \(error)"))
+                        return .failure(.init(code: "write", detail: "\(text): \(error)"))
                     }
                     do throws(File.System.Write.Atomic.Error) {
                         try file.write.atomic(contentsOf: contents.map(Byte.init(_:)))
                         return .success(())
                     } catch {
-                        return .failure(.init(code: "write", detail: "\(path): \(error)"))
+                        return .failure(.init(code: "write", detail: "\(text): \(error)"))
                     }
                 }
             }
@@ -615,7 +615,7 @@
                 let actual: Rule.Source.Profile.Digest
                 let readReason: Rule.Source.Reason?
                 do throws(Rule.Error) {
-                    actual = try Self.digest(file: file.path.description)
+                    actual = try Self.digest(file: file.path)
                     readReason = nil
                 } catch {
                     actual = .init("unreadable")
@@ -880,7 +880,7 @@
                         )
                     }
                 }
-                guard Self.matches(file: linterConfiguration.description, digest: linterArtifact.digest) else {
+                guard Self.matches(file: linterConfiguration, digest: linterArtifact.digest) else {
                     return policy.requiredEngines.map {
                         .init(
                             engine: $0,
@@ -1037,28 +1037,27 @@
         ) -> Rule::Rule.Source.Reason? {
             let policy = Rule.Source.Policy.current
             guard preparation.policyRevision == policy.revision else {
-                return .init(code: "stale-profile", detail: preparation.policyRevision)
+                return .init(code: "stale-profile", detail: preparation.policyRevision.description)
             }
+            let tools = [
+                (preparation.format.executable, preparation.format.tool),
+                (preparation.lint.executable, preparation.lint.tool.digest),
+                (preparation.linter.executable, preparation.linter.tool.digest),
+            ]
             guard
-                Self.matches(
-                    file: preparation.format.executable,
-                    digest: preparation.format.tool
-                ),
-                Self.matches(
-                    file: preparation.lint.executable,
-                    digest: preparation.lint.tool.digest
-                ),
-                Self.matches(file: preparation.linter.executable, digest: preparation.linter.tool.digest)
+                tools.allSatisfy({ executable, digest in
+                    File.Path(checking: executable).map { Self.matches(file: $0, digest: digest) } ?? false
+                })
             else {
                 return .init(code: "stale-tool", detail: preparation.directory.description)
             }
             guard
                 Self.matches(
-                    file: preparation.location(of: ".swift-format").description,
+                    file: preparation.location(of: ".swift-format"),
                     digest: policy.format.document.digest
                 ),
                 Self.matches(
-                    file: preparation.location(of: ".swiftlint.yml").description,
+                    file: preparation.location(of: ".swiftlint.yml"),
                     digest: policy.lint.document.digest
                 )
             else {
@@ -1099,7 +1098,7 @@
             let policy = Rule.Source.Policy.current
             let rules = bundle.rules
             let text = [
-                preparation.policyRevision,
+                preparation.policyRevision.value,
                 preparation.format.tool.hex,
                 preparation.lint.tool.digest.hex,
                 preparation.linter.tool.digest.hex,
@@ -1174,7 +1173,7 @@
                         own || Rule.Source.Surface.Page.overriding.contains(rule) || Rule.Source.Surface.Page.spelling.contains(rule)
                         || Rule.Source.Surface.Page.conforming.contains(rule)
                     guard sugared || (upstream != nil && judged) else { return false }
-                    guard let page = pages[relative] ?? Rule.Source.Surface.Page.read(relative, at: root) else { return false }
+                    guard let page = pages[relative] ?? Git.Path(rawValue: relative).flatMap({ Rule.Source.Surface.Page.read($0, at: root) }) else { return false }
                     pages[relative] = page
                     let line = Swift.Int(location.line.underlying)
                     let column = Swift.Int(clamping: location.column.underlying)

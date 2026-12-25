@@ -1,4 +1,5 @@
 #if Command
+    internal import Tagged
     package import Git
     package import Rule
     import SwiftParser
@@ -112,7 +113,7 @@
                 for setting in shared + own where !settings.contains(setting) { settings.append(setting) }
                 let location = Git.Path(rawValue: Self.trimmed(path ?? "Sources/\(name)"))
                 guard let location else { return nil }
-                return .init(product: products[name] ?? name, target: name, path: location, settings: settings)
+                return .init(product: .init(_unchecked: products[name] ?? name), target: name, path: location, settings: settings)
             }
         }
 

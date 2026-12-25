@@ -1,11 +1,13 @@
 #if Command
+    package import Version
+
     extension Rule.Source {
         package struct Profile: Equatable, Sendable {
 
-            package let revision: Swift.String
+            package let revision: Version.Opaque
             package let engines: [Engine]
 
-            package init(revision: Swift.String, engines: [Engine]) {
+            package init(revision: Version.Opaque, engines: [Engine]) {
                 self.revision = revision
                 self.engines = engines.sorted { $0.id.token < $1.id.token }
             }

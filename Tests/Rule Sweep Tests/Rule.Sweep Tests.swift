@@ -67,7 +67,15 @@
         }
 
         @Test func `the graph's node keeps its platforms, target and commit through JSON`() throws {
-            let node = Node(name: "a", kind: .standard, files: 3, dependencies: ["b"], sha: "0a", platforms: Node.platforms(" linux, 'macos'"), target: "A")
+            let node = Node(
+                name: "a",
+                kind: .standard,
+                files: 3,
+                dependencies: ["b"],
+                sha: Git.Object.ID(rawValue: "000000000000000000000000000000000000000a"),
+                platforms: Node.platforms(" linux, 'macos'"),
+                target: "A"
+            )
             #expect(node.platforms == ["linux", "macos"])
             #expect(node.runs(on: "macos") && !node.runs(on: "windows"))
             #expect(Node(json: try JSON.parse(node.json.serialize())) == node)

@@ -1,6 +1,7 @@
 #if Command
+    package import Version
     package import JSON
-    internal import Rule
+    package import Rule
     import Rule_Composition
 
     extension Rule.Fork.Oracle {
@@ -39,16 +40,16 @@
             return nil
         }
 
-        package static func other(in comparison: JSON, than version: Swift.String) -> Swift.String? {
-            Swift.String(comparison["version"] as JSON?).flatMap { $0 == version ? nil : $0 }
+        package static func other(in comparison: JSON, than version: Version::Version.Opaque) -> Swift.String? {
+            Swift.String(comparison["version"] as JSON?).flatMap { $0 == version.value ? nil : $0 }
         }
 
         private static func build(in comparison: JSON, on platform: Swift.String) -> JSON? {
             (comparison["builds"].array ?? []).first { Swift.String($0["platform"]) == platform }
         }
 
-        package static func location(of repository: Swift.String) -> Swift.String {
-            "https://rule.codes/packages/\(repository.lowercased())/comparison.json"
+        package static func location(of repository: Rule.Repository.Slug) -> Swift.String {
+            "https://rule.codes/packages/\(repository.description.lowercased())/comparison.json"
         }
     }
 #endif

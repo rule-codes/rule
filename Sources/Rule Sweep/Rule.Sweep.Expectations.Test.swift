@@ -1,10 +1,11 @@
 #if Command
+    import Git
     import Rule
 
     extension Rule.Sweep.Expectations {
         struct Test: Sendable, Hashable {
             var name: Swift.String
-            var file: Swift.String
+            var file: Git::Git.Path
             var line: Swift.Int
             var isTest: Swift.Bool
             var modules: Swift.Set<Swift.String>

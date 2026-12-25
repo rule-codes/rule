@@ -21,11 +21,11 @@
 
         package static func readme(
             rule: Swift.String,
-            repository: Swift.String,
+            repository: Rule.Repository.Slug,
             interface: Swift.String?,
             checking: Swift.Bool = true
         ) -> [Swift.String] {
-            [rule, "codes", "readme", "--repository", repository] + (checking ? ["--check", "--json"] : []) + (interface.map { ["--interface", $0] } ?? [])
+            [rule, "codes", "readme", "--repository", repository.description] + (checking ? ["--check", "--json"] : []) + (interface.map { ["--interface", $0] } ?? [])
         }
 
         package static func writes(_ readme: Sweep::Sweep.Readme, output: Swift.String) -> Swift.Bool {

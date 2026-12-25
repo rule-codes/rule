@@ -1,13 +1,14 @@
 #if Command
     package import Rule
     package import Source_Profile
+    package import Version
 
     extension Rule.Source.Policy {
         package struct Engine: Sendable {
             package let id: Rule::Rule.Source.Engine.ID
             package let platform: Platform
             package let version: Pin
-            package let revision: Swift.String
+            package let revision: Version.Opaque
             package let toolchain: Swift.String
             package let schema: Swift.String
             package let executable: Asset
@@ -19,7 +20,7 @@
                 id: Rule::Rule.Source.Engine.ID,
                 platform: Platform,
                 version: Pin,
-                revision: Swift.String,
+                revision: Version.Opaque,
                 toolchain: Swift.String,
                 schema: Swift.String,
                 executable: Asset,
@@ -27,7 +28,7 @@
                 inventory: Asset?,
                 checksums: Asset?
             ) {
-                precondition(!revision.isEmpty)
+                precondition(!revision.value.isEmpty)
                 precondition(!toolchain.isEmpty)
                 precondition(!schema.isEmpty)
                 precondition((manifest == nil) == (inventory == nil))

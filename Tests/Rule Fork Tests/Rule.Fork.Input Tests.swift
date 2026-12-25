@@ -1,4 +1,5 @@
 #if Command
+    import Git
     import JSON
     import Rule
     import Testing
@@ -70,7 +71,12 @@
             #expect(review.accepted == [known])
             #expect(review.unlisted == [unlisted, unexplained])
             #expect(review.stale.map(\.subject) == ["input 7", "a tab"])
-            let subject = Rule.Fork.Oracle.Subject(repository: "rule-forks/a-Box", revision: "1", upstream: "https://github.com/a/Box", matches: "1.0.0")
+            let subject = Rule.Fork.Oracle.Subject(
+                repository: .init(owner: "rule-forks", name: "a-Box"),
+                revision: Git.Object.ID(rawValue: "1000000000000000000000000000000000000000")!,
+                upstream: "https://github.com/a/Box",
+                matches: "1.0.0"
+            )
             let line = unexplained.json(of: subject, listed: false)
             #expect(Swift.String(line["kind"]) == "input")
             #expect(Swift.String(line["symbol"]) == "input 7")

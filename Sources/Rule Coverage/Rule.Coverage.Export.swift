@@ -1,4 +1,5 @@
 #if Command
+    internal import Git
     package import JSON
     package import Rule
 
@@ -19,12 +20,12 @@
     extension Rule.Coverage.Export {
         package typealias Library = (target: Swift.String, directory: Swift.String)
 
-        static func place(of file: Swift.String, root: Swift.String, libraries: [Library]) -> (target: Swift.String, file: Swift.String)? {
+        static func place(of text: Swift.String, root: Swift.String, libraries: [Library]) -> (target: Swift.String, file: Git::Git.Path)? {
             for library in libraries {
                 let prefix = library.directory.hasSuffix("/") ? library.directory : library.directory + "/"
-                guard file.hasPrefix(prefix) else { continue }
+                guard text.hasPrefix(prefix) else { continue }
                 let rootPrefix = root.hasSuffix("/") ? root : root + "/"
-                return (library.target, file.hasPrefix(rootPrefix) ? Swift.String(file.dropFirst(rootPrefix.count)) : file)
+                return Git::Git.Path(rawValue: text.hasPrefix(rootPrefix) ? Swift.String(text.dropFirst(rootPrefix.count)) : text).map { (library.target, $0) }
             }
             return nil
         }
@@ -80,7 +81,7 @@
         }
 
         package func lines(root: Swift.String, libraries: [Library]) -> [Swift.String: (count: Swift.Int, covered: Swift.Int)] {
-            var files: [Swift.String: File] = [:]
+            var files: [Git::Git.Path: File] = [:]
             for data in documents.flatMap({ $0["data"].array ?? [] }) {
                 for file in data["files"].array ?? [] {
                     guard let place = Self.place(of: Swift.String(file["filename"]), root: root, libraries: libraries),

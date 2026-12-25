@@ -1,4 +1,5 @@
 #if Command
+    package import Git
     package import Rule
     package import Rule_Coverage
     package import Rule_Reason
@@ -6,7 +7,7 @@
     extension Rule {
         package struct Break: Sendable, Hashable {
             package let kind: Kind
-            package let file: Swift.String
+            package let file: Git::Git.Path
             package let position: Rule.Coverage.Position
             package let last: Swift.Int
             package let change: Swift.String
@@ -38,7 +39,7 @@
                 guard start.upperBound < error.lowerBound else { continue }
                 let place = line[start.upperBound..<error.lowerBound].split(separator: ":")
                 guard place.count >= 2, let number = Swift.Int(place[1]) else { continue }
-                let before = breaks.filter { $0.value.file == place[0] && $0.value.position.line <= number }
+                let before = breaks.filter { $0.value.file.description == place[0] && $0.value.position.line <= number }
                 let holding = before.filter { number <= $0.value.last }
                 guard let nearest = (holding.isEmpty ? before : holding).max(by: { $0.value.position < $1.value.position }) else { continue }
                 refused.insert(nearest.key)

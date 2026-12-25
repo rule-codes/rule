@@ -6,6 +6,8 @@
     import File_System
     import Git
     import JSON
+    import NIST_FIPS_180_4
+    import Path
     import Rule
     import Rule_Counted
     import Rule_Index
@@ -40,9 +42,9 @@
 
         func compared(_ graphs: [Compiler.Symbol.Graph], isProduct: Swift.Bool) async throws(Rule::Rule.Error) -> Rule::Rule.Required.Report {
             let manifest = Rule::Rule.Counted.Manifest(try Rule.Application.Rename.text(at: Rule.Application.Compose.path("\(root)/Package.swift")))
-            let targets = manifest.libraries.map { Rule::Rule.Required.Target(name: $0.target, directory: $0.path.description) }
+            let targets = manifest.libraries.map { Rule::Rule.Required.Target(name: $0.target, directory: $0.path) }
             var sources: [Swift.String: Swift.String] = [:]
-            for target in targets { sources.merge(try texts(under: target.directory)) { first, _ in first } }
+            for target in targets { sources.merge(try texts(under: target.directory.description)) { first, _ in first } }
             var tests = try texts(under: "Tests")
             for directory in try Rule.Application.Sweep.Graph.entries(of: "\(root)/Sources") where directory.hasSuffix("Test Support") {
                 tests.merge(try texts(under: "Sources/\(directory)")) { first, _ in first }
@@ -135,8 +137,9 @@
             tests: Swift.Set<Swift.String>
         ) throws(Rule::Rule.Error) -> [Swift.String: [Rule::Rule.Index.Occurrence]] {
             var chosen: [Swift.String: (isDebug: Swift.Bool, sources: [(store: Swift.String, record: Swift.String)])] = [:]
-            for (store, unit) in units where unit.file.hasPrefix(root + "/") {
-                let file = Swift.String(unit.file.dropFirst(root.count + 1))
+            for (store, unit) in units {
+                guard let path = unit.file?.description, path.hasPrefix(root + "/") else { continue }
+                let file = Swift.String(path.dropFirst(root.count + 1))
                 guard files.contains(file) else { continue }
                 let sources = unit.records.filter { $0.file == unit.file }.map { (store: store, record: $0.record) }
                 if let earlier = chosen[file], earlier.isDebug != tests.contains(file) || earlier.isDebug == unit.isDebug { continue }
@@ -237,7 +240,7 @@
                         JSON.object([
                             ("declaration", .string(obligation.declaration)), ("kind", .string(obligation.kind.spelled)), ("state", .string(state)),
                             ("rule", obligation.broken.map { .string($0) } ?? .null),
-                            ("file", .string(obligation.file)), ("line", .number(obligation.line)), ("place", .string(obligation.place)),
+                            ("file", .string(obligation.file.description)), ("line", .number(obligation.line)), ("place", .string(obligation.place)),
                             ("test", test.map { .string("\($0.file):\($0.line) \($0.name)") } ?? .null),
                         ]).serialize()
                     )
@@ -269,8 +272,8 @@
                     guard let body = test.body else { continue }
                     print(
                         JSON.object([
-                            ("state", .string("body")), ("name", .string(test.name)), ("file", .string(test.file)), ("line", .number(test.line)),
-                            ("body", .string(body.digest)),
+                            ("state", .string("body")), ("name", .string(test.name)), ("file", .string(test.file.description)), ("line", .number(test.line)),
+                            ("body", .string(body.digest.hex)),
                         ]).serialize()
                     )
                 }

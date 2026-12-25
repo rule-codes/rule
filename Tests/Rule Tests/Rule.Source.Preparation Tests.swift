@@ -1,4 +1,5 @@
 #if Command
+    import Version
     import File_System
     import Git
     import JSON
@@ -116,7 +117,7 @@
             profile: "/artifacts/.source/rule-source-linter-profile.json",
             bundle: .rule,
             linterExecutable: "/tools/swift-linter",
-            directory: "/artifacts/.source",
+            directory: File.Directory("/artifacts/.source"),
             process: process
         )
 
@@ -146,7 +147,7 @@
                 profile: "/artifacts/.source/rule-source-linter-profile.json",
                 bundle: .rule,
                 linterExecutable: "/tools/swift-linter",
-                directory: "/artifacts/.source",
+                directory: File.Directory("/artifacts/.source"),
                 process: process
             )
         }
@@ -212,7 +213,7 @@
         let acquisition = Rule.Source.Acquisition(process: process)
         let asset = Rule.Source.Policy.Asset(
             name: "swift-format",
-            digest: try Rule.Source.Application.digest(file: cached),
+            digest: try Rule.Source.Application.digest(file: "\(cached)"),
             origin: .xcode(
                 application: "/Applications/Synthetic.app",
                 version: "27.0",
@@ -250,7 +251,7 @@
         defer { try? Fixture.remove(root) }
         let source = "/Applications/Xcode.app/Contents/version.plist"
         let bytes = try Fixture.readBytes(source)
-        let digest = try Rule.Source.Application.digest(file: source)
+        let digest = try Rule.Source.Application.digest(file: "\(source)")
         try Fixture.write(bytes: bytes, to: Fixture.join(root, "swift-format"))
 
         let process = Rule.Source.Engine.Process { _, arguments, _, _ in
@@ -343,7 +344,7 @@
         }
         let acquisition = Rule.Source.Acquisition(process: process)
         let snapshot = try acquisition.snapshot(
-            executable: input,
+            executable: try File.Path(input),
             name: "swift-linter",
             into: try File.Directory(validating: tools)
         )
@@ -396,21 +397,21 @@
 
         #expect(throws: Rule.Error.self) {
             _ = try acquisition.snapshot(
-                executable: Fixture.join(root, "missing"),
+                executable: try File.Path(Fixture.join(root, "missing")),
                 name: "swift-linter",
                 into: destination
             )
         }
         #expect(throws: Rule.Error.self) {
             _ = try acquisition.snapshot(
-                executable: directoryInput,
+                executable: try File.Path(directoryInput),
                 name: "swift-linter",
                 into: destination
             )
         }
         #if os(Windows)
             let accepted = try acquisition.snapshot(
-                executable: nonExecutable,
+                executable: try File.Path(nonExecutable),
                 name: "swift-linter",
                 into: destination
             )
@@ -418,7 +419,7 @@
         #else
             #expect(throws: Rule.Error.self) {
                 _ = try acquisition.snapshot(
-                    executable: nonExecutable,
+                    executable: try File.Path(nonExecutable),
                     name: "swift-linter",
                     into: destination
                 )
@@ -445,12 +446,12 @@
         let acquisition = Rule.Source.Acquisition(process: process)
         let destination = try File.Directory(validating: tools)
         let firstSnapshot = try acquisition.snapshot(
-            executable: first,
+            executable: try File.Path(first),
             name: "swift-linter",
             into: destination
         )
         let secondSnapshot = try acquisition.snapshot(
-            executable: second,
+            executable: try File.Path(second),
             name: "swift-linter",
             into: destination
         )
@@ -502,9 +503,9 @@
         let preparation = Rule.Source.Preparation(
             policyRevision: Rule.Source.Policy.current.revision,
             binding: .package(subject.binding),
-            format: .init(executable: format, tool: try Rule.Source.Application.digest(file: format)),
-            lint: .init(executable: swiftLint, tool: .init(origin: .local, digest: try Rule.Source.Application.digest(file: swiftLint))),
-            linter: .init(executable: linter, tool: .init(origin: .local, digest: try Rule.Source.Application.digest(file: linter))),
+            format: .init(executable: format, tool: try Rule.Source.Application.digest(file: "\(format)")),
+            lint: .init(executable: swiftLint, tool: .init(origin: .local, digest: try Rule.Source.Application.digest(file: "\(swiftLint)"))),
+            linter: .init(executable: linter, tool: .init(origin: .local, digest: try Rule.Source.Application.digest(file: "\(linter)"))),
             directory: try File.Directory(validating: root),
             profiles: [:],
             verifiedProfiles: []
@@ -565,7 +566,7 @@
         try Fixture.write(bytes: Array("cached tool".utf8), to: cached)
         let asset = Rule.Source.Policy.Asset(
             name: "swift-format",
-            digest: try Rule.Source.Application.digest(file: cached),
+            digest: try Rule.Source.Application.digest(file: "\(cached)"),
             origin: .xcode(
                 application: "/Applications/Xcode.app",
                 version: "27.1",

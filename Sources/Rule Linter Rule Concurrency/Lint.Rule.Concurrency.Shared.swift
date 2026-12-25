@@ -1,15 +1,18 @@
 #if Command
+    internal import Path
     internal import Lint
     internal import Lint_Place
     internal import SwiftSyntax
 
-    internal func concurrencyIsSourceFile(_ path: Swift::String) -> Swift::Bool {
+    internal func concurrencyIsSourceFile(_ file: Path::Path) -> Swift::Bool {
+        let path = file.portable
         guard path.hasPrefix("Sources/") || path.contains("/Sources/") else { return false }
         return !path.split(separator: "/").contains { $0.hasSuffix("Test Support") }
     }
 
-    internal func concurrencyIsTestFile(_ path: Swift::String) -> Swift::Bool {
-        path.hasPrefix("Tests/") || path.contains("/Tests/")
+    internal func concurrencyIsTestFile(_ file: Path::Path) -> Swift::Bool {
+        let path = file.portable
+        return path.hasPrefix("Tests/") || path.contains("/Tests/")
             || path.split(separator: "/").contains { $0.hasSuffix("Test Support") }
     }
 

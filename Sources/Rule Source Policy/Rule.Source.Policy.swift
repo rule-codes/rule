@@ -3,12 +3,12 @@
     package import Path
     package import Rule
     package import Source_Profile
-    import Version
+    package import Version
 
     extension Rule.Source {
         package struct Policy: Sendable {
 
-            package let revision: Swift.String
+            package let revision: Version.Opaque
             package let requiredEngines: [Rule::Rule.Source.Engine.ID]
             package let format: Format
             package let lint: Lint
@@ -18,7 +18,7 @@
             package let negativeControls: [Control]
             package let configuration: Configuration
 
-            package init(revision: Swift.String) {
+            package init(revision: Version.Opaque) {
                 self.revision = revision
                 self.requiredEngines = [
                     .init("swift-format"),
@@ -282,7 +282,7 @@
                 }
             let document = JSON.object([
                 ("schema", 2),
-                ("revision", JSON(stringLiteral: revision)),
+                ("revision", JSON(stringLiteral: revision.value)),
                 ("bundle", JSON(stringLiteral: bundle.token)),
                 ("applicability", applicability),
                 (

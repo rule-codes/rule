@@ -1,4 +1,5 @@
 #if Command
+    internal import Path
     package import Lint
     package import Lint_Place
     internal import Lint_Rule_Scope
@@ -25,7 +26,7 @@
         }
 
         static func hits(_ kind: Kind, in source: borrowing Lint.Source.Parsed, reach: Reach) -> [Hit] {
-            let everywhere = reach == .app && !Self.isTest(source.path.portable)
+            let everywhere = reach == .app && !Self.isTest(source.path)
             let scan = Scan(
                 tree: source.tree,
                 index: Lint.Rule.Scope.Index.of(source),
@@ -35,8 +36,9 @@
             return scan.hits.filter { $0.kind == kind }
         }
 
-        static func isTest(_ path: Swift::String) -> Swift::Bool {
-            path.hasPrefix("Tests/") || path.contains("/Tests/")
+        static func isTest(_ file: Path::Path) -> Swift::Bool {
+            let path = file.portable
+            return path.hasPrefix("Tests/") || path.contains("/Tests/")
         }
     }
 #endif

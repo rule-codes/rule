@@ -1,4 +1,5 @@
 #if Command
+    import Git
     import JSON
     import Rule
     import Rule_Fork
@@ -17,7 +18,7 @@
 
         static func eval(_ measures: [Measure], load: Rule.Fork.Eval.Load = .tests) -> Rule.Fork.Eval {
             .init(
-                subject: .init(repository: "o/f", revision: "b", upstream: "u", matches: "1.0.0"),
+                subject: .init(repository: .init(owner: "o", name: "f"), revision: Git.Object.ID(rawValue: "b000000000000000000000000000000000000000")!, upstream: "u", matches: "1.0.0"),
                 baseline: "a",
                 platform: "linux",
                 load: load,
@@ -30,7 +31,7 @@
         @Test
         func `both sides stand in the report with the load they were given`() {
             let json = Self.eval([Self.measure(from: 10, to: 25)]).json
-            #expect(json["sha"] == "b")
+            #expect(json["sha"] == "b000000000000000000000000000000000000000")
             #expect(json["baseline"] == "a")
             #expect(json["load"] == "tests")
             #expect(json["measures"][0]["before"] == 10)

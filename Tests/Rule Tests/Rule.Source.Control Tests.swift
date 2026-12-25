@@ -7,6 +7,7 @@
     import Source_Execution
     import Source_Measurement
     import Testing
+    import Version
 
     private let compound: Git.Path =
         "Tests/Rule CI Validation Tests/Fixtures/test-009/fail/swift-compound-names/Tests/Foo Primitives Tests/FooBufferTests.swift"

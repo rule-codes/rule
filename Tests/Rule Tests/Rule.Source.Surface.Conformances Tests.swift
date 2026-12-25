@@ -1,4 +1,5 @@
 #if Command
+    import Git
     import Rule
     import Rule_Source
     import Source_Measurement

@@ -139,8 +139,9 @@
         }
         let directory = path.lastIndex(of: "/").map { Swift::String(path[...$0]) } ?? ""
         let target = directory + basename + ".swift"
-        guard target != path, structureNamesakes(of: target, besides: path, in: source).isEmpty else { return .unchanged }
-        guard let moved = try? Path::Path(validating: target) else { return .unchanged }
+        guard target != path, let moved = try? Path::Path(validating: target), structureNamesakes(of: moved, besides: source.path, in: source).isEmpty else {
+            return .unchanged
+        }
         return .edits([.move(from: source.path, to: moved)])
     }
 

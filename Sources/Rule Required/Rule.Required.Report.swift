@@ -1,4 +1,5 @@
 #if Command
+    internal import Git
     import Product_Macro
     package import Rule
 
@@ -35,7 +36,7 @@
                     detail: owed.detail,
                     file: owed.file,
                     line: owed.line,
-                    place: library.places[owed.file] ?? "",
+                    place: library.places[owed.file.description] ?? "",
                     state: state
                 )
             }
