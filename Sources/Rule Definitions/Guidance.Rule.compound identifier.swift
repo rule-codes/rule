@@ -5,7 +5,8 @@
         public static var `compound identifier`: Self {
             let reason =
                 "Not reported: a lone compound property, a property whose only family is `not` or a boolean sibling, a brand's "
-                + "own spelling (`wordPress`), a witness of a protocol requirement, a function in an extension of a `Swift` type "
+                + "own spelling (`wordPress`), a witness of a protocol requirement, a requirement that a type the package does not declare "
+                + "(`CKContainer`) meets with a member of its own, a function in an extension of a `Swift` type "
                 + "that has the name of a standard library member, a function of that name on a type that conforms to a protocol "
                 + "of the standard library or of Swift Concurrency that has requirements of its own, a name that spells a string "
                 + "literal of its own body (a standard's term, such as `viewBox` for \"viewBox\" or `rowNumber` for "

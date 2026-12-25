@@ -776,6 +776,65 @@
         }
 
         @Test
+        func `requirement met by a member of an undeclared type is NOT flagged`() {
+            let source = """
+                package protocol Container {
+                    var containerIdentifier: String? { get }
+                    func accountStatus() async -> Int
+                }
+
+                extension CKContainer: Container {}
+                """
+            let findings = `Lint.Rule Tests`.`compound identifier Tests`.findings(in: source)
+            #expect(findings.isEmpty)
+        }
+
+        @Test
+        func `requirement met by a nested undeclared type is NOT flagged`() {
+            let source = """
+                package protocol Pending {
+                    func pendingChanges() -> Int
+                }
+
+                package struct State {}
+
+                extension CKSyncEngine.State: Pending {}
+                """
+            let findings = `Lint.Rule Tests`.`compound identifier Tests`.findings(in: source)
+            #expect(findings.isEmpty)
+        }
+
+        @Test
+        func `requirement the package itself gives an undeclared type is flagged`() {
+            let source = """
+                package protocol Engine {
+                    func changeBatch() -> Int
+                }
+
+                extension CKSyncEngine: Engine {
+                    package func changeBatch() -> Int { 0 }
+                }
+                """
+            let findings = `Lint.Rule Tests`.`compound identifier Tests`.findings(in: source)
+            #expect(findings.count == 1)
+        }
+
+        @Test
+        func `requirement met only by declared types is flagged`() {
+            let source = """
+                package protocol Engine {
+                    func changeBatch() -> Int
+                }
+
+                package struct Mock: Engine {
+                    package func changeBatch() -> Int { 0 }
+                }
+                """
+            let findings = `Lint.Rule Tests`.`compound identifier Tests`.findings(in: source)
+            #expect(findings.count == 1)
+        }
+
+        @Test
         func `non-witness compound identifier is still flagged`() {
             let source = """
                 extension Widget {

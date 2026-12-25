@@ -243,10 +243,19 @@
                     return witnesses(name, on: decl.extendedType.trimmedDescription)
                 }
                 if let decl = Lint.Scope.Declaration.nominal(candidate) { return witnesses(name, on: decl.name.text) }
-                if candidate.is(ProtocolDeclSyntax.self) { return false }
+                if let contract = candidate.as(ProtocolDeclSyntax.self) {
+                    return isMetFromOutside(name, requiredBy: contract.name.text)
+                }
                 current = candidate.parent
             }
             return false
+        }
+
+        private func isMetFromOutside(_ name: Swift::String, requiredBy contract: Swift::String) -> Swift::Bool {
+            index.conformances.keys.contains { type in
+                index.kinds[type] == nil && index.members[type]?.contains(name) != true
+                    && index.protocols(reachableFrom: type).contains(contract)
+            }
         }
 
         private func witnesses(_ name: Swift::String, on type: Swift::String) -> Swift::Bool {
