@@ -84,6 +84,27 @@
             #expect(`Lint.Rule Tests`.`scan in loop Tests`.findings(in: source).isEmpty)
         }
 
+        @Test(arguments: [
+            "func f(_ ns: [N], _ ps: [N]) -> Bool { ns.contains(where: { n in ps.contains { n.matches($0) } }) }",
+            "func f(_ rows: [Row], _ ps: [String]) -> [Row] { rows.filter { row in ps.contains { row.name.hasPrefix($0) } } }",
+            "func f(_ rows: [Row], _ q: Query) { for r in q.rules { _ = rows.first { !r.covers($0) || $0.matches(r) } } }",
+            "func f(_ rows: [Row], _ ds: [Int]) { for d in ds { _ = rows.filter { entry in return entry.depth < d } } }",
+        ])
+        func `a search by a comparison other than equality is clean`(source: String) {
+            #expect(`Lint.Rule Tests`.`scan in loop Tests`.findings(in: source).isEmpty)
+        }
+
+        @Test(arguments: [
+            "func f(_ rows: [Row], _ ids: [Int]) { for id in ids { _ = rows.first { $0.id.isEqual(id) } } }",
+            "func f(_ rows: [Row], _ ids: [Int]) { for id in ids { _ = rows.first { ids.contains($0.id) } } }",
+            "func f(_ rows: [Row], _ ns: [N]) { for n in ns { _ = rows.first { $0.id == n.id && $0.matches(n) } } }",
+            "func f(_ rows: [Row], _ ids: [Int]) { for id in ids { _ = rows.first { $0.depth > 0 } } }",
+            "func f(_ rows: [Row], _ ids: [Int]) { for id in ids { _ = rows.first { $0.has(.open) } } }",
+        ])
+        func `an equality search and a search by one side alone are still found`(source: String) {
+            #expect(`Lint.Rule Tests`.`scan in loop Tests`.findings(in: source).count == 1)
+        }
+
         @Test
         func `a test file is not read`() {
             let source = "func f(_ rows: [Row], _ ids: [Int]) { for id in ids { _ = rows.first { $0.id == id } } }"

@@ -6,7 +6,8 @@
             Self(
                 "scan in loop",
                 statement: "a linear search (`filter`, `first`, `last`, `contains`, `firstIndex` or `lastIndex` with a closure) "
-                    + "runs over a collection declared outside the loop or the closure around it, once per pass.",
+                    + "runs over a collection declared outside the loop or the closure around it, once per pass, and does not "
+                    + "decide by a two-sided comparison other than equality, such as `a.matches(b)`, which no key answers.",
                 reason: "The work grows with both sizes.",
                 basis: .judgement(nil),
                 fix: "build a `Set` or a `Dictionary` of that collection once, before the loop, and look each one up. A "
@@ -15,7 +16,8 @@
                 applies: .not(.tests),
                 check: .detector(
                     sees: "a linear search with a closure inside a loop or an iterating closure, on a collection whose name is "
-                        + "declared outside it; a literal, a static list and the rows of a `fetch.all` are passed over",
+                        + "declared outside it; a literal, a static list, the rows of a `fetch.all` and a comparison other than "
+                        + "equality (a method of one value given the other, or an ordering) are passed over",
                     repair: .cheap
                 ),
                 examples: [
@@ -98,6 +100,25 @@
                         at: "Sources/Idiom Consumer/Open.swift",
                         """
                         func open(_ entries: [Entry]) -> Entry? { entries.first { $0.isOpen } }
+                        """
+                    ),
+                    .passes(
+                        "by a comparison no key answers",
+                        at: "Sources/Idiom Consumer/Scope.swift",
+                        """
+                        func covers(_ names: [Name], _ pointNames: [Name]) -> Bool {
+                          names.contains(where: { name in pointNames.contains { name.matches($0) } })
+                        }
+                        func within(_ limits: [Int], _ values: [Int]) -> [Int] { limits.filter { limit in values.contains { $0 < limit } } }
+                        """
+                    ),
+                    .breach(
+                        "by equality beside another comparison",
+                        at: "Sources/Idiom Consumer/Mixed.swift",
+                        """
+                        func kept(_ names: [Name], _ others: [Name]) -> [Name] {
+                          names.filter { name in others.contains { $0.id == name.id && $0.matches(name) } }
+                        }
                         """
                     ),
                     .outside(

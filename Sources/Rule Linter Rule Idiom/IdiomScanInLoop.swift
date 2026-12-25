@@ -75,6 +75,7 @@
                 guard let member = node.calledExpression.as(MemberAccessExprSyntax.self),
                     Self.searching.contains(member.declName.baseName.text),
                     Self.searches(node),
+                    !Self.keyless(node),
                     let receiver = member.base,
                     let context = Self.loop(around: Syntax(node)),
                     let root = Self.root(of: receiver),
@@ -86,6 +87,61 @@
 
         private static func searches(_ call: FunctionCallExprSyntax) -> Swift::Bool {
             call.trailingClosure != nil || call.arguments.contains { $0.expression.is(ClosureExprSyntax.self) }
+        }
+
+        private static func keyless(_ search: FunctionCallExprSyntax) -> Swift::Bool {
+            let argument = search.arguments.lazy.compactMap { $0.expression.as(ClosureExprSyntax.self) }.first
+            guard let closure = search.trailingClosure ?? argument, closure.statements.count == 1,
+                let item = closure.statements.first?.item,
+                let body = item.as(ReturnStmtSyntax.self)?.expression ?? item.as(ExprSyntax.self)
+            else { return false }
+            let elements = closure.signature.map { idiomDeclaredNames(in: $0) } ?? ["$0", "$1"]
+            let terms = Self.terms(of: body)
+            let equates = terms.joined().contains { ["==", "!=", "===", "!=="].contains(Self.operator(of: $0)) }
+            return !equates && terms.contains { compares($0, elements: elements) }
+        }
+
+        private static func terms(of expression: ExprSyntax) -> [[ExprSyntax]] {
+            if let negated = expression.as(PrefixOperatorExprSyntax.self) { return terms(of: negated.expression) }
+            if let tuple = expression.as(TupleExprSyntax.self), tuple.elements.count == 1, let only = tuple.elements.first {
+                return terms(of: only.expression)
+            }
+            guard let sequence = expression.as(SequenceExprSyntax.self) else { return [[expression]] }
+            let parts = Swift::Array(sequence.elements).split { ["&&", "||"].contains(Self.operator(of: $0)) }
+            return parts.flatMap { $0.count == 1 ? $0.first.map { terms(of: $0) } ?? [] : [Swift::Array($0)] }
+        }
+
+        private static func `operator`(of expression: ExprSyntax) -> Swift::String {
+            expression.as(BinaryOperatorExprSyntax.self)?.operator.text ?? ""
+        }
+
+        private static func compares(_ term: [ExprSyntax], elements: Swift::Set<Swift::String>) -> Swift::Bool {
+            if term.count == 3, ["<", ">", "<=", ">=", "~="].contains(Self.operator(of: term[1])) {
+                return between(term[0], term[2], elements: elements)
+            }
+            guard term.count == 1, let call = term.first?.as(FunctionCallExprSyntax.self),
+                let member = call.calledExpression.as(MemberAccessExprSyntax.self), let receiver = member.base
+            else { return false }
+            if searches(call) { return keyless(call) }
+            guard !["contains", "elementsEqual", "isEqual"].contains(member.declName.baseName.text),
+                call.arguments.count == 1, let argument = call.arguments.first?.expression
+            else { return false }
+            return between(receiver, argument, elements: elements)
+        }
+
+        private static func between(_ left: ExprSyntax, _ right: ExprSyntax, elements: Swift::Set<Swift::String>) -> Swift::Bool {
+            let sides = [left, right].map { references(in: $0) }
+            let held = sides.map { !$0.isDisjoint(with: elements) }
+            return held[0] != held[1] && sides.allSatisfy { !$0.isEmpty }
+        }
+
+        private static func references(in expression: ExprSyntax) -> Swift::Set<Swift::String> {
+            Swift::Set(
+                Lint.Syntax.collect(DeclReferenceExprSyntax.self, in: expression).compactMap { reference in
+                    if reference.parent?.as(MemberAccessExprSyntax.self)?.declName.id == reference.id { return nil }
+                    return reference.baseName.text
+                }
+            )
         }
 
         private static func loop(around node: Syntax) -> Syntax? {
