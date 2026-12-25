@@ -111,6 +111,34 @@
             #expect(counting.uncounted.contains { $0.declaration == "Kit.read(_:)" && $0.reason == Rule.Counted.Refusal.threw })
         }
 
+        @Test
+        func `a value whose initializer threw on a short array is made with a longer one`() {
+            let source = """
+                public struct Failure: Error {}
+                public struct Digest {
+                    public init(bytes: [UInt8]) throws(Failure) {}
+                }
+                public enum Kit {
+                    public static func read(_ digest: Digest) -> Int { 0 }
+                }
+                """
+            var counting = Rule.Application.Allocations.Counting(
+                library: .init(product: "Kit", target: "Kit", path: "Sources/Kit"),
+                declarations: Rule.Counted.declarations(in: source),
+                types: Rule.Counted.types(in: source),
+                written: [],
+                recorded: []
+            )
+            guard let short = counting.plan.values.first(where: { $0.maker != nil }) else {
+                Issue.record("no value has a longer array after it")
+                return
+            }
+            let first = counting.take(trapped: short.name)
+            #expect(first)
+            #expect(counting.plan.values.contains { $0.expression.contains("count: 32") })
+            #expect(counting.plan.calls.contains { $0.declaration == "Kit.read(_:)" })
+        }
+
         @Test(.timeLimit(.minutes(30)))
         func `a count run of a package with a call that blocks until stopped ends, and reports that call as timed out`() async throws {
             let root = "/tmp/rule-allocations-timeout-\(Swift.UInt.random(in: 0...Swift.UInt.max))"

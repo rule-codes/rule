@@ -107,6 +107,8 @@
             ),
         ]
 
+        static let lengths: [Swift.Int] = [32, 64]
+
         static let failing = "Counted_Sequence"
 
         static let sequence = Candidate(

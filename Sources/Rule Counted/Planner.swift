@@ -414,7 +414,8 @@
             depth: Swift.Int,
             avoiding: Swift.String?,
             labeled: Swift.Bool = true,
-            call: Swift.Bool = false
+            call: Swift.Bool = false,
+            length: Swift.Int? = nil
         ) -> (arguments: [Swift.String], uses: [Swift.String], setup: [Swift.String])? {
             var uses: [Swift.String] = []
             var arguments: [Swift.String] = []
@@ -436,6 +437,7 @@
                 let type = rewrite(parameter.type)
                 if let avoiding, own(Planner.key(of: expanded(type) ?? type)) == avoiding { return nil }
                 var chosen: Swift.String?
+                if let length, Planner.isArray(type), case .name(let name) = sized(type, count: length) { chosen = name }
                 if call, let count = size, depth == 0 {
                     switch sized(type, count: count) {
                     case .not: break
@@ -1275,28 +1277,51 @@
             binding: Binding,
             depth: Swift.Int
         ) -> Swift.String? {
-            func maker(_ declaration: Rule.Counted.Declaration) -> Swift.String {
-                "\(full) \(declaration.spelled) \(declaration.parameters.map(\.type).joined(separator: ", "))"
+            func maker(_ declaration: Rule.Counted.Declaration, length: Swift.Int?) -> Swift.String {
+                "\(full) \(declaration.spelled) \(declaration.parameters.map(\.type).joined(separator: ", ")) \(length ?? 0)"
             }
-            var untried = initializers.partitioned(first: { $0.condition == nil }).filter { !spent.contains(maker($0)) }[...]
-            while let declaration = untried.popFirst() {
-                let rewrite = rewriting(declaration, binding: binding)
-                guard let (list, uses, _) = arguments(for: declaration.parameters, rewrite: rewrite, depth: depth + 1, avoiding: full) else { continue }
+            let ordered = initializers.partitioned(first: { $0.condition == nil })
+            var untried = ([nil] + Rule.Counted.Standard.lengths)
+                .flatMap { length in ordered.map { (declaration: $0, length: length) } }
+                .filter { !spent.contains(maker($0.declaration, length: $0.length)) }[...]
+            while let (declaration, length) = untried.popFirst() {
+                guard let (list, uses, _) = attempt(declaration, length: length, of: full, binding: binding, depth: depth) else { continue }
                 if let module = declaration.module { imports.insert(module) }
                 let another = untried.contains { other in
                     let saved = (values, made)
                     defer { (values, made) = saved }
-                    return arguments(for: other.parameters, rewrite: rewriting(other, binding: binding), depth: depth + 1, avoiding: full) != nil
+                    return attempt(other.declaration, length: other.length, of: full, binding: binding, depth: depth) != nil
                 }
                 return made(
                     normalized,
                     type: written,
                     expression: "try! \(written)(\(list.joined(separator: ", ")))",
                     uses: uses,
-                    maker: another ? maker(declaration) : nil
+                    maker: another ? maker(declaration, length: length) : nil
                 )
             }
             return nil
+        }
+
+        mutating func attempt(
+            _ initializer: Rule.Counted.Declaration,
+            length: Swift.Int?,
+            of full: Swift.String,
+            binding: Binding,
+            depth: Swift.Int
+        ) -> (arguments: [Swift.String], uses: [Swift.String], setup: [Swift.String])? {
+            let rewrite = rewriting(initializer, binding: binding)
+            if length != nil {
+                let saved = (values, made)
+                let lengthened = initializer.parameters.contains { parameter in
+                    let type = rewrite(parameter.type)
+                    guard Planner.isArray(type), case .name = sized(type, count: 1) else { return false }
+                    return true
+                }
+                (values, made) = saved
+                guard lengthened else { return nil }
+            }
+            return arguments(for: initializer.parameters, rewrite: rewrite, depth: depth + 1, avoiding: full, length: length)
         }
 
         mutating func lent(of full: Swift.String, as normalized: Swift.String, written: Swift.String, depth: Swift.Int) -> Swift.String? {
@@ -1650,6 +1675,14 @@
                     )
                 )
             }
+        }
+
+        static func isArray(_ type: Swift.String) -> Swift.Bool {
+            let normalized = Rule.Counted.normalized(type.trimmed)
+            if normalized.hasPrefix("["), normalized.hasSuffix("]") {
+                return Planner.split(Swift.String(normalized.dropFirst().dropLast()), on: ":").count == 1
+            }
+            return Planner.generic(normalized).map { ["Array", "ContiguousArray", "ArraySlice"].contains($0.0) } == true
         }
 
         static func distinct(_ element: Swift.String) -> Swift.String? {
