@@ -14,7 +14,7 @@
             "filepath": "File.Path",
             "directory": "File.Directory",
             "folder": "File.Directory",
-            "iban": "ISO_13616.IBAN",
+            "iban": "ISO_13616_1.IBAN",
             "url": "RFC_3986.URI",
             "digest": "NIST.FIPS.`180-4`.Digest",
             "sha256": "NIST.FIPS.`180-4`.Digest",
