@@ -1,6 +1,7 @@
 #if Command
     package import Command
     import Console
+    import DWARF
     import File_System
     import Git
     import JSON
@@ -192,7 +193,7 @@
                 case .allocates(let calls):
                     count.allocate += 1
                     if owner == package {
-                        let places = Swift.Set(calls.compactMap { call in call.line.map { Place(file: $0.file, line: $0.line) } })
+                        let places = Swift.Set(calls.compactMap { call in call.line.map { Place(file: $0.file.text, line: $0.line) } })
                         listed.append((function.name, places.sorted().map { "\($0.file):\($0.line)" }))
                     }
 

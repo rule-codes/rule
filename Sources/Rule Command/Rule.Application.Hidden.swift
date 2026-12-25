@@ -1,6 +1,7 @@
 #if Command
     package import Command
     import Console
+    import DWARF
     import File_System
     import JSON
     import Object_Code
@@ -217,9 +218,9 @@
             )
         }
 
-        static func relative(_ file: Swift.String) -> Swift.String {
-            guard let range = file.ranges(of: "/Sources/").last else { return file }
-            return "Sources/" + file[range.upperBound...]
+        static func relative(_ file: DWARF.Line.Path) -> Swift.String {
+            guard let range = file.text.ranges(of: "/Sources/").last else { return file.text }
+            return "Sources/" + file.text[range.upperBound...]
         }
     }
 #endif

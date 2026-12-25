@@ -1,6 +1,7 @@
 #if Command
     package import Command
     import Console
+    import DWARF
     import File_System
     import JSON
     import Object_Code
@@ -132,7 +133,7 @@
                     if owner == package {
                         let places = Swift.Set(
                             calls.compactMap { call in
-                                call.line.map { Rule.Application.Allocations.Place(file: $0.file, line: $0.line) }
+                                call.line.map { Rule.Application.Allocations.Place(file: $0.file.text, line: $0.line) }
                             }
                         )
                         listed.append((function.name, places.sorted().map { "\($0.file):\($0.line)" }))
