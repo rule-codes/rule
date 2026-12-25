@@ -76,6 +76,41 @@
             #expect(counting.unmeasured.map(\.reason) == [Rule.Counted.Refusal.stopped])
         }
 
+        @Test
+        func `a value whose initializer threw is made with the next throwing initializer`() {
+            let source = """
+                public struct Failure: Error {}
+                public struct Token {
+                    public init(name: String) throws(Failure) {}
+                    public init(number: Int) throws(Failure) {}
+                }
+                public enum Kit {
+                    public static func read(_ token: Token) -> Int { 0 }
+                }
+                """
+            var counting = Rule.Application.Allocations.Counting(
+                library: .init(product: "Kit", target: "Kit", path: "Sources/Kit"),
+                declarations: Rule.Counted.declarations(in: source),
+                types: Rule.Counted.types(in: source),
+                written: [],
+                recorded: []
+            )
+            guard let first = counting.plan.values.first(where: { $0.expression.hasPrefix("try! Token(name:") }) else {
+                Issue.record("no value of Token from its first initializer: \(counting.plan.values.map(\.expression))")
+                return
+            }
+            let again = counting.take(trapped: first.name)
+            #expect(again)
+            guard let second = counting.plan.values.first(where: { $0.expression.hasPrefix("try! Token(number:") }) else {
+                Issue.record("no value of Token from its second initializer: \(counting.plan.values.map(\.expression))")
+                return
+            }
+            #expect(counting.plan.calls.contains { $0.declaration == "Kit.read(_:)" })
+            let last = counting.take(trapped: second.name)
+            #expect(last)
+            #expect(counting.uncounted.contains { $0.declaration == "Kit.read(_:)" && $0.reason == Rule.Counted.Refusal.threw })
+        }
+
         @Test(.timeLimit(.minutes(30)))
         func `a count run of a package with a call that blocks until stopped ends, and reports that call as timed out`() async throws {
             let root = "/tmp/rule-allocations-timeout-\(Swift.UInt.random(in: 0...Swift.UInt.max))"

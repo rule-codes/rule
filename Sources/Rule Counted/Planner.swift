@@ -6,6 +6,7 @@
         let shapes: [Swift.String: Rule.Counted.Shape]
         let types: Rule.Counted.Types
         var excluded: Swift.Set<Swift.String> = []
+        var spent: Swift.Set<Swift.String> = []
         var values: [Rule.Counted.Plan.Value] = []
         var made: [Swift.String: Swift.String] = [:]
         var imports: Swift.Set<Swift.String> = []
@@ -68,8 +69,9 @@
             plan(declarations, types: .init(shapes: shapes))
         }
 
-        package static func plan(_ declarations: [Declaration], types: Types) -> Plan {
+        package static func plan(_ declarations: [Declaration], types: Types, spent: Swift.Set<Swift.String> = []) -> Plan {
             var planner = Planner(declarations: declarations, types: types)
+            planner.spent = spent
             return planner.plan()
         }
 
@@ -1273,11 +1275,26 @@
             binding: Binding,
             depth: Swift.Int
         ) -> Swift.String? {
-            for declaration in initializers.partitioned(first: { $0.condition == nil }) {
+            func maker(_ declaration: Rule.Counted.Declaration) -> Swift.String {
+                "\(full) \(declaration.spelled) \(declaration.parameters.map(\.type).joined(separator: ", "))"
+            }
+            var untried = initializers.partitioned(first: { $0.condition == nil }).filter { !spent.contains(maker($0)) }[...]
+            while let declaration = untried.popFirst() {
                 let rewrite = rewriting(declaration, binding: binding)
                 guard let (list, uses, _) = arguments(for: declaration.parameters, rewrite: rewrite, depth: depth + 1, avoiding: full) else { continue }
                 if let module = declaration.module { imports.insert(module) }
-                return made(normalized, type: written, expression: "try! \(written)(\(list.joined(separator: ", ")))", uses: uses)
+                let another = untried.contains { other in
+                    let saved = (values, made)
+                    defer { (values, made) = saved }
+                    return arguments(for: other.parameters, rewrite: rewriting(other, binding: binding), depth: depth + 1, avoiding: full) != nil
+                }
+                return made(
+                    normalized,
+                    type: written,
+                    expression: "try! \(written)(\(list.joined(separator: ", ")))",
+                    uses: uses,
+                    maker: another ? maker(declaration) : nil
+                )
             }
             return nil
         }
@@ -1429,9 +1446,15 @@
             values.first { $0.name == name }?.type ?? name
         }
 
-        mutating func made(_ key: Swift.String, type written: Swift.String, expression: Swift.String, uses: [Swift.String]) -> Swift.String {
+        mutating func made(
+            _ key: Swift.String,
+            type written: Swift.String,
+            expression: Swift.String,
+            uses: [Swift.String],
+            maker: Swift.String? = nil
+        ) -> Swift.String {
             let name = "value\(values.count + 1)"
-            values.append(.init(name: name, type: written, expression: expression, uses: uses))
+            values.append(.init(name: name, type: written, expression: expression, uses: uses, maker: maker))
             made[key] = name
             return name
         }

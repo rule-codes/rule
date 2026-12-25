@@ -32,6 +32,7 @@
             var recorded: Swift.Set<Swift.String> = []
             var shadowed: [Swift.String] = []
             var unnamed = false
+            var spent: Swift.Set<Swift.String> = []
         }
     }
 
@@ -41,9 +42,10 @@
             declarations: [Rule::Rule.Counted.Declaration],
             types: Rule::Rule.Counted.Types,
             written: [Swift.String],
-            recorded: Swift.Set<Swift.String>
+            recorded: Swift.Set<Swift.String>,
+            spent: Swift.Set<Swift.String> = []
         ) {
-            var plan = Rule::Rule.Counted.plan(declarations, types: types)
+            var plan = Rule::Rule.Counted.plan(declarations, types: types, spent: spent)
             let entries = Rule::Rule.Counted.entries(recorded: recorded, in: declarations)
             let named = Swift.Set(entries.values)
             let byHand = plan.calls.filter { named.contains($0.declaration) }
@@ -59,12 +61,13 @@
             self.byHand = Swift.Array(Swift.Set(byHand.map(\.declaration))).sorted()
             self.types = types
             self.recorded = recorded
+            self.spent = spent
         }
 
         mutating func replan(knowing more: Rule::Rule.Counted.Types) {
             var types = self.types
             types.merge(more)
-            var again = Self(library: library, declarations: declarations, types: types, written: written, recorded: recorded)
+            var again = planned(knowing: types, spent: spent)
             again.imports = imports
             again.guarded = guarded
             again.passed = passed
@@ -72,6 +75,18 @@
             again.foreign = foreign
             again.limit = limit
             self = again
+        }
+
+        private func planned(knowing types: Rule::Rule.Counted.Types, spent: Swift.Set<Swift.String>) -> Self {
+            .init(library: library, declarations: declarations, types: types, written: written, recorded: recorded, spent: spent)
+        }
+
+        private mutating func replan(without maker: Swift.String) {
+            let kept = Swift.Set(plan.calls.map(\.test) + plan.growth.map(\.test))
+            let before = planned(knowing: types, spent: spent).plan
+            let dropped = Swift.Set(before.calls.map(\.test) + before.growth.map(\.test)).subtracting(kept)
+            spent.insert(maker)
+            plan = planned(knowing: types, spent: spent).plan.removing(values: [], calls: dropped)
         }
 
         mutating func take(counted: [Swift.String: Swift.Int], expected: [Swift.String: Swift.Int]) {
@@ -174,7 +189,11 @@
         }
 
         mutating func take(trapped value: Swift.String) -> Swift.Bool {
-            guard plan.values.contains(where: { $0.name == value }) else { return false }
+            guard let trapped = plan.values.first(where: { $0.name == value }) else { return false }
+            if let maker = trapped.maker {
+                replan(without: maker)
+                return true
+            }
             let before = plan
             plan = plan.removing(values: [value], calls: [])
             let calls = Swift.Set(plan.calls.map(\.test))
