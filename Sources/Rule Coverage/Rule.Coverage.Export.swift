@@ -49,6 +49,8 @@
                     found[mangled] = .init(target: place.target, mangled: mangled, file: place.file, line: line, column: column, count: count)
                 }
             }
+            let destroying = Swift.Set(found.keys.filter { $0.hasSuffix("fd") })
+            found = found.filter { !($0.key.hasSuffix("fD") && destroying.contains($0.key.dropLast() + "d")) }
             return found.values.sorted { ($0.file, $0.line, $0.mangled) < ($1.file, $1.line, $1.mangled) }
         }
 

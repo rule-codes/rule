@@ -33,6 +33,22 @@
             #expect(lines["Kit"]?.covered == 7)
         }
 
+        static let deinitExport = """
+            {"data":[{"files":[],"functions":[
+              {"name":"$s3Kit1ACfd","count":1,"filenames":["/p/Sources/Kit/Kit.swift"],"regions":[[4,20,7,6,1,0,0,0]]},
+              {"name":"$s3Kit1ACfD","count":0,"filenames":["/p/Sources/Kit/Kit.swift"],"regions":[[4,20,7,6,0,0,0,0]]},
+              {"name":"$s3Kit1BCfD","count":0,"filenames":["/p/Sources/Kit/Kit.swift"],"regions":[[9,5,9,9,0,0,0,0]]}
+            ]}],"type":"llvm.coverage.json.export","version":"2.0.1"}
+            """
+
+        @Test
+        func `a deinit with a record of its own for deallocating is one function`() throws {
+            let export = Rule.Coverage.Export(try JSON.parse(Self.deinitExport))
+            let functions = export.functions(root: "/p", libraries: Self.libraries)
+            #expect(functions.map(\.mangled) == ["$s3Kit1ACfd", "$s3Kit1BCfD"])
+            #expect(functions.map(\.count) == [1, 0])
+        }
+
         @Test
         func `the state is red when a function never ran, green when all did, empty with nothing declared`() throws {
             let export = Rule.Coverage.Export(try JSON.parse(Self.export))
