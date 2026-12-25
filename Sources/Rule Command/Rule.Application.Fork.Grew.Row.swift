@@ -6,6 +6,7 @@
             package var repository: Swift.String
             package var matches: Swift.String
             package var latest: Swift.String
+            package var upstream: Swift.String = ""
         }
     }
 #endif

@@ -84,7 +84,7 @@
                     )
                     Command::Command.Subcommand.Case(
                         "issues",
-                        help: .init(abstract: "Open an issue on each fork whose upstream's newer tag declares what the fork lacks."),
+                        help: .init(abstract: "Open an issue on each fork for each newer tag of its upstream."),
                         initial: { .init() },
                         map: Self.issues
                     )
@@ -285,12 +285,13 @@
     extension Rule.Application.Fork {
         static func standing(
             _ standing: Rule::Rule.Repository.Standing,
-            of row: Rule::Rule.Inventory.Row?
+            of row: Rule::Rule.Inventory.Row?,
+            at root: Swift.String
         ) -> (standing: Rule::Rule.Repository.Standing, line: Swift.String?) {
             guard standing.fork, let row else { return (standing, nil) }
             let traits = defaults(standing, of: row)
             guard let upstream = row.upstream else { return traits }
-            let surface = surface(traits.standing, of: row, from: upstream)
+            let surface = surface(traits.standing, of: row, from: upstream, at: root)
             let lines = [traits.line, surface.line].compactMap { $0 }
             return (surface.standing, lines.isEmpty ? nil : lines.joined(separator: "\n"))
         }
@@ -326,7 +327,8 @@
         private static func surface(
             _ standing: Rule::Rule.Repository.Standing,
             of row: Rule::Rule.Inventory.Row,
-            from upstream: Swift.String
+            from upstream: Swift.String,
+            at root: Swift.String
         ) -> (standing: Rule::Rule.Repository.Standing, line: Swift.String?) {
             guard let baseline = row.baseline else {
                 let line = "rule codes lint: rule.codes' inventory states no baseline of \(upstream), so findings on its API count"
@@ -338,7 +340,10 @@
                 defer { Rule.Application.Sweep.remove(directory) }
                 let files = try Rule.Application.Fork.Own.sources(of: directory)
                 let paths = try Rule.Application.Fork.Own.paths(of: directory, under: "")
-                return (standing.with(upstream: Rule::Rule.Source.Surface.upstream(of: files, beside: paths)), nil)
+                var surface = Rule::Rule.Source.Surface.upstream(of: files, beside: paths)
+                let kept = Rule::Rule.Source.Surface.Kept(readme: Rule.CI.Command.text(atPath: "\(root)/README.md") ?? "")
+                surface.kept = kept.files(of: files) { Rule.CI.Command.text(atPath: "\(root)/\($0)") }
+                return (standing.with(upstream: surface), nil)
             } catch {
                 let line = "rule codes lint: cannot read \(upstream) at \(baseline), so findings on its API count: \(error)"
                 return (standing, line)

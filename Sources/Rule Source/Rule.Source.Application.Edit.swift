@@ -132,6 +132,7 @@
             }
 
             func selected(_ path: Swift.String) -> Swift.Bool {
+                if upstream?.kept.contains(path) == true { return false }
                 guard let only else { return true }
                 return only.contains(path) || originals[path] == nil
             }
@@ -533,6 +534,9 @@
             guard let upstream else { return nil }
             if let gone = changes.filter({ $0.value == nil }).keys.sorted().first(where: upstream.files.contains) {
                 return "the repair of '\(rule)' would take \(gone) away, a file of the fork's upstream, and was not applied"
+            }
+            if let kept = changes.keys.sorted().first(where: upstream.kept.contains) {
+                return "the repair of '\(rule)' would change \(kept), which the fork keeps as its upstream has it, and was not applied"
             }
             func text(_ bytes: [Swift.UInt8]) -> Swift.String { Swift.String(decoding: bytes, as: Swift.UTF8.self) }
             let lost = Rule.Source.Surface.lost(

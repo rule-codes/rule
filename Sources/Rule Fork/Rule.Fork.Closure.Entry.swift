@@ -21,6 +21,7 @@
             case .replaced(let reason): what = "not forked, \(reason)"
             case .removed: what = "to take out, unless its behaviour reaches users (then state it with --noticed)"
             case .original: what = "stays the original"
+            case .kept(let reason): what = "stays the original, \(reason)"
             }
             return "\(upstream.repository): \(what): \(use.words)"
         }

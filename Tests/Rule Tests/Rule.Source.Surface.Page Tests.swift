@@ -469,6 +469,60 @@
             #expect(!passes("compound identifier", in: same))
         }
 
+        @Test func `a kept part is named in the README by its path and a reason`() {
+            let readme = """
+                ## What differs from Box 1.0.0
+
+                - `Sources/Other`: no kept part.
+
+                ## What is kept from Box 1.0.0
+
+                - `Sources/Kept/`: rule.codes has no replacement yet.
+                - `Sources/One.swift`: another fork needs it.
+                - `Sources/Bare`
+                - `Sources/Empty`:
+
+                ## License
+
+                - `Sources/After`: no kept part.
+                """
+            let kept = Rule.Source.Surface.Kept(readme: readme)
+            #expect(kept.parts.keys.sorted() == ["Sources/Kept", "Sources/One.swift"])
+            #expect(kept.holds("Sources/Kept/A.swift") && kept.holds("Sources/One.swift"))
+            #expect(!kept.holds("Sources/KeptMore/A.swift") && !kept.holds("Sources/One.swift.swift"))
+        }
+
+        @Test func `every finding in a kept file of a fork is left out, of any engine`() {
+            var upstream = Self.upstream
+            upstream.kept = ["Kept.swift"]
+            let revision = Swift.String(repeating: "a", count: 40)
+            let subject = Rule.Source.Subject(identity: "rule-forks/fixture@\(revision)", root: "/fixture", artifacts: [])
+            for engine in ["swift-linter", "swiftlint", "swift-format"] {
+                let findings = ["Kept.swift", "Own.swift"].map { file in
+                    Rule.Source.Finding(
+                        rule: .init(engine: .init(engine), token: "line_length"),
+                        diagnostic: .init(
+                            location: .init(fileID: file, filePath: "/fixture/\(file)", line: 1, column: 1),
+                            severity: .error,
+                            identifier: "line_length",
+                            message: "long"
+                        ),
+                        repair: .unavailable(.init(code: "unavailable", detail: file))
+                    )
+                }
+                let measurement = Rule.Source.Measurement(
+                    engine: .init(engine),
+                    subject: subject,
+                    rules: .init(active: [], applicable: []),
+                    files: ["/fixture/Kept.swift", "/fixture/Own.swift"],
+                    verdict: .findings(findings)
+                )
+                let standing = Rule.Repository.Standing(kind: "fork").with(upstream: upstream)
+                let passed = Rule.Source.Application(standing: standing).passing([measurement], root: "/fixture/")
+                #expect(passed.flatMap(\.suppressions).map { $0.diagnostic.location.file.path?.string ?? "" } == ["/fixture/Kept.swift"])
+            }
+        }
+
         @Test func `a repository that is no fork suppresses nothing`() {
             let standing = Rule.Repository.Standing(kind: "atom").with(upstream: Self.upstream)
             let revision = Swift.String(repeating: "a", count: 40)

@@ -46,7 +46,9 @@
                     read. The sources do not tell whether a package's behaviour reaches users, as an issue reporter \
                     they can replace does: state such packages with --noticed. Original: a package that only tests use, \
                     unless rule-forks has a fork of it, which the tests then use, or it brings in the original of a \
-                    package that is taken as a fork; then it is to fork too. Not forked: swift-syntax, swift-foundation, swift-testing, swift-docc and swift-docc-plugin. Each \
+                    package that is taken as a fork; then it is to fork too. Also original, with the reason: a package whose fork would only \
+                    keep the original's code, swift-crypto and swift-certificates of Apple today, unless it brings in the \
+                    original of a package that the same one takes as a fork. Not forked: swift-syntax, swift-foundation, swift-testing, swift-docc and swift-docc-plugin. Each \
                     package is printed once, with its strongest use and after what must be forked before it, and is \
                     marked forked when rule.codes' inventory holds rule-forks/<owner>-<name>. A package that cannot be \
                     read is not judged. The exit status is 0 when nothing is left to fork or to judge, 1 otherwise.

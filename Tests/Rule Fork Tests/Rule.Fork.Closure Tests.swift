@@ -213,9 +213,58 @@
             #expect(closure.entries.map(\.standing) == [.unread, .replaced("coupled to the toolchain"), .unread])
             #expect(
                 closure.report.hasSuffix(
-                    "3 packages beneath outside/root: 0 to fork, 0 forked, 0 to take out, 0 original in tests, 1 not forked, 2 not judged"
+                    "3 packages beneath outside/root: 0 to fork, 0 forked, 0 to take out, 0 original in tests, 0 kept as the original, 1 not forked, 2 not judged"
                 )
             )
+        }
+
+        static func manifest(_ name: Swift.String, _ dependencies: [Swift.String]) -> Closure.Package {
+            let packages = dependencies.map { ".package(url: \"https://github.com/\($0)\", from: \"1.0.0\")" }.joined(separator: ", ")
+            let names = dependencies.map { Swift.String($0.split(separator: "/")[1]) }
+            let products = names.map { ".product(name: \"\($0)\", package: \"\($0)\")" }.joined(separator: ", ")
+            let sources = names.map { "public import \($0.replacing("-", with: "_"))\n" }.joined()
+            return .init(
+                manifest: "let package = Package(name: \"\(name)\", dependencies: [\(packages)], targets: [.target(name: \"\(name)\", dependencies: [\(products)])])",
+                files: ["Sources/\(name)/File.swift": sources + "public struct Value {}\n"]
+            )
+        }
+
+        static func apple(_ packages: [Swift.String: [Swift.String]], forked: Swift.Set<Swift.String>) throws -> Closure {
+            Closure(
+                upstream: try #require(Upstream("outside/root")),
+                package: { node in packages[node.repository].map { Self.manifest(node.name, $0) } },
+                fork: { forked.contains($0.repository) ? $0.fork : nil }
+            )
+        }
+
+        @Test func `a package whose fork would only keep its code stays the original, with what it brings in`() throws {
+            let closure = try Self.apple(
+                [
+                    "outside/root": ["apple/swift-certificates", "apple/swift-asn1", "apple/swift-nio"],
+                    "apple/swift-certificates": ["apple/swift-crypto", "apple/swift-asn1"], "apple/swift-crypto": ["apple/swift-asn1"],
+                    "apple/swift-asn1": [], "apple/swift-nio": [],
+                ],
+                forked: ["apple/swift-asn1", "apple/swift-nio"]
+            )
+            #expect(Self.standing(of: "swift-certificates", in: closure) == Closure.kept["apple/swift-certificates"].map(Closure.Standing.kept))
+            #expect(Self.standing(of: "swift-asn1", in: closure) == .kept("which apple/swift-certificates brings in"))
+            #expect(Self.standing(of: "swift-nio", in: closure) == .forked("rule-forks/apple-swift-nio"))
+            #expect(Self.standing(of: "swift-crypto", in: closure) == nil)
+            #expect(closure.wanted.isEmpty)
+            #expect(closure.report.contains("2 kept as the original"))
+        }
+
+        @Test func `such a package is to fork when it brings in the original of a package that is taken as a fork`() throws {
+            let closure = try Self.apple(
+                [
+                    "outside/root": ["apple/swift-crypto", "outside/other"], "outside/other": ["apple/swift-asn1"],
+                    "apple/swift-crypto": ["apple/swift-asn1"], "apple/swift-asn1": [],
+                ],
+                forked: ["apple/swift-asn1", "outside/other"]
+            )
+            #expect(Self.standing(of: "swift-crypto", in: closure) == .wanted)
+            #expect(Self.standing(of: "swift-asn1", in: closure) == .forked("rule-forks/apple-swift-asn1"))
+            #expect(closure.report.contains("it brings in apple/swift-asn1, which is taken as a fork"))
         }
     }
 #endif

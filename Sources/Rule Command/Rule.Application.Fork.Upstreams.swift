@@ -34,11 +34,11 @@
                 name: "upstreams",
                 abstract: "Compare each fork that grew with its upstream's newest tag.",
                 discussion: """
-                    Each line "owner/name matches latest" of --grew (as `rule codes fork grew` writes it) is a fork. \
+                    Each line "owner/name matches latest upstream" of --grew (as `rule codes fork grew` writes it) is a fork. \
                     The command clones the fork's main into <work>/forks/<name> and compares it with the upstream's tag \
                     latest, as `rule codes fork surface --tag latest` does, in <work>/surface; the gaps go to \
                     <work>/surface-<name>.jsonl. A fork that was compared gets a mark, <marks>/<name>, that holds \
-                    latest; a fork that matches a version older than latest is added to --compared, as the same line. \
+                    latest; a fork that matches a version older than latest is added to --compared, as its first three words. \
                     A fork that cannot be compared gets a warning and no mark. The exit status is 0.
                     """
             )
@@ -94,8 +94,8 @@
         static func rows(_ text: Swift.String) -> [Rule.Application.Fork.Grew.Row] {
             text.split(separator: "\n").compactMap { line in
                 let words = line.split(separator: " ").map(Swift.String.init)
-                guard words.count == 3 else { return nil }
-                return .init(repository: words[0], matches: words[1], latest: words[2])
+                guard words.count == 3 || words.count == 4 else { return nil }
+                return .init(repository: words[0], matches: words[1], latest: words[2], upstream: words.count == 4 ? words[3] : "")
             }
         }
 

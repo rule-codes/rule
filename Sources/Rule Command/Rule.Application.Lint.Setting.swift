@@ -41,7 +41,7 @@
                 roles: roles,
                 stated: stated
             )
-            let (standing, upstream) = Rule.Application.Fork.standing(inventoried, of: inventory["\(repository)"])
+            let (standing, upstream) = Rule.Application.Fork.standing(inventoried, of: inventory["\(repository)"], at: "\(root)")
             self.root = root
             self.repository = repository
             self.identity = "\(repository)@\(revision)"

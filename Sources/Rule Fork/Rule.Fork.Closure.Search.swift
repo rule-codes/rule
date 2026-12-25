@@ -114,19 +114,34 @@
             forks[node] = []
             var taken: Swift.Set<Closure.Upstream> = []
             var tests: [Closure.Upstream] = []
+            var noticed: [(upstream: Closure.Upstream, use: Closure.Use)] = []
             for (upstream, use) in related(node) {
                 switch use {
-                case .noticed:
+                case .noticed, .bringing, .brought: noticed.append((upstream, use))
+                case .inner, .tested: record(upstream, use)
+                case .tests: tests.append(upstream)
+                }
+            }
+            var kept = noticed.filter { Closure.kept[$0.upstream.repository.lowercased()] != nil && fork($0.upstream) == nil }
+            noticed.removeAll { entry in kept.contains { $0.upstream == entry.upstream } }
+            while true {
+                let brought = kept.reduce(into: Swift.Set<Closure.Upstream>()) { $0.formUnion(originals($1.upstream)) }
+                for (upstream, use) in noticed where !brought.contains(upstream) {
                     taken.formUnion(settle(upstream))
                     if Closure.reason(upstream) == nil { taken.insert(upstream) }
                     record(upstream, use)
-
-                case .inner, .tested:
-                    record(upstream, use)
-
-                case .tests:
-                    tests.append(upstream)
                 }
+                noticed.removeAll { !brought.contains($0.upstream) }
+                guard let (index, fork) = clash(in: kept.map(\.upstream), with: taken) else { break }
+                let (upstream, use) = kept.remove(at: index)
+                taken.formUnion(settle(upstream))
+                taken.insert(upstream)
+                if case .noticed(let user, let sign) = use { record(upstream, .bringing(fork, in: user, sign: sign)) }
+            }
+            for (upstream, use) in kept { record(upstream, use) }
+            for (upstream, _) in noticed {
+                guard let by = kept.first(where: { originals($0.upstream).contains(upstream) })?.upstream else { continue }
+                record(upstream, .brought(by: by, in: node))
             }
             forks[node] = taken
             taken.insert(node)
