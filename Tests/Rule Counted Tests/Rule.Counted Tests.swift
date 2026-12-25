@@ -216,6 +216,20 @@
         }
 
         @Test
+        func `a value that throws while it is built is named by the line of its try`() {
+            let plan = Rule.Counted.plan(Rule.Counted.declarations(in: Self.source))
+            let suite = Rule.Counted.Suite(module: "Kit", imports: [], plan: plan)
+            guard let box = plan.values.first(where: { $0.type == "Kit.Box" }) else {
+                Issue.record("\(plan.values.map(\.type))")
+                return
+            }
+            let line = suite.owners.first { $0.value == box.name }?.key ?? 0
+            let output = "Kit_Allocations/Kit Allocations.swift:\(line): Fatal error: 'try!' expression unexpectedly raised an error: Kit.Failure()\n"
+            let outcome = Rule.Counted.Outcome.run(output, file: File.Path.Component(unchecked: "Kit Allocations.swift"), suite: suite)
+            #expect(outcome.trapped == box.name)
+        }
+
+        @Test
         func `each call's printed count is read, and a run that stopped names its call`() {
             let plan = Rule.Counted.plan(Rule.Counted.declarations(in: Self.source))
             let suite = Rule.Counted.Suite(module: "Kit", imports: [], plan: plan)

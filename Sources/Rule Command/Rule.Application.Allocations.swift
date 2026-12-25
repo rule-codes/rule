@@ -527,6 +527,7 @@
                 ])
                 var crashed: Swift.String?
                 var timedOut: [Swift.String] = []
+                var trapped = false
                 var byHand: [Swift.String] = []
                 for index in countings.indices where countings[index].live {
                     let outcome = Rule::Rule.Counted.Outcome.run(
@@ -544,9 +545,10 @@
                     if run.code != 0, let stopped = outcome.crashed { crashed = stopped }
                     timedOut += outcome.timedOut
                     byHand += countings[index].take(timedOut: outcome.timedOut)
+                    if let value = outcome.trapped, countings[index].take(trapped: value) { trapped = true }
                 }
                 if let call = byHand.first { return .stopped("the hand-written counted call \"\(call)\" timed out") }
-                if !timedOut.isEmpty { continue }
+                if !timedOut.isEmpty || trapped { continue }
                 guard let crashed else { return .ran }
                 var found = false
                 for index in countings.indices where countings[index].plan.calls.contains(where: { $0.test == crashed }) {

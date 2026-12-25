@@ -10,6 +10,7 @@
             package var expected: [Swift.String: Swift.Int] = [:]
             package var grown: [Swift.String: Grown] = [:]
             package var crashed: Swift.String?
+            package var trapped: Swift.String?
             package var timedOut: Swift.Set<Swift.String> = []
             package var elsewhere = false
             package var ambiguous: Swift.Set<Swift.String> = []
@@ -50,6 +51,9 @@
                     } else if line.contains("\" passed after") || line.contains("\" failed after") {
                         open.removeAll { $0 == test }
                     }
+                }
+                if line.contains("Fatal error: 'try!'"), let place = Self.place(line, file: file) {
+                    outcome.trapped = suite.owners[place]
                 }
                 let fields = line.split(separator: "\t", omittingEmptySubsequences: false)
                 if fields.count == 4, fields[0].hasSuffix(Rule.Counted.Suite.Marker.timedOut), fields[3] == suite.module {

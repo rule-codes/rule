@@ -18,6 +18,7 @@
             var refused: [(declaration: Swift.String, message: Swift.String)] = []
             var stopped: [Swift.String] = []
             var timedOut: [Swift.String] = []
+            var threw: [Swift.String] = []
             var limit = Rule::Rule.Counted.Suite.limit
             var counts: [Swift.String: Swift.Int] = [:]
             var expected: [Swift.String: Swift.Int] = [:]
@@ -147,6 +148,7 @@
             let why = broken == nil ? Rule::Rule.Counted.Refusal.silent : Rule::Rule.Counted.Refusal.unbuilt
             uncounted += lost.sorted().map { ($0, why, broken) }
             uncounted += timedOut.filter { !done.contains($0) }.map { ($0, Rule::Rule.Counted.Refusal.timedOut, nil) }
+            uncounted += threw.filter { !done.contains($0) }.map { ($0, Rule::Rule.Counted.Refusal.threw, nil) }
             uncounted += stopped.filter { !done.contains($0) }.map { ($0, Rule::Rule.Counted.Refusal.stopped, nil) }
             uncounted += plan.calls.filter { counts[$0.test] == nil && !done.contains($0.declaration) }.map {
                 ($0.declaration, Rule::Rule.Counted.Refusal.unprinted, nil)
@@ -167,6 +169,17 @@
             guard !shadowed.isEmpty, Rule::Rule.Counted.Outcome.unnamed(output, test: Rule::Rule.Counted.Scratch.test(library.target)) else { return false }
             shadowed = []
             unnamed = true
+            return true
+        }
+
+        mutating func take(trapped value: Swift.String) -> Swift.Bool {
+            guard plan.values.contains(where: { $0.name == value }) else { return false }
+            let before = plan
+            plan = plan.removing(values: [value], calls: [])
+            let calls = Swift.Set(plan.calls.map(\.test))
+            let growth = Swift.Set(plan.growth.map(\.test))
+            threw += before.calls.filter { !calls.contains($0.test) }.map(\.declaration)
+            unmeasured += before.growth.filter { !growth.contains($0.test) }.map { ($0.declaration, Rule::Rule.Counted.Refusal.threw) }
             return true
         }
 
