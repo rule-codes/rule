@@ -1144,6 +1144,34 @@
         }
 
         @Test
+        func `a record name written as two literals joined by plus is one name`() {
+            let text = """
+                Self.record(
+                    "Kit.matrix(a: Int, "
+                        + "b: Int)",
+                    expected: 0
+                ) {}
+                """
+            #expect(Rule.Counted.recorded(in: text) == ["Kit.matrix(a: Int, b: Int)"])
+        }
+
+        @Test
+        func `the record of another receiver is no counted call`() {
+            let text = """
+                extension Allocations {
+                    @Test func `a`() {
+                        Issue.record("decoding failed")
+                        Testing::Issue.record("the service did not fail")
+                        timing.record("blur", seconds: 1)
+                        Allocations.record("Kit.run(_:)", expected: 0) {}
+                        record("Kit.size", expected: 1) {}
+                    }
+                }
+                """
+            #expect(Rule.Counted.recorded(in: text) == ["Kit.run(_:)", "Kit.size"])
+        }
+
+        @Test
         func `a record line wrapped after its parenthesis still names its call`() {
             let text = """
                 extension Allocations {
