@@ -18,10 +18,10 @@
                         "\(statement) `‹owner›` re-exports `‹target›`. Remove the re-export; a consumer imports the part it uses."
                     )
                 ],
-                applies: .always,
+                applies: .not(.path(containing: "/Generated/")),
                 check: .detector(
                     sees: "the `@_exported` imports in the primary target of a package that name another of its targets; files "
-                        + "with no package or in a target that is not regular are passed over",
+                        + "with no package or in a target that is not regular are passed over; so is a file under a folder named Generated",
                     repair: .cheap
                 ),
                 examples: [
@@ -51,6 +51,11 @@
                         "without a package",
                         at: "Sources/Owner/exports.swift",
                         "@_exported public import Owner_Part"
+                    ),
+                    .outside(
+                        "in a generated file, whose types stand apart only to build at the same time",
+                        at: "Sources/Vendor/Generated/Vendor.Exports.swift",
+                        "@_exported public import Vendor_Types"
                     ),
                     .outside(
                         "test",
