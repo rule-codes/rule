@@ -48,6 +48,7 @@
                         Self.meaning(of: $0.symbol, in: ours, on: sides.fork) == Self.meaning(of: symbol, in: theirs, on: sides.upstream)
                     }) ?? named.first
                 guard let near else {
+                    if ours.passes(symbol, through: entry.module) { continue }
                     let group = Self.group(of: symbol, on: sides.upstream)
                     gaps.append(
                         Gap(
@@ -84,6 +85,11 @@
             }
             for relationship in theirs.relationships where ours.symbols[relationship.source] != nil {
                 guard !ours.related.contains(relationship) else { continue }
+                if let target = theirs.symbols[relationship.target], ours.symbols[relationship.target] == nil,
+                    ours.passes(target.symbol, through: target.module)
+                {
+                    continue
+                }
                 let source = theirs.symbols[relationship.source]
                 let spi = source?.symbol.spi == true
                 gaps.append(
@@ -98,6 +104,7 @@
                 )
             }
             for entry in ours.entries where theirs.symbols[entry.symbol.identifier] == nil && !matched.contains(entry.symbol.identifier) {
+                if theirs.passes(entry.symbol, through: entry.module) { continue }
                 gaps.append(
                     Gap(
                         kind: .added,
@@ -111,6 +118,11 @@
             }
             for relationship in ours.relationships where theirs.symbols[relationship.source] != nil {
                 guard !theirs.related.contains(relationship) else { continue }
+                if let target = ours.symbols[relationship.target], theirs.symbols[relationship.target] == nil,
+                    theirs.passes(target.symbol, through: target.module)
+                {
+                    continue
+                }
                 let source = ours.symbols[relationship.source]
                 gaps.append(
                     Gap(

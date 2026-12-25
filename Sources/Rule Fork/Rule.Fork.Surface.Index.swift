@@ -11,10 +11,12 @@
             var related: Swift.Set<Compiler.Symbol.Relationship> = []
             var fallbacks: [Swift.String: Swift.String] = [:]
             var parents: [Swift.String: Swift.String] = [:]
+            var passing: Swift.Set<Swift.String> = []
 
             init(_ graphs: [Compiler.Symbol.Graph]) {
                 let blocks = Self.blocks(in: graphs)
                 for graph in graphs.map({ Self.settled($0, blocks) }) {
+                    if graph.symbols.contains(where: Self.isImported) { passing.insert(graph.module) }
                     for symbol in graph.symbols where !symbol.isSynthesized {
                         if let known = symbols[symbol.identifier]?.symbol, !known.location.isEmpty || symbol.location.isEmpty { continue }
                         symbols[symbol.identifier] = (module: graph.module, symbol: symbol)
@@ -40,6 +42,14 @@
     }
 
     extension Rule.Fork.Surface.Index {
+        static func isImported(_ symbol: Compiler.Symbol) -> Swift.Bool {
+            (symbol.identifier.hasPrefix("c:") || symbol.identifier.hasPrefix("s:So")) && !symbol.location.hasSuffix(".swift")
+        }
+
+        func passes(_ symbol: Compiler.Symbol, through module: Swift.String) -> Swift.Bool {
+            Self.isImported(symbol) && passing.contains(module)
+        }
+
         static func blocks(in graphs: [Compiler.Symbol.Graph]) -> [Swift.String: Swift.String] {
             var blocks: [Swift.String: Swift.String] = [:]
             for graph in graphs {

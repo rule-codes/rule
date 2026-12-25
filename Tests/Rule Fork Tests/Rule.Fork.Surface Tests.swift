@@ -513,4 +513,47 @@
             #expect(Swift.String(gap.json(of: newer)["tag"]) == "1.1.0")
         }
     }
+
+    extension `Rule.Fork.Surface Tests` {
+        static func imported(_ name: Swift.String) -> Symbol {
+            Symbol(identifier: "c:@S@\(name)", kind: "struct", components: [name], declaration: "struct \(name)")
+        }
+
+        @Test func `C declarations that two passing modules list differently are no gap`() {
+            let member = Symbol.Relationship(kind: "memberOf", source: "s:3BoxAAV", target: "c:@S@stat")
+            let upstream = [Self.graph([Self.box, Self.imported("stat"), Self.imported("dirent")], [member])]
+            let fork = [Self.graph([Self.box, Self.imported("sockaddr"), Self.imported("dirent")])]
+            #expect(Surface.gaps(upstream: upstream, fork: fork).isEmpty)
+        }
+
+        @Test func `an initializer the compiler made for a C struct is as incidental, an extension in Swift is not`() {
+            let made = Symbol(
+                identifier: "s:So4statVABycfc",
+                kind: "init",
+                components: ["stat", "init()"],
+                declaration: "init()",
+                location: "file:///usr/include/stat.h"
+            )
+            let written = Symbol(
+                identifier: "s:So4statV3BoxE4openyyF",
+                kind: "method",
+                components: ["stat", "open()"],
+                declaration: "func open()",
+                location: "file:///box/Sources/Box/Stat.swift"
+            )
+            let gaps = Surface.gaps(
+                upstream: [Self.graph([Self.imported("stat"), made, written])],
+                fork: [Self.graph([Self.imported("stat")])]
+            )
+            #expect(gaps.map(\.symbol) == ["stat.open()"])
+        }
+
+        @Test func `a module that passes no C declaration on any more misses them`() {
+            let gaps = Surface.gaps(
+                upstream: [Self.graph([Self.box, Self.imported("stat")])],
+                fork: [Self.graph([Self.box])]
+            )
+            #expect(gaps.map(\.kind) == [.missing])
+        }
+    }
 #endif
