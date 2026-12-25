@@ -48,7 +48,8 @@
                     actor runs on it under either default, a member of a type with a global actor is not told apart, and where a re-exported function runs is not compared, \
                     since its own package's comparison judges it. A declaration marked `@_spi` is compared too: \
                     the dump leaves it out, so `swift symbolgraph-extract -include-spi-symbols` writes the SPI of each module \
-                    the build makes importable, and the SPI symbols a package declares are added. An upstream SPI \
+                    the build makes importable, and the SPI symbols a package declares are added. It reads the module map of a C target \
+                    only where the package's manifest has that target on this platform. An upstream SPI \
                     declaration the fork lacks, declares otherwise or without a relationship is a gap of its own \
                     kind (spi), named with its SPI group, read from the `@_spi` attribute in the source; SPI is API \
                     that the upstream's other packages use. The version that introduces a symbol, `@diagnose` and \
@@ -288,18 +289,51 @@
             }
         }
 
-        static func clang(of directory: Swift.String, build: Swift.String) -> [Swift.String] {
+        static func packages(of directory: Swift.String, build: Swift.String) -> [Swift.String] {
+            [directory] + Self.entries(of: "\(build)/checkouts").sorted().map { "\(build)/checkouts/\($0)" }
+        }
+
+        static func maps(of package: Swift.String) -> [Swift.String] {
             func entries(_ path: Swift.String) -> [Swift.String] {
                 Self.entries(of: path).sorted().map { "\(path)/\($0)" }
             }
-            var maps: [Swift.String] = []
-            let packages = [directory] + entries("\(build)/checkouts")
-            for target in packages.flatMap({ entries("\($0)/Sources") }) + entries(directory) {
-                maps += (entries(target) + entries("\(target)/include")).filter { $0.hasSuffix("/module.modulemap") }
+            return (entries("\(package)/Sources") + entries(package))
+                .flatMap { entries($0) + entries("\($0)/include") }
+                .filter { $0.hasSuffix("/module.modulemap") }
+        }
+
+        static func targets(of directory: Swift.String, build: Swift.String) async throws(Rule::Rule.Error) -> [Swift.String: [Swift.String]] {
+            var targets: [Swift.String: [Swift.String]] = [:]
+            for package in Self.packages(of: directory, build: build) where !Self.maps(of: package).isEmpty {
+                let described = try await Rule.Application.Sweep.Lint.run(
+                    ["swift", "package", "--package-path", package, "--scratch-path", "\(build)/described", "describe", "--type", "json"]
+                )
+                if described.code == 0 { targets[package] = Self.paths(described: described.out) }
+            }
+            return targets
+        }
+
+        static func paths(described: Swift.String) -> [Swift.String]? {
+            do throws(JSON.Error) {
+                return try JSON.parse(described)["targets"].array?.map { Swift.String($0["path"]) }
+            } catch {
+                return nil
+            }
+        }
+
+        static func clang(of directory: Swift.String, build: Swift.String, targets: [Swift.String: [Swift.String]]) -> [Swift.String] {
+            var maps = Self.packages(of: directory, build: build).flatMap { package in
+                Self.maps(of: package).filter { map in
+                    guard let paths = targets[package] else { return true }
+                    return paths.contains { ["", "."].contains($0) || map.hasPrefix("\(package)/\($0)/") }
+                }
             }
             let includes = maps.map { Swift.String($0.dropLast("/module.modulemap".count)) }
-            for generated in entries("\(build)/out/Intermediates.noindex") where generated.contains("/GeneratedModuleMaps") {
-                maps += entries(generated).filter { $0.hasSuffix(".modulemap") }
+            let intermediates = "\(build)/out/Intermediates.noindex"
+            for generated in Self.entries(of: intermediates).sorted() where generated.hasPrefix("GeneratedModuleMaps") {
+                maps += Self.entries(of: "\(intermediates)/\(generated)").sorted()
+                    .filter { $0.hasSuffix(".modulemap") }
+                    .map { "\(intermediates)/\(generated)/\($0)" }
             }
             return maps.flatMap { ["-Xcc", "-fmodule-map-file=\($0)"] } + includes.flatMap { ["-Xcc", "-I\($0)"] }
         }
@@ -314,7 +348,9 @@
             let written = "\(logs)/\(name)-spi"
             try await Rule.Application.Compose.blocking { () throws(Rule::Rule.Error) in try Rule.Application.Compose.make(written) }
             let products = Self.products(in: "\(directory)/.build")
-            let includes = products.flatMap { ["-I", $0] } + Self.clang(of: directory, build: "\(directory)/.build")
+            let build = "\(directory)/.build"
+            let targets = try await Self.targets(of: directory, build: build)
+            let includes = products.flatMap { ["-I", $0] } + Self.clang(of: directory, build: build, targets: targets)
             let importable = Swift.Set(products.flatMap { Self.entries(of: $0) })
             let sdk = try await Self.sdk(in: File.Directory(try Rule.Application.Compose.path(directory)), logs: logs)
             for module in Swift.Set(dumped.map(\.module)).sorted() where importable.contains("\(module).swiftmodule") {

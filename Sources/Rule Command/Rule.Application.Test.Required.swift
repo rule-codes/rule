@@ -78,9 +78,10 @@
             let described = try await Rule.Application.Sweep.Lint.run(["swift", "package", "--package-path", root, "--scratch-path", compiled, "describe", "--type", "json"])
             guard described.code == 0 else { throw .unmeasured("swift package describe failed: \(described.err.suffix(400))") }
             let modules = try Self.modules(described: described.out)
+            let targets = try await Rule.Application.Fork.Surface.targets(of: root, build: compiled)
             let includes =
                 Rule.Application.Fork.Surface.products(in: compiled).flatMap { ["-I", $0] }
-                + Rule.Application.Fork.Surface.clang(of: root, build: compiled)
+                + Rule.Application.Fork.Surface.clang(of: root, build: compiled, targets: targets)
             let written = "\(scratch)/required/graphs"
             Rule.Application.Sweep.remove(written)
             try Rule.Application.Compose.make(written)
