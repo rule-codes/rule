@@ -3,6 +3,7 @@
     package import Package_Manager
     package import Package_Manager_Model
     package import Rule
+    internal import Package
 
     extension Rule.Composition {
         package struct Member: Swift.Sendable {
@@ -131,7 +132,7 @@
         package static func twin(of macro: Package.Target.Name) -> Package.Target.Name { .init(_unchecked: "\(macro) (testable)") }
 
         package static func module(of target: Package.Target.Name) -> Swift.String {
-            Rule.Module.name(of: "\(target)")
+            Package::Package.Module(of: "\(target)").name
         }
     }
 #endif

@@ -7,6 +7,7 @@
     import Rule
     import Rule_Conformance
     import Rule_Counted
+    internal import Package
 
     extension Rule.Application.Conformances {
         struct Target {
@@ -17,6 +18,6 @@
     }
 
     extension Rule.Application.Conformances.Target {
-        var module: Swift.String { Rule::Rule.Module.name(of: library.target) }
+        var module: Swift.String { Package::Package.Module(of: library.target).name }
     }
 #endif

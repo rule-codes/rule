@@ -464,6 +464,7 @@ let package = Package(
         .target(
             name: "Rule Shader",
             dependencies: [
+                .product(name: "Package", package: "package", condition: .when(traits: ["Command"])),
                 .target(name: "Rule"),
                 .product(name: "Byte", package: "byte", condition: .when(traits: ["Command"])),
                 .product(name: "File System", package: "file-system", condition: .when(traits: ["Command"])),
@@ -478,6 +479,7 @@ let package = Package(
         .target(
             name: "Rule Composition",
             dependencies: [
+                .product(name: "Package", package: "package", condition: .when(traits: ["Command"])),
                 .target(name: "Rule"),
                 .product(name: "File System", package: "file-system", condition: .when(traits: ["Command"])),
                 .product(name: "JSON", package: "json", condition: .when(traits: ["Command"])),
@@ -504,6 +506,7 @@ let package = Package(
         .target(
             name: "Rule Sweep",
             dependencies: [
+                .product(name: "Package", package: "package", condition: .when(traits: ["Command"])),
                 .product(name: "Byte", package: "byte", condition: .when(traits: ["Command"])),
                 .target(name: "Rule Composition"),
                 .target(name: "Rule"),
@@ -540,6 +543,7 @@ let package = Package(
         .target(
             name: "Rule Counted",
             dependencies: [
+                .product(name: "Package", package: "package", condition: .when(traits: ["Command"])),
                 .product(name: "File System", package: "file-system", condition: .when(traits: ["Command"])),
                 .product(name: "Git", package: "git", condition: .when(traits: ["Command"])),
                 .target(name: "Rule"),
@@ -654,6 +658,7 @@ let package = Package(
         .target(
             name: "Rule Readme",
             dependencies: [
+                .product(name: "Package", package: "package", condition: .when(traits: ["Command"])),
                 .product(name: "Markdown", package: "markdown", condition: .when(traits: ["Command"])),
                 .product(name: "Git", package: "git", condition: .when(traits: ["Command"])),
                 .target(name: "Rule"),
@@ -748,6 +753,7 @@ let package = Package(
         .target(
             name: "Rule Rename",
             dependencies: [
+                .product(name: "Package", package: "package", condition: .when(traits: ["Command"])),
                 .product(name: "Cardinal", package: "cardinal", condition: .when(traits: ["Command"])),
                 .product(name: "File System", package: "file-system", condition: .when(traits: ["Command"])),
                 .target(name: "Rule"),
@@ -773,6 +779,7 @@ let package = Package(
         .target(
             name: "Rule Fork",
             dependencies: [
+                .product(name: "Package", package: "package", condition: .when(traits: ["Command"])),
                 .product(name: "Compiler", package: "compiler", condition: .when(traits: ["Command"])),
                 .product(name: "Compiler Symbol Graph", package: "compiler-symbol-graph", condition: .when(traits: ["Command"])),
                 .target(name: "Rule Composition"),
@@ -800,6 +807,7 @@ let package = Package(
         .target(
             name: "Rule Command",
             dependencies: [
+                .product(name: "Package", package: "package", condition: .when(traits: ["Command"])),
                 .product(name: "Product Macro", package: "product", condition: .when(traits: ["Command"])),
                 .product(name: "Plist", package: "plist", condition: .when(traits: ["Command"])),
                 .product(name: "Either", package: "either", condition: .when(traits: ["Command"])),
@@ -1084,6 +1092,7 @@ let linterRuleTargets: [Target] = [
     .target(
         name: "Rule Linter Rule Platform",
         dependencies: [
+            .product(name: "Package", package: "package", condition: .when(traits: ["Command"])),
             .target(name: "Rule Definitions"),
             .target(name: "Rule"),
             .product(name: "Lint", package: "lint", condition: .when(traits: ["Command"])),

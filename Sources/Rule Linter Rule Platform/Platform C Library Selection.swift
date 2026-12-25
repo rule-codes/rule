@@ -5,6 +5,7 @@
     internal import Rule
     internal import Rule_Linter_Rule_Manifest
     internal import SwiftSyntax
+    internal import Package
 
     internal struct `Platform C Library Selection` {
         internal let node: IfConfigDeclSyntax
@@ -112,7 +113,7 @@
                     case .target(let name): name
                     case .product(let name, package: _): name
                     }
-                if name.hasSuffix(suffix) { return Rule::Rule.Module.name(of: name) }
+                if name.hasSuffix(suffix) { return Package::Package.Module(of: name).name }
             }
             return nil
         }

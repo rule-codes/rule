@@ -381,28 +381,28 @@
             }
             guard Lint.Rule.Scope.File.isDirectory(sourceDirectory) else { continue }
 
-            var allowed: Swift::Set<Swift::String> = [Rule::Rule.Module.name(of: target.name)]
+            var allowed: Swift::Set<Swift::String> = [Package::Package.Module(of: target.name).name]
             for dependency in target.dependencies {
                 switch dependency {
                 case .target(let name):
-                    allowed.insert(Rule::Rule.Module.name(of: name))
+                    allowed.insert(Package::Package.Module(of: name).name)
 
                 case .product(let name):
                     if let members = dependencyProducts[name] {
                         allowed.formUnion(members)
                     } else {
 
-                        allowed.insert(Rule::Rule.Module.name(of: name))
+                        allowed.insert(Package::Package.Module(of: name).name)
                     }
 
                 case .byName(let name):
                     if samePackageTargets.contains(name) {
-                        allowed.insert(Rule::Rule.Module.name(of: name))
+                        allowed.insert(Package::Package.Module(of: name).name)
                     } else {
                         if let members = dependencyProducts[name] {
                             allowed.formUnion(members)
                         }
-                        allowed.insert(Rule::Rule.Module.name(of: name))
+                        allowed.insert(Package::Package.Module(of: name).name)
                     }
                 }
             }
@@ -885,11 +885,11 @@
         var sites: [Lint.Rule.Site] = []
         for target in manifest.targets {
             let base = (target.kind == .testTarget ? "Tests/" : "Sources/") + target.name + "/"
-            var allowed: Swift::Set<Swift::String> = [Rule::Rule.Module.name(of: target.name)]
+            var allowed: Swift::Set<Swift::String> = [Package::Package.Module(of: target.name).name]
             for dependency in target.dependencies {
                 switch dependency {
                 case .target(let name), .product(let name), .byName(let name):
-                    allowed.insert(Rule::Rule.Module.name(of: name))
+                    allowed.insert(Package::Package.Module(of: name).name)
                 }
             }
             for path in source.index.imports.keys.sorted(by: { $0.portable < $1.portable }) where path.portable.hasPrefix(base) {

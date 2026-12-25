@@ -1,6 +1,7 @@
 #if Command
     package import Rule
     import Rule_Counted
+    internal import Package
 
     extension Rule.Application.Allocations {
         struct Counting {
@@ -82,7 +83,7 @@
     }
 
     extension Rule.Application.Allocations.Counting {
-        var module: Swift.String { Rule::Rule.Module.name(of: library.target) }
+        var module: Swift.String { Package::Package.Module(of: library.target).name }
 
         var file: Swift.String {
             let test = Rule::Rule.Counted.Scratch.test(library.target)

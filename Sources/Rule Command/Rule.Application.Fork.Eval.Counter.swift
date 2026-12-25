@@ -3,6 +3,7 @@
     import Rule
     import Rule_Composition
     import Rule_Fork
+    internal import Package
 
     extension Rule.Application.Fork.Eval {
         struct Counter: Sendable {
@@ -53,7 +54,7 @@
             #endif
             var least: Rule::Rule.Fork.Eval.Amounts?
             for number in 0..<2 {
-                let record = "\(records)/\(Rule::Rule.Module.name(of: name))-\(number).jsonl"
+                let record = "\(records)/\(Package::Package.Module(of: name).name)-\(number).jsonl"
                 Rule.Application.Sweep.remove(record)
                 let ran = try await run(Self.steady + variables + ["\(Rule::Rule.Fork.Eval.Probe.variable)=\(record)", preload] + program, ending: ending)
                 guard let text = Rule.CI.Command.text(atPath: record), let amounts = Rule::Rule.Fork.Eval.Amounts(probe: text) else {

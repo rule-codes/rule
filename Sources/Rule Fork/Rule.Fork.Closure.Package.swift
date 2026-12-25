@@ -1,6 +1,7 @@
 #if Command
     import Product_Macro
     internal import Rule
+    internal import Package
 
     extension Rule.Fork.Closure {
         @Memberwise
@@ -14,7 +15,7 @@
         static let roots = ["Sources", "Source", "src", "srcs"]
 
         var modules: Swift.Set<Swift.String> {
-            Swift.Set(targets([".target(", ".systemLibrary(", ".binaryTarget("]).map { Rule.Module.name(of: $0.name) })
+            Swift.Set(targets([".target(", ".systemLibrary(", ".binaryTarget("]).map { Package::Package.Module(of: $0.name).name })
         }
 
         var library: [Swift.String: Swift.String] {

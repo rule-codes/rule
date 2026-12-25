@@ -4,6 +4,7 @@
     import Rule
     import Rule_Composition
     import Rule_Fork
+    internal import Package
 
     extension Rule.Application.Fork.Eval.Sides {
         typealias Counter = Rule.Application.Fork.Eval.Counter
@@ -178,7 +179,7 @@
             _ program: Swift.String,
             _ counter: Counter
         ) async throws(Rule::Rule.Error) -> Rule::Rule.Fork.Eval.Amounts {
-            let record = "\(counter.records)/\(Rule::Rule.Module.name(of: "\(side) \(task)"))"
+            let record = "\(counter.records)/\(Package::Package.Module(of: "\(side) \(task)").name)"
             let once = try await counter.count(Self.pass(task, program, 1, into: record), as: "\(side) once \(task)", instructions: false)
             let more = try await counter.count(Self.pass(task, program, 1 + Self.passes, into: record), as: "\(side) more \(task)", instructions: false)
             var amounts = more.less(once, over: Self.passes)

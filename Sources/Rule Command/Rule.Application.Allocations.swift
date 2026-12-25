@@ -10,6 +10,7 @@
     import Product_Macro
     package import Rule
     import Rule_Counted
+    internal import Package
 
     extension Rule.Application {
         @Memberwise
@@ -632,7 +633,7 @@
                 guard File(path).stat.isFile else { continue }
                 let manifest = Rule::Rule.Counted.Manifest(try Rule.Application.Rename.text(at: path))
                 for library in manifest.libraries {
-                    let module = Rule::Rule.Module.name(of: library.target)
+                    let module = Package::Package.Module(of: library.target).name
                     if modules[module] == nil { modules[module] = (folder, library, manifest.traits) }
                 }
             }
@@ -666,7 +667,7 @@
 
         static func passed(through imports: Swift.Set<Swift.String>, among targets: [Swift.String: [Swift.String]]) -> [Swift.String] {
             let own = Swift.Dictionary(
-                targets.map { (Rule::Rule.Module.name(of: $0.key), $0.value) },
+                targets.map { (Package::Package.Module(of: $0.key).name, $0.value) },
                 uniquingKeysWith: { first, _ in first }
             )
             var pending = Swift.Array(imports)
@@ -756,7 +757,7 @@
                 stated.values = Rule::Rule.Counted.values(in: try Rule.Application.Rename.text(at: values))
             }
             for support in manifest.supporting {
-                let module = Rule::Rule.Module.name(of: support.target)
+                let module = Package::Package.Module(of: support.target).name
                 for file in try Self.swiftFiles(under: inside(support.path.description)) {
                     let text = try Rule.Application.Rename.text(at: Rule.Application.Compose.path(file))
                     stated.merge(.known(in: text, module: module, traits: Swift.Set(traits)))
@@ -776,7 +777,7 @@
                 }
                 types.merge(stated)
                 for (target, others) in texts.sorted(by: { $0.key < $1.key }) where target != library.target {
-                    let module = Rule::Rule.Module.name(of: target)
+                    let module = Package::Package.Module(of: target).name
                     for text in others { types.merge(.known(in: text, module: module, traits: Swift.Set(traits))) }
                 }
                 let written = try Self.swiftFiles(under: inside("Tests/Allocations/\(library.target)"))

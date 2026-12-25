@@ -3,6 +3,7 @@
     package import Rule
     import SwiftParser
     import SwiftSyntax
+    internal import Package
 
     extension Rule.Readme {
         @Memberwise
@@ -95,7 +96,7 @@
         package var libraries: [Swift.String] { products.filter { $0.kind == "library" }.map(\.name) }
 
         package var module: Swift.String? {
-            libraries.first.map(Rule.Module.name(of:))
+            libraries.first.map { Package::Package.Module(of: $0).name }
         }
 
         static func member(_ call: FunctionCallExprSyntax) -> Swift.String? {

@@ -4,6 +4,7 @@
     import Rule
     import Rule_Composition
     import Rule_Fork
+    internal import Package
 
     extension Rule.Application.Fork.Eval.Sides {
         typealias Runner = Rule.Application.Fork.Eval.Runner
@@ -40,7 +41,7 @@
             )
             let before = try await Runner(package: clone, side: "original", counter)
             let after = try await Runner(package: package, side: "fork", counter)
-            let modules = Swift.Set(laid.theirs.map(Rule::Rule.Module.name(of:)))
+            let modules = Swift.Set(laid.theirs.map { Package::Package.Module(of: $0).name })
             let suites = before.suites.filter { modules.contains($0.module) && after.suites.contains($0) }
             guard !suites.isEmpty else { throw .process("the two sides share no test suite") }
             let floors = await Self.floors(of: suites, before, after, counter)

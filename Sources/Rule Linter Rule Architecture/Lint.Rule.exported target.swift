@@ -6,6 +6,7 @@
     internal import Rule_Definitions
     internal import Rule_Linter_Rule_Manifest
     internal import SwiftSyntax
+    internal import Package
 
     extension Lint.Rule {
         public static let `exported target` = Lint.Rule(.`exported target`) { source in
@@ -16,7 +17,7 @@
             guard owner.name == sources.graph.primaryTarget?.name else { return [] }
             var targets: [Swift::String: Swift::String] = [:]
             for target in sources.graph.targets where target.kind != .test && target.name != owner.name {
-                targets[Rule::Rule.Module.name(of: target.name)] = target.name
+                targets[Package::Package.Module(of: target.name).name] = target.name
             }
             return Lint.Syntax.collect(ImportDeclSyntax.self, in: source.tree).compactMap { node -> Lint.Rule.Site? in
                 guard

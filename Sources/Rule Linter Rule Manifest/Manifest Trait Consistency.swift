@@ -5,6 +5,7 @@
     internal import Rule_Definitions
     internal import SwiftSyntax
     internal import Lint_Rule_Package
+    internal import Package
 
     extension Lint.Rule {
         public static let `trait consistency` = Lint.Rule(
@@ -57,7 +58,7 @@
                 let root = directory.isEmpty ? relative : directory + "/" + relative
                 let imports = Swift::Dictionary(grouping: index.imports(under: .init(_unchecked: root)), by: \.import.module)
                 for dependency in target.dependencies where !localTargets.contains(dependency.name) {
-                    let module = Rule::Rule.Module.name(of: dependency.name)
+                    let module = Package::Package.Module(of: dependency.name).name
                     let uses = imports[module] ?? []
                     guard !uses.isEmpty else { continue }
                     guard let conditioned = dependency.traits else { continue }

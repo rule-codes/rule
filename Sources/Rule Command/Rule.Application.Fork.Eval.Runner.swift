@@ -2,6 +2,7 @@
     import Rule
     import Rule_Composition
     import Rule_Fork
+    internal import Package
 
     extension Rule.Application.Fork.Eval {
         struct Runner: Sendable {
@@ -36,7 +37,7 @@
                     (xctest, testing, frameworks) = ("", "", [])
                 #endif
                 for entry in Rule.Application.Fork.Surface.entries(of: folder) where entry.hasSuffix(suffix) {
-                    programs[Rule::Rule.Module.name(of: Swift.String(entry.dropLast(suffix.count)))] = "\(folder)/\(entry)"
+                    programs[Package::Package.Module(of: Swift.String(entry.dropLast(suffix.count))).name] = "\(folder)/\(entry)"
                 }
                 self.programs = programs
             }

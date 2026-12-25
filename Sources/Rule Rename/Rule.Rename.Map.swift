@@ -3,6 +3,7 @@
     import Standard_Library_Extensions
     import SwiftParser
     import SwiftSyntax
+    internal import Package
 
     extension Rule.Rename {
         package struct Map: Sendable, Hashable {
@@ -67,7 +68,7 @@
                     let name = call.arguments.first(where: { $0.label?.text == "name" })?.expression.as(StringLiteralExprSyntax.self)?
                         .representedLiteralValue
                 else { continue }
-                let module = Rule.Module.name(of: name)
+                let module = Package::Package.Module(of: name).name
                 if modules[module] != nil { owned.insert(module) }
             }
             return owned

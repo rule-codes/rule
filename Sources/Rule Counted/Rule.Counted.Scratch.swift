@@ -1,5 +1,6 @@
 #if Command
     package import Rule
+    internal import Package
 
     extension Rule.Counted {
         package enum Scratch {}
@@ -93,7 +94,7 @@
             imported: [Swift.String: Swift.Set<Swift.String>]
         ) -> [Swift.String: [Swift.String]] {
             var products: [Swift.String: [Swift.String]] = [:]
-            let byModule = Dictionary(grouping: libraries) { Rule.Module.name(of: $0.target) }
+            let byModule = Dictionary(grouping: libraries) { Package::Package.Module(of: $0.target).name }
             for library in libraries {
                 guard let modules = imported[library.target] else { continue }
                 let taken = modules.flatMap { byModule[$0] ?? [] }.filter { $0.target != library.target }.map(\.product)

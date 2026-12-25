@@ -8,6 +8,7 @@
     package import Rule
     import Shader_Compiler
     import W3C_WebAssembly
+    internal import Package
 
     extension Rule.Shader {
         @Memberwise
@@ -79,7 +80,7 @@
                 ],
                 as: "compile \(target)"
             )
-            let own = "\(build)/\(Rule.Module.name(of: target)).build/"
+            let own = "\(build)/\(Package::Package.Module(of: target).name).build/"
             let found = try run("/usr/bin/find", [build, "-name", "*.o", "-type", "f"], as: "list \(build)")
             let objects = found.split(separator: "\n").map(Swift.String.init).sorted()
             let linked = "\(build)/shader.wasm"

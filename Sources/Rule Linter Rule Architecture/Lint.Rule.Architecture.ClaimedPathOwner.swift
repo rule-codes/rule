@@ -37,7 +37,7 @@
         repository: Rule.Repository.Coordinate
     ) -> Swift::Bool {
         let concept = Manifest.concept(of: Package.Name(_unchecked: repository.name)).text
-        let key = Rule.Module.name(of: concept).filter { $0.isLetter || $0.isNumber }
+        let key = Package::Package.Module(of: concept).name.filter { $0.isLetter || $0.isNumber }
         return modules.contains { module in
             let text = Swift::String(module.lowercased().filter { $0.isLetter || $0.isNumber })
             return text.count > key.count && text.hasPrefix(key)

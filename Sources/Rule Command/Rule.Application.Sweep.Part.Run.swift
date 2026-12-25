@@ -8,6 +8,7 @@
     import Rule_Composition
     import Rule_Sweep
     import Sweep
+    internal import Package
 
     extension Rule.Application.Sweep.Part {
         struct Run {
@@ -111,8 +112,8 @@
                 }
                 var own: [Swift.String] = []
                 do { own = try Rule.Application.Sweep.Graph.entries(of: "\(fleet)/\(name)/Tests") } catch {}
-                let suite = Rule::Rule.Module.name(of: "\(name.lowercased()) (package)")
-                let found = (own.sorted().map(Rule::Rule.Module.name(of:)) + [suite]).filter(modules.contains)
+                let suite = Package::Package.Module(of: "\(name.lowercased()) (package)").name
+                let found = (own.sorted().map { Package::Package.Module(of: $0).name } + [suite]).filter(modules.contains)
                 if found.contains(suite) { forwarded[name] = try Self.forwarded(by: suite, of: "\(fleet)/\(name)") }
                 guard !found.isEmpty else {
                     let declares = try Self.declares(test: "\(fleet)/\(name)")

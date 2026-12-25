@@ -3,6 +3,7 @@
     package import Git_Client
     package import Path
     package import Rule
+    internal import Package
 
     extension Rule.Sweep {
         package enum Expectations {}
@@ -112,7 +113,7 @@
                 let folders = Swift.Set(folders().filter { $0.hasSuffix("/") }.map { Swift.String($0.dropLast()) })
                 standing.gone.formUnion(
                     sources.lazy.compactMap(\.target).filter { !folders.isEmpty && !folders.contains($0) }
-                        .map(Rule.Module.name(of:))
+                        .map { Package::Package.Module(of: $0).name }
                 )
                 comparison = Comparison(before: old, after: new, earlier: earlier, later: later, standing: standing)
             }
