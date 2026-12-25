@@ -35,18 +35,19 @@
         package static var configuration: Command::Command.Configuration {
             .init(
                 name: "reports",
-                abstract: "Run the checks interface, readme, coverage and conformances of the repositories of one shard at the sweep's heads.",
+                abstract: "Run the checks interface, readme, coverage, laws and conformances of the repositories of one shard at the sweep's heads.",
                 discussion: """
                     The work directory holds checks.json ({"shards": [[names]]}, which `rule codes sweep choose \
                     --checks` writes) and heads.json (rule-codes/Issues#134). Each repository of the shard is fetched \
                     into <work>/reportfleet, its dependencies are taken at their commits of heads.json (fetched into \
-                    <work>/reportpinned and given to SwiftPM as mirrors), and four commands run in it, each for at most 30 minutes: census \
+                    <work>/reportpinned and given to SwiftPM as mirrors), and five commands run in it, each for at most 30 minutes: census \
                     interface with --census, rule codes readme --check --json against the interface census just read \
-                    (against the record rule.codes holds where it could not be read), rule codes coverage --json and \
-                    rule codes conformances --json, the last two with one build directory for the shard at \
+                    (against the record rule.codes holds where it could not be read), rule codes coverage --json, \
+                    rule codes laws --built --json on the record coverage made, and \
+                    rule codes conformances --json, the last three with one build directory for the shard at \
                     <work>/reportbuild. It writes one line for each repository to \
-                    <work>/interface-<shard>.jsonl, <work>/readme-<shard>.jsonl, <work>/coverage-<shard>.jsonl and \
-                    <work>/conformances-<shard>.jsonl, \
+                    <work>/interface-<shard>.jsonl, <work>/readme-<shard>.jsonl, <work>/coverage-<shard>.jsonl, \
+                    <work>/laws-<shard>.jsonl and <work>/conformances-<shard>.jsonl, \
                     in the shape census record reads, each with the key of what it was measured on (none without a \
                     graph.json that names the repository), and each command's output to <work>/reportlogs. With --census and \
                     --run, it also writes what census post sends: the interface to <work>/reports/interface/<name>.json \
@@ -149,9 +150,10 @@
                 interface: "\(work)/interface-\(shard).jsonl",
                 readme: "\(work)/readme-\(shard).jsonl",
                 coverage: "\(work)/coverage-\(shard).jsonl",
+                laws: "\(work)/laws-\(shard).jsonl",
                 conformances: "\(work)/conformances-\(shard).jsonl"
             )
-            var written = (interface: "", readme: "", coverage: "", conformances: "")
+            var written = (interface: "", readme: "", coverage: "", laws: "", conformances: "")
             let counted = Self.counted(tests, work: work)
             if !counted.isEmpty { try Rule.Application.Compose.make("\(records)/tests") }
             var graph: [Rule::Rule.Composition.Plan.Node] = []
@@ -201,13 +203,15 @@
                 written.interface += lines.interface.json.serialize() + "\n"
                 written.readme += lines.readme.json.serialize() + "\n"
                 written.coverage += lines.coverage.json.serialize() + "\n"
+                written.laws += lines.laws.json.serialize() + "\n"
                 written.conformances += lines.conformances.json.serialize() + "\n"
                 try Rule.Application.Compose.write(written.interface, at: files.interface)
                 try Rule.Application.Compose.write(written.readme, at: files.readme)
                 try Rule.Application.Compose.write(written.coverage, at: files.coverage)
+                try Rule.Application.Compose.write(written.laws, at: files.laws)
                 try Rule.Application.Compose.write(written.conformances, at: files.conformances)
                 print(
-                    "\(name): interface \(lines.interface.state), readme \(lines.readme.check.state), coverage \(lines.coverage.state) (\(lines.coverage.detail)), conformances \(lines.conformances.state) (\(lines.conformances.detail))"
+                    "\(name): interface \(lines.interface.state), readme \(lines.readme.check.state), coverage \(lines.coverage.state) (\(lines.coverage.detail)), laws \(lines.laws.state) (\(lines.laws.detail)), conformances \(lines.conformances.state) (\(lines.conformances.detail))"
                 )
             }
             print("shard \(shard): \(names.count) repositories in \((Swift.ContinuousClock.now - started).components.seconds) s")
@@ -264,11 +268,14 @@
             } catch {
                 try Rule.Application.Compose.write("\(error)\n", at: "\(logs)/\(name).fetch.txt")
                 let unmeasured = Self.notrun(name, owner: head.owner, sha: commit, detail: "no release form", measuring: measuring)
-                return (interface, readme, unmeasured.coverage, unmeasured.conformances)
+                return (interface, readme, unmeasured.coverage, unmeasured.laws, unmeasured.conformances)
             }
             let covered = try await Self.run([rule, "codes", "coverage", "--json", "--build", build], in: root)
             try Rule.Application.Compose.write(covered.out, at: "\(logs)/\(name).coverage.jsonl")
             try Rule.Application.Compose.write(covered.err, at: "\(logs)/\(name).coverage.txt")
+            let judged = try await Self.run([rule, "codes", "laws", "--json", "--built", "--build", build], in: root)
+            try Rule.Application.Compose.write(judged.out, at: "\(logs)/\(name).laws.jsonl")
+            try Rule.Application.Compose.write(judged.err, at: "\(logs)/\(name).laws.txt")
             let probe = "\(build)/conformances/probe"
             Rule.Application.Sweep.remove("\(probe)/Package.resolved")
             let conformed = try await Self.run([rule, "codes", "conformances", "--json", "--build", build], in: root)
@@ -277,6 +284,16 @@
             var coverage = Rule::Rule.Sweep.Reports.coverage(name: name, owner: head.owner, sha: commit, status: covered.code, output: covered.out, error: covered.err)
             var conformances = Rule::Rule.Sweep.Reports.conformances(name: name, owner: head.owner, sha: commit, status: conformed.code, output: conformed.out, error: conformed.err)
             coverage.measurement = Self.measurement(.coverage, of: name, by: measuring, roots: [root, "\(root)/Tests"], checkouts: "\(build)/checkouts")
+            var laws = Rule::Rule.Sweep.Reports.laws(
+                name: name,
+                owner: head.owner,
+                sha: commit,
+                status: judged.code,
+                output: judged.out,
+                error: judged.err,
+                passed: Rule::Rule.Sweep.Reports.passed(covered.out, status: covered.code)
+            )
+            laws.measurement = Self.measurement(.laws, of: name, by: measuring, roots: [root, "\(root)/Tests"], checkouts: "\(build)/checkouts")
             let probed = File(try Rule.Application.Compose.path("\(probe)/Package.resolved")).stat.isFile
             conformances.measurement = Self.measurement(
                 .conformances,
@@ -304,10 +321,10 @@
                     print("\(name): tests not counted: \(error)")
                 }
             }
-            return (interface, readme, coverage, conformances)
+            return (interface, readme, coverage, laws, conformances)
         }
 
-        typealias Lines = (interface: Sweep::Sweep.Check, readme: Sweep::Sweep.Readme, coverage: Sweep::Sweep.Check, conformances: Sweep::Sweep.Check)
+        typealias Lines = (interface: Sweep::Sweep.Check, readme: Sweep::Sweep.Readme, coverage: Sweep::Sweep.Check, laws: Sweep::Sweep.Check, conformances: Sweep::Sweep.Check)
 
         private static func measurement(
             _ method: Rule::Rule.Sweep.Method,
@@ -332,7 +349,7 @@
                 line.measurement = measurement(method, of: name, by: measuring)
                 return line
             }
-            return (line(.interface), .init(check: line(.readme)), line(.coverage), line(.conformances))
+            return (line(.interface), .init(check: line(.readme)), line(.coverage), line(.laws), line(.conformances))
         }
 
         private static func held() async -> [Swift.String: Rule::Rule.Sweep.Tag] {

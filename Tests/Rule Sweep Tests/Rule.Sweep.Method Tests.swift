@@ -15,6 +15,7 @@
             "Sources/Rule Command/Rule.Application.Secrets.swift", "Sources/Rule Sweep/Rule.Sweep.Method.revision.swift",
             "Sources/Rule Command/Rule.Application.Sweep.Reports.swift", "Sources/Rule Readme/Rule.Readme.swift",
             "Sources/Rule Command/Rule.Application.Coverage.swift", "Sources/Rule Conformance/Rule.Conformance.Probe.swift",
+            "Sources/Rule Laws/Rule.Laws.swift",
         ]
 
         static func moved(by file: Swift.String) -> [Rule.Sweep.Method] {
@@ -26,11 +27,11 @@
 
         @Test(
             arguments: [
-                (files[0], [Rule.Sweep.Method]()), (files[1], []), (files[2], [.allocations, .hops, .hidden, .coverage, .conformances]), (files[3], [.hops]),
+                (files[0], [Rule.Sweep.Method]()), (files[1], []), (files[2], [.allocations, .hops, .hidden, .coverage, .conformances, .laws]), (files[3], [.hops]),
                 (files[4], [.hidden]), (files[5], [.validate]), (files[6], []), (files[7], []), (files[8], []), (files[9], []),
                 (files[10], [.hidden]), (files[11], []),
-                (files[12], [.interface, .readme, .coverage, .conformances]), (files[13], [.readme]), (files[14], [.hidden, .coverage]),
-                (files[15], [.conformances]),
+                (files[12], [.interface, .readme, .coverage, .conformances, .laws]), (files[13], [.readme]), (files[14], [.hidden, .coverage, .laws]),
+                (files[15], [.conformances]), (files[16], [.readme, .laws]),
             ]
         )
         func `a file of rule moves the version of the checks it decides, and of no other`(_ file: Swift.String, _ methods: [Rule.Sweep.Method]) {

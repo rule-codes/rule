@@ -1,10 +1,16 @@
 #if Command
+    import Git
     import Rule
+    import Rule_Laws
     import Rule_Readme
     import Testing
 
     @Suite
     struct `Rule.Readme Tests` {
+        static let file = Git.Path(rawValue: "Tests/Support/Laws.swift")!
+
+        static func laws(in text: Swift.String) -> Rule.Laws { .init(supports: [(file, text)]) }
+
         static let manifest = """
             // swift-tools-version: 6.2
             import PackageDescription
@@ -140,8 +146,8 @@
 
         @Test
         func `a law function is a public function whose result names Violation`() {
-            let laws = Rule.Readme.Laws(sources: [Self.laws])
-            #expect(laws.functions.map(\.name) == ["Store.Laws.violations(of:)"])
+            let laws = Self.laws(in: Self.laws)
+            #expect(laws.names == ["Store.Laws.violations(of:)"])
         }
 
         @Test
@@ -151,7 +157,7 @@
                 row: Self.row,
                 manifest: .init(Self.manifest),
                 interface: try .init(json: Self.interface),
-                laws: .init(sources: [Self.laws])
+                laws: Self.laws(in: Self.laws)
             )
             #expect(
                 readme == """
@@ -201,7 +207,7 @@
 
         @Test
         func `with no interface record the README has no Interface section`() {
-            let laws = Rule.Readme.Laws(sources: [])
+            let laws = Rule.Laws()
             let readme = Rule.Readme.render(repository: "rule-codes/buffer", row: nil, manifest: .init(), interface: nil, laws: laws)
             #expect(readme == "# buffer\n\nLicence: AGPL 3.0 only, or the [commercial licence](https://rule.codes/licence).\n")
             #expect(Rule.Readme.findings(existing: readme, generated: readme).isEmpty)
@@ -225,7 +231,7 @@
 
         @Test
         func `the generated Laws section lists the law functions only`() {
-            let laws = Rule.Readme.Laws(sources: [Self.laws])
+            let laws = Self.laws(in: Self.laws)
             let existing = """
                 # ietf-rfc-3339
 
@@ -292,21 +298,21 @@
 
         @Test
         func `a static Bool function in a Laws type is a law`() {
-            let laws = Rule.Readme.Laws(sources: [Self.pair])
-            #expect(laws.functions.map(\.name) == ["Carrier.Laws.wrap(_:)", "Pair.Laws.equality(_:_:)", "Pair.Laws.identity(first:)"])
+            let laws = Self.laws(in: Self.pair)
+            #expect(laws.names == ["Carrier.Laws.wrap(_:)", "Pair.Laws.equality(_:_:)", "Pair.Laws.identity(first:)"])
         }
 
         @Test
         func `overloads of one name are listed once`() {
-            let laws = Rule.Readme.Laws(sources: [
-                """
-                extension Initialization.Laws {
-                    public static func determinism<T: Initialization.`Protocol`>(_ value: T, observe: (T) -> Int) -> Bool { true }
-                    public static func determinism<S: Initialization.Source>(_ value: S, observe: (S) -> Int) -> Bool { true }
-                }
-                """
-            ])
-            #expect(laws.functions.map(\.name) == ["Initialization.Laws.determinism(_:observe:)"])
+            let laws = Self.laws(
+                in: """
+                    extension Initialization.Laws {
+                        public static func determinism<T: Initialization.`Protocol`>(_ value: T, observe: (T) -> Int) -> Bool { true }
+                        public static func determinism<S: Initialization.Source>(_ value: S, observe: (S) -> Int) -> Bool { true }
+                    }
+                    """
+            )
+            #expect(laws.names == ["Initialization.Laws.determinism(_:observe:)"])
         }
 
         static let shop = """
@@ -455,7 +461,7 @@
             #expect(Rule.Readme.code("plain(_:)") == "`plain(_:)`")
             #expect(Rule.Readme.code("ISO.`8824`.Laws.bigEndianBytes(rebuild:)") == "``ISO.`8824`.Laws.bigEndianBytes(rebuild:)``")
             #expect(Rule.Readme.code("`8824`") == "`` `8824` ``")
-            let laws = Rule.Readme.Laws(functions: [.init(name: "ISO.`8824`.Laws.bigEndianBytes(rebuild:)")])
+            let laws = Rule.Laws(functions: [.init(name: "ISO.`8824`.Laws.bigEndianBytes(rebuild:)", file: Self.file)])
             let readme = Rule.Readme.render(
                 repository: "rule-codes/iso-8824",
                 row: nil,
@@ -520,7 +526,7 @@
                     )
                 ]
             )
-            let laws = Rule.Readme.Laws(sources: [])
+            let laws = Rule.Laws()
             let readme = Rule.Readme.render(repository: row.repository.description, row: row, manifest: manifest, interface: interface, laws: laws)
             #expect(readme.contains("\nUse this package when you read or write Internet timestamps.\n"))
             #expect(readme.contains("\nClass: standard.\n"))
@@ -575,7 +581,7 @@
                 manifest: manifest,
                 interface: nil,
                 offer: try .init(json: Self.offer),
-                laws: .init(sources: [])
+                laws: .init()
             )
             #expect(
                 readme == """
@@ -615,7 +621,7 @@
                 ),
                 manifest: .init(),
                 interface: nil,
-                laws: .init(sources: []),
+                laws: .init(),
                 existing: "# old\n\n## Later documents\n\n- Follows RFC 1: by hand.\n\n## Left out\n\n- A part.\n"
             )
             #expect(
@@ -643,7 +649,7 @@
             let row = metadata.row(repository: .init(owner: "private-owner", name: "ledger"), manifest: .init())
             #expect(row.vendor == "Stripe")
             #expect(row.clash == "stripe/stripe-ios Stripe -")
-            let readme = Rule.Readme.render(repository: "private-owner/ledger", row: row, manifest: .init(), interface: nil, laws: .init(sources: []))
+            let readme = Rule.Readme.render(repository: "private-owner/ledger", row: row, manifest: .init(), interface: nil, laws: .init())
             #expect(readme == "# ledger\n\nAn unofficial interface for the Stripe API. Not affiliated with Stripe.\n")
         }
 
@@ -658,7 +664,7 @@
                 row: nil,
                 manifest: .init(#"let package = Package(name: "p", products: [.library(name: "\#(product)", targets: [])])"#),
                 interface: nil,
-                laws: .init(sources: []),
+                laws: .init(),
                 clashes: try Rule.Readme.Clash.stated(clashes, of: repository),
                 carried: carried
             )
@@ -741,7 +747,7 @@
 
         @Test
         func `rendering over a README with a Notice section keeps that section word for word`() {
-            let laws = Rule.Readme.Laws(sources: [Self.laws])
+            let laws = Self.laws(in: Self.laws)
             let existing = "# clock\n\nOld prose.\n\n" + Self.notice + "\n\n## Laws\n\n- `Store.Laws.violations(of:)`\n"
             let readme = Rule.Readme.render(
                 repository: "rule-codes/clock",
@@ -767,7 +773,7 @@
 
         @Test
         func `the check reports a README that lost the Notice section an earlier version held`() {
-            let laws = Rule.Readme.Laws(sources: [])
+            let laws = Rule.Laws()
             let earlier = "# clock\n\n" + Self.notice + "\n"
             let present = Rule.Readme.render(repository: "rule-codes/clock", row: nil, manifest: .init(), interface: nil, laws: laws)
             #expect(Rule.Readme.Kept.notice.section(in: present) == nil)
@@ -804,7 +810,7 @@
                 row: nil,
                 manifest: .init(),
                 interface: nil,
-                laws: .init(sources: []),
+                laws: .init(),
                 existing: existing
             )
             #expect(readme.hasSuffix("\n\n" + Self.leftOut + "\n\n" + Self.notice + "\n"))
@@ -814,7 +820,7 @@
                 row: nil,
                 manifest: .init(),
                 interface: nil,
-                laws: .init(sources: []),
+                laws: .init(),
                 existing: readme
             )
             #expect(again == readme)
@@ -823,7 +829,7 @@
 
         @Test
         func `a Left out section a README lost comes back and is reported`() {
-            let laws = Rule.Readme.Laws(sources: [])
+            let laws = Rule.Laws()
             let present = Rule.Readme.render(repository: "rule-codes/clock", row: nil, manifest: .init(), interface: nil, laws: laws)
             let earlier = "# clock\n\n" + Self.leftOut + "\n"
             let findings = Rule.Readme.findings(existing: present, generated: present, earlier: earlier)
@@ -848,7 +854,7 @@
                 row: nil,
                 manifest: .init(),
                 interface: nil,
-                laws: .init(sources: []),
+                laws: .init(),
                 existing: "# clock\n"
             )
             #expect(readme == "# clock\n\n" + Rule.Readme.licence(nil) + "\n")

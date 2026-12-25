@@ -63,6 +63,38 @@
             #expect(silent.detail == "rule codes coverage --json ended with 137")
         }
 
+        @Test func `the laws line names each protocol without laws and each law no test ran, with its file`() {
+            let output = """
+                {"protocol":"A.Kept","file":"Sources/A/A.swift","laws":1,"state":"with laws"}
+                {"protocol":"A.Bare","file":"Sources/A/A.swift","laws":0,"state":"without laws"}
+                {"law":"A.Laws.idle(_:)","file":"Tests/Support/A.Laws.swift","count":0,"state":"never executed"}
+                {"package":"a","state":"red","protocols":2,"without laws":1,"laws":1,"never executed":1,"absent":0}
+                """
+            let line = Rule.Sweep.Reports.laws(name: "a", owner: "stack", sha: sha, status: 1, output: output, error: "")
+            #expect(line.state == .red)
+            #expect(
+                line.detail
+                    == "1 of 2 protocols have no law function; 1 of 1 law functions never ran: A.Bare (Sources/A/A.swift), A.Laws.idle(_:) (Tests/Support/A.Laws.swift)"
+            )
+            let failed = Rule.Sweep.Reports.laws(name: "a", owner: "stack", sha: sha, status: 1, output: output, error: "", passed: false)
+            #expect(failed.state == .notrun)
+        }
+
+        @Test func `a laws line with more findings than it holds says how many it leaves out`() {
+            let bare = (0..<40).map { #"{"protocol":"A.Bare\#($0)","file":"Sources/A/A.Bare\#($0).swift","laws":0,"state":"without laws"}"# }
+            let output = (bare + [#"{"package":"a","state":"red","protocols":40,"without laws":40,"laws":0,"never executed":0,"absent":0}"#]).joined(separator: "\n")
+            let line = Rule.Sweep.Reports.laws(name: "a", owner: "stack", sha: sha, status: 1, output: output, error: "")
+            #expect(line.detail.count <= 1000)
+            #expect(line.detail.hasSuffix(" more"))
+        }
+
+        @Test func `a package without a protocol others can conform to does not apply`() {
+            let output = #"{"package":"a","state":"empty","protocols":0,"without laws":0,"laws":0,"never executed":0,"absent":0}"#
+            let line = Rule.Sweep.Reports.laws(name: "a", owner: "stack", sha: sha, status: 0, output: output, error: "")
+            #expect(line.state == .empty)
+            #expect(line.detail == "no public protocol that others can conform to")
+        }
+
         @Test func `the conformances line counts the findings, and the interface line the last thing census said`() {
             let output = #"{"package":"A","state":"red","types":12,"possible and missing":2,"declared and inferred":1,"unknown":0,"absent":0}"#
             let line = Rule.Sweep.Reports.conformances(name: "a", owner: "stack", sha: sha, status: 1, output: output, error: "")

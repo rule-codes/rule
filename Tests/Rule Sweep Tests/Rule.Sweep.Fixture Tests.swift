@@ -51,6 +51,11 @@
                 ("readme", #"[{"name":"must-fail","state":"red","README-NOTICE":1}]"#, "", #"[{"name":"must-fail","state":"red","README-NOTICE":0}]"#),
                 ("coverage", #"[{"name":"must-fail","state":"red"}]"#, #"{"function":"static MustFail.never()","state":"never executed"}"#, #"[{"name":"must-fail","state":"green"}]"#),
                 ("conformances", #"[{"name":"must-fail","state":"red"}]"#, #"{"type":"MustFail","finding":"possible and missing"}"#, #"[{"name":"must-fail","state":"notrun"}]"#),
+                (
+                    "laws", #"[{"name":"must-fail","state":"red"}]"#,
+                    #"{"law":"MustFail.Laws.idle(_:)","state":"never executed"}"# + "\n" + #"{"law":"MustFail.Laws.kept(_:)","state":"executed"}"#,
+                    #"[{"name":"must-fail","state":"green"}]"#
+                ),
                 ("interface", #"[{"name":"must-not-build","state":"notrun","detail":"the package that must fail"}]"#, "", #"[{"name":"must-not-build","state":"green"}]"#),
                 ("lint", #"[{"name":"must-fail","rules":[{"rule":"foundation import","findings":1}]}]"#, "", #"[{"name":"must-fail","rules":[]}]"#),
                 ("hops", #"[{"name":"must-fail","state":"green","switches":1}]"#, "", #"[{"name":"must-fail","state":"green","switches":0}]"#),
@@ -61,6 +66,11 @@
                 #expect(fixture.judge(check: check, results: try results(stated), logs: logs).failed, "\(check)")
                 #expect(!fixture.judge(check: check, results: try results(other), logs: "").failed, "\(check)")
             }
+        }
+
+        @Test func `a laws check that sees no law run is refused, though its package is red`() throws {
+            let logs = #"{"law":"MustFail.Laws.idle(_:)","state":"never executed"}"# + "\n" + #"{"law":"MustFail.Laws.kept(_:)","state":"never executed"}"#
+            #expect(!Rule.Sweep.Fixture.reports.judge(check: "laws", results: try results(#"[{"name":"must-fail","state":"red"}]"#), logs: logs).failed)
         }
 
         @Test func `the package that does not fail differs only in its source`() {

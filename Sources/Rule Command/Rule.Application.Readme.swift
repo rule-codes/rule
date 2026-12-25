@@ -12,6 +12,7 @@
     package import Rule
     import Rule_CI_Validation
     import Rule_Counted
+    import Rule_Laws
     import Rule_Readme
 
     extension Rule.Application {
@@ -197,13 +198,7 @@
                     "the interface record is of \(interface?.sha ?? ""), and Sources or Package.swift changed since; wait for the next sweep"
                 )
             }
-            var sources: [Swift.String] = []
-            for directory in manifest.supports {
-                for file in try Rule.Application.Allocations.swiftFiles(under: directory) {
-                    sources.append(try Rule.Application.Rename.text(at: Rule.Application.Compose.path(file)))
-                }
-            }
-            let laws = Rule::Rule.Readme.Laws(sources: sources)
+            let laws = Rule::Rule.Laws(supports: try Rule.Application.Laws.sources(under: manifest.supports))
             var declarations: [Swift.String] = []
             for directory in manifest.sources {
                 for file in try Rule.Application.Allocations.swiftFiles(under: directory) {
@@ -246,7 +241,7 @@
                         ("README-INTERFACE-STALE", count("README-INTERFACE-STALE")),
                         ("README-NOTICE", count("README-NOTICE")),
                         ("README-LEFT-OUT", count("README-LEFT-OUT")),
-                        ("law functions", .number(laws.functions.count)),
+                        ("law functions", .number(laws.names.count)),
                         ("law bullets", .number(Rule::Rule.Readme.bullets(in: existing ?? "").count)),
                     ]).serialize()
                 )

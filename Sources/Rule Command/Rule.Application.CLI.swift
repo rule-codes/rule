@@ -14,6 +14,7 @@
             case allocations(Rule::Rule.Application.Allocations)
             case coverage(Rule::Rule.Application.Coverage)
             case conformances(Rule::Rule.Application.Conformances)
+            case laws(Rule::Rule.Application.Laws)
             case unused(Rule::Rule.Application.Unused)
             case waivers(Rule::Rule.Application.Waivers)
             case growth(Rule::Rule.Application.Growth)
@@ -107,6 +108,12 @@
                         help: .init(abstract: "Say which of Sendable, Equatable and Hashable hold for the package's public value types."),
                         initial: { .init() },
                         map: Self.conformances
+                    )
+                    Command::Command.Subcommand.Case(
+                        "laws",
+                        help: .init(abstract: "Say which public protocols of the package have no law function, and which law functions its tests never run."),
+                        initial: { .init() },
+                        map: Self.laws
                     )
                     Command::Command.Subcommand.Case(
                         "unused",
@@ -267,6 +274,10 @@
             case .conformances(var command):
                 try await command.run()
                 self = .conformances(command)
+
+            case .laws(var command):
+                try await command.run()
+                self = .laws(command)
 
             case .unused(var command):
                 try await command.run()

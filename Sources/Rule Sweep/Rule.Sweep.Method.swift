@@ -13,6 +13,7 @@
             case readme
             case coverage
             case conformances
+            case laws
         }
     }
 
@@ -49,7 +50,7 @@
                     reporting
 
                 case .readme:
-                    reporting + [command + "Readme", "Sources/Rule Readme/", "Sources/Rule/Rule.Inventory", "Sources/Rule Sweep/Rule.Sweep.Checks"]
+                    reporting + [command + "Readme", command + "Laws", "Sources/Rule Readme/", "Sources/Rule Laws/", "Sources/Rule/Rule.Inventory", "Sources/Rule Sweep/Rule.Sweep.Checks"]
 
                 case .coverage:
                     reporting + [
@@ -61,6 +62,12 @@
                     reporting + [
                         command + "Conformances", command + "Allocations", command + "Sweep.Lint.swift", "Sources/Rule Conformance/",
                         "Sources/Rule Counted/",
+                    ]
+
+                case .laws:
+                    reporting + [
+                        command + "Laws", command + "Coverage", command + "Allocations", command + "Break.Timed", command + "Sweep.Lint.swift",
+                        "Sources/Rule Laws/", "Sources/Rule Readme/Rule.Readme.Manifest", "Sources/Rule Coverage/", "Sources/Rule Counted/",
                     ]
                 }
             return keying + deciding

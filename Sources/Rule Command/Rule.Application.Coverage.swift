@@ -253,11 +253,12 @@
         static func exports(
             manifest: Swift.String,
             root: Swift.String,
-            build: Swift.String
+            build: Swift.String,
+            running: Swift.Bool = true
         ) async throws(Rule::Rule.Error) -> (exports: [JSON], failed: Swift.Int, output: Swift.String, processor: Swift.Duration) {
             let nested = File.System.Stat.exists(at: try Rule.Application.Compose.path("\(root)/Tests/Package.swift"))
             let scratch = build.hasPrefix("/") ? build : "\(root)/\(build)"
-            let handler = try await Self.handler(in: scratch)
+            let handler = running ? try await Self.handler(in: scratch) : []
             var exports: [JSON] = []
             var failed = 0
             var output = ""
@@ -267,14 +268,16 @@
                 let test = ["env", "-C", root, "swift", "test"] + suite.arguments + traits
                 let located = try await Rule.Application.Sweep.Lint.run(test + ["--show-codecov-path"])
                 let path = located.out.split(separator: "\n").last.map(Swift.String.init) ?? ""
-                if !path.isEmpty { Rule.Application.Sweep.remove(path) }
-                let ended = try await Rule.Application.Break.Timed.run(
-                    test + ["--enable-code-coverage"] + handler,
-                    times: "\(scratch)/coverage/times"
-                )
-                processor += ended.processor
-                if failed == 0 { failed = ended.code }
-                if ended.code != 0 { output += ended.output + "\n" }
+                if running {
+                    if !path.isEmpty { Rule.Application.Sweep.remove(path) }
+                    let ended = try await Rule.Application.Break.Timed.run(
+                        test + ["--enable-code-coverage"] + handler,
+                        times: "\(scratch)/coverage/times"
+                    )
+                    processor += ended.processor
+                    if failed == 0 { failed = ended.code }
+                    if ended.code != 0 { output += ended.output + "\n" }
+                }
                 if !path.isEmpty, File(try Rule.Application.Compose.path(path)).stat.isFile {
                     exports.append(try Self.parse(path))
                 }

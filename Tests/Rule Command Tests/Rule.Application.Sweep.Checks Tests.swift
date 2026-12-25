@@ -71,7 +71,7 @@
                 var reports = Rule.Application.Sweep.Reports(shard: 1, work: work, deadline: 0)
                 try await reports.run()
 
-                for kind in ["interface", "readme", "coverage", "conformances"] {
+                for kind in ["interface", "readme", "coverage", "laws", "conformances"] {
                     let text = try Rule::Rule.Composition.text(at: File.Path("\(work)/\(kind)-1.jsonl"))
                     let lines = try text.split(separator: "\n").map { try JSON.parse(Swift.String($0)) }
                     #expect(lines.map { Swift.String($0["name"]) } == ["a"], "\(kind)")

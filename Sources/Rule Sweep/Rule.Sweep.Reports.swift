@@ -56,6 +56,56 @@
             return line(name: name, owner: owner, sha: sha, state: state, detail: detail)
         }
 
+        package static func laws(
+            name: Swift.String,
+            owner: Swift.String,
+            sha: Git.Object.ID,
+            status: Swift.Int,
+            output: Swift.String,
+            error: Swift.String,
+            passed: Swift.Bool = true
+        ) -> Sweep::Sweep.Check {
+            guard let (package, state) = package(in: output, status: status) else {
+                return line(name: name, owner: owner, sha: sha, state: .notrun, detail: why(error, "rule codes laws --json", status))
+            }
+            let never = Swift.Int(package["never executed"]) ?? 0
+            guard passed || never == 0 else {
+                return line(name: name, owner: owner, sha: sha, state: .notrun, detail: "the tests failed, so which laws they run is not known")
+            }
+            guard state != .empty else {
+                return line(name: name, owner: owner, sha: sha, state: state, detail: "no public protocol that others can conform to")
+            }
+            let lawless = Swift.Int(package["without laws"]) ?? 0
+            let counts =
+                "\(lawless) of \(Swift.Int(package["protocols"]) ?? 0) protocols have no law function; \(never) of \(Swift.Int(package["laws"]) ?? 0) law functions never ran"
+            let found = findings(in: output)
+            var detail = counts
+            for (index, finding) in found.enumerated() {
+                guard detail.count + finding.count <= 950 else {
+                    detail += "; and \(found.count - index) more"
+                    break
+                }
+                detail += (index == 0 ? ": " : ", ") + finding
+            }
+            return line(name: name, owner: owner, sha: sha, state: state, detail: detail, limit: 1000)
+        }
+
+        static func findings(in output: Swift.String) -> [Swift.String] {
+            output.split(separator: "\n").compactMap { text in
+                guard text.contains("\"without laws\"") || text.contains("\"never executed\"") else { return nil }
+                let parsed: JSON
+                do { parsed = try JSON.parse(Swift.String(text)) } catch { return nil }
+                let subject = Swift.String(parsed["protocol"])
+                let named = subject.isEmpty ? Swift.String(parsed["law"]) : subject
+                guard !named.isEmpty else { return nil }
+                return "\(named) (\(Swift.String(parsed["file"])))"
+            }
+        }
+
+        package static func passed(_ output: Swift.String, status: Swift.Int) -> Swift.Bool {
+            package(in: output, status: status).map { Swift.Bool($0.0["tests passed"]) != false } ?? false
+        }
+
         package static func tested(_ names: [Swift.String], in nodes: [Rule.Composition.Plan.Node]) -> Swift.Set<Swift.String> {
             var dependencies: [Swift.String: [Swift.String]] = [:]
             for node in nodes { dependencies[node.name] = node.dependencies }
@@ -89,8 +139,8 @@
             return said.isEmpty ? "\(command) ended with \(status)" : said
         }
 
-        static func line(name: Swift.String, owner: Swift.String, sha: Git.Object.ID, state: Sweep::Sweep.State, detail: Swift.String) -> Sweep::Sweep.Check {
-            .init(name: name, owner: owner, sha: sha, state: state, detail: Swift.String(detail.prefix(300)))
+        static func line(name: Swift.String, owner: Swift.String, sha: Git.Object.ID, state: Sweep::Sweep.State, detail: Swift.String, limit: Swift.Int = 300) -> Sweep::Sweep.Check {
+            .init(name: name, owner: owner, sha: sha, state: state, detail: Swift.String(detail.prefix(limit)))
         }
 
         static func last(_ text: Swift.String) -> Swift.String {

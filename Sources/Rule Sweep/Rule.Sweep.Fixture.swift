@@ -14,7 +14,7 @@
             package init(check: Swift.String) {
                 switch check {
                 case "allocations", "validate": self = .allocations
-                case "reports", "interface", "readme", "coverage", "conformances": self = .reports
+                case "reports", "interface", "readme", "coverage", "conformances", "laws": self = .reports
                 case "lint": self = .lint
                 case "hidden", "hops": self = .hidden
                 case "embedded", "ios", "tvos", "watchos", "visionos": self = .build
@@ -39,6 +39,10 @@
 
         package static let uncovered = "MustFail.never()"
 
+        package static let idle = "MustFail.Laws.idle(_:)"
+
+        package static let kept = "MustFail.Laws.kept(_:)"
+
         package var packages: [Swift.String] {
             self == .reports ? [Self.name, Self.unbuilt] : [Self.name]
         }
@@ -49,6 +53,7 @@
             if self == .tests || self == .reports {
                 files.append((path: "Tests/Must Fail Tests/Must Fail Tests.swift", text: test(broken: broken)))
             }
+            if self == .reports { files.append((path: "Tests/Support/MustFail.Laws.swift", text: Self.laws)) }
             switch self {
             case .allocations:
                 files.append((path: "README.md", text: broken ? "# Must Fail\n" : "# \(Self.name)\n"))
@@ -80,7 +85,10 @@
         private func manifest(_ name: Swift.String) -> Swift.String {
             var targets = #"        .target(name: "Must Fail"),"#
             if self == .tests || (self == .reports && name == Self.name) {
-                targets += "\n" + #"        .testTarget(name: "Must Fail Tests", dependencies: ["Must Fail"]),"#
+                let support = self == .reports
+                if support { targets += "\n" + #"        .target(name: "Must Fail Test Support", dependencies: ["Must Fail"], path: "Tests/Support"),"# }
+                let taken = support ? #""Must Fail", "Must Fail Test Support""# : #""Must Fail""#
+                targets += "\n        .testTarget(name: \"Must Fail Tests\", dependencies: [\(taken)]),"
             }
             return """
                 // swift-tools-version: 6.4
@@ -99,6 +107,20 @@
 
                 """
         }
+
+        private static let laws = """
+            public import Must_Fail
+
+            extension MustFail {
+                public enum Laws {}
+            }
+
+            extension MustFail.Laws {
+                public static func kept(_ value: some Lawful) -> Swift.Bool { value.value == value.value }
+                public static func idle(_ value: some Lawful) -> Swift.Bool { value.value == value.value }
+            }
+
+            """
 
         private func source(broken: Swift.Bool) -> Swift.String {
             switch self {
@@ -141,6 +163,12 @@
                         public static func never() -> Swift.Int { 1 }
                     }
 
+                    public protocol Lawful {
+                        var value: Swift.Int { get }
+                    }
+
+                    extension MustFail: Lawful {}
+
                     """
                     : """
                     public struct MustFail: Swift.Sendable, Swift.Hashable {
@@ -148,6 +176,12 @@
                         public init(value: Swift.Int) { self.value = value }
                         public static func never() -> Swift.Int { 1 }
                     }
+
+                    public protocol Lawful {
+                        var value: Swift.Int { get }
+                    }
+
+                    extension MustFail: Lawful {}
 
                     """
 
@@ -186,14 +220,16 @@
 
         private func test(broken: Swift.Bool) -> Swift.String {
             if self == .reports {
-                let call = broken ? "" : "\n    #expect(MustFail.never() == 1)"
+                let call = broken ? "" : "\n    #expect(MustFail.never() == 1)\n    #expect(MustFail.Laws.idle(MustFail(value: 1)))"
                 return """
                     import Must_Fail
+                    import Must_Fail_Test_Support
                     import Testing
 
                     @Test
                     func `the package that must fail`() {
-                        #expect(MustFail(value: 1).value == 1)\(call)
+                        #expect(MustFail(value: 1).value == 1)
+                        #expect(MustFail.Laws.kept(MustFail(value: 1)))\(call)
                     }
 
                     """
@@ -212,7 +248,7 @@
 
         package static func results(of check: Swift.String) -> Swift.String {
             switch check {
-            case "allocations", "validate", "interface", "readme", "coverage", "conformances", "lint", "hops", "hidden":
+            case "allocations", "validate", "interface", "readme", "coverage", "conformances", "laws", "lint", "hops", "hidden":
                 "\(check)-1.jsonl"
 
             default: "results.jsonl"
@@ -265,6 +301,15 @@
                 case "conformances":
                     let missing = logs.split(separator: "\n").contains { $0.contains("\"MustFail\"") && $0.contains("possible and missing") }
                     guard missing else { return refused("no conformance of MustFail is named as possible and missing") }
+
+                case "laws":
+                    let lines = logs.split(separator: "\n").filter { $0.contains("\"law\"") }
+                    guard lines.contains(where: { $0.contains(Self.idle) && $0.contains("\"never executed\"") }) else {
+                        return refused("\(Self.idle) is not named as a law no test runs")
+                    }
+                    guard lines.contains(where: { $0.contains(Self.kept) && $0.contains("\"executed\"") }) else {
+                        return refused("\(Self.kept), which a test runs, is not named as executed")
+                    }
 
                 default:
                     guard detail.contains(Self.reason) || logs.contains(Self.reason) else { return refused("it is red for another reason") }

@@ -1,5 +1,6 @@
 #if Command
     package import Rule
+    package import Rule_Laws
     internal import Markdown
 
     extension Rule {
@@ -16,7 +17,7 @@
             interface: Interface?,
             contracts: [Contract] = [],
             offer: Offer? = nil,
-            laws: Laws,
+            laws: Rule.Laws,
             clashes: [Clash] = [],
             carried: [Clash] = [],
             existing: Swift.String? = nil,
@@ -63,7 +64,7 @@
                     lines.append("")
                 }
             }
-            section("Laws", laws.functions.map { code($0.name) })
+            section("Laws", laws.names.map(code))
             section("Later documents", (row?.later ?? []).map(answer))
             for kept in Kept.allCases {
                 if let text = kept.section(in: existing) ?? kept.section(in: earlier) { lines += [text, ""] }

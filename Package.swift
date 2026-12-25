@@ -680,12 +680,34 @@ let package = Package(
             ]
         ),
         .target(
+            name: "Rule Laws",
+            dependencies: [
+                .target(name: "Rule"),
+                .product(name: "Git", package: "git", condition: .when(traits: ["Command"])),
+                .target(name: "Rule Counted"),
+                .target(name: "Rule Coverage"),
+                .product(name: "SwiftParser", package: "swift-syntax", condition: .when(traits: ["Command"])),
+                .product(name: "SwiftSyntax", package: "swift-syntax", condition: .when(traits: ["Command"])),
+                .product(name: "Product Macro", package: "product", condition: .when(traits: ["Command"])),
+            ]
+        ),
+        .testTarget(
+            name: "Rule Laws Tests",
+            dependencies: [
+                .target(name: "Rule Laws"),
+                .product(name: "Git", package: "git", condition: .when(traits: ["Command"])),
+                .target(name: "Rule"),
+                .target(name: "Rule Coverage"),
+            ]
+        ),
+        .target(
             name: "Rule Readme",
             dependencies: [
                 .product(name: "Package", package: "package", condition: .when(traits: ["Command"])),
                 .product(name: "Markdown", package: "markdown", condition: .when(traits: ["Command"])),
                 .product(name: "Git", package: "git", condition: .when(traits: ["Command"])),
                 .target(name: "Rule"),
+                .target(name: "Rule Laws"),
                 .product(name: "JSON", package: "json", condition: .when(traits: ["Command"])),
                 .product(name: "SwiftParser", package: "swift-syntax", condition: .when(traits: ["Command"])),
                 .product(name: "SwiftSyntax", package: "swift-syntax", condition: .when(traits: ["Command"])),
@@ -695,6 +717,8 @@ let package = Package(
         .testTarget(
             name: "Rule Readme Tests",
             dependencies: [
+                .product(name: "Git", package: "git", condition: .when(traits: ["Command"])),
+                .target(name: "Rule Laws"),
                 .target(name: "Rule Readme"),
                 .target(name: "Rule"),
             ]
@@ -860,6 +884,7 @@ let package = Package(
                 .target(name: "Rule Counted"),
                 .target(name: "Rule Coverage"),
                 .target(name: "Rule Fork"),
+                .target(name: "Rule Laws"),
                 .target(name: "Rule Index"),
                 .target(name: "Rule Limits"),
                 .target(name: "Rule Required"),

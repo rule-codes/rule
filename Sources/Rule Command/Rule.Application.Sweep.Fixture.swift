@@ -33,9 +33,9 @@
                     lintfleet/; a copy in pinned/ or reportpinned/ for the checks of checkfleet/ and reportfleet/, and inventory.json for allocations and validate), so that the sweep's \
                     commands measure it as they measure a repository. It fails for one stated reason per check: a \
                     failing test or a build error (the platforms), a call over its limit (allocations), README-161 \
-                    (validate), README-NOTICE (readme), a function no test runs (coverage), a conformance not declared \
+                    (validate), README-NOTICE (readme), a function no test runs (coverage), a law function no test runs (laws), a conformance not declared \
                     (conformances), an import of Foundation (lint), and, in one package, a function that reads global \
-                    storage (hidden) and one that can change executor (hops). The checks interface, readme, coverage and conformances (or \
+                    storage (hidden) and one that can change executor (hops). The checks interface, readme, coverage, laws and conformances (or \
                     reports) get a second package, must-not-build, whose manifest states an error, the reason for interface. With \
                     --passing they do not fail, for a trial of the judgement. rule codes sweep judge reads what was \
                     measured. The exit status is 0, or 2 when the files could not be written.

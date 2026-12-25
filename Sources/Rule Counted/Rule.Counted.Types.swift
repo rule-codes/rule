@@ -25,7 +25,7 @@
             return shapes[type] != nil || shapes[plain] != nil || aliases[plain] != nil || protocols[plain] != nil
         }
 
-        func canonical(_ key: Swift.String) -> Swift.String {
+        package func canonical(_ key: Swift.String) -> Swift.String {
             guard !key.contains("<") else { return key }
             var components = key.split(separator: ".").map(Swift.String.init)
             for _ in 0..<8 {

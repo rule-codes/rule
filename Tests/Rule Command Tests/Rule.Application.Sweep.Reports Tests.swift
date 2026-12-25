@@ -9,7 +9,7 @@
     @testable import Rule_Command
 
     @Suite struct `Rule.Application.Sweep.Reports Tests` {
-        static let checks = ["interface", "readme", "coverage", "conformances"]
+        static let checks = ["interface", "readme", "coverage", "laws", "conformances"]
 
         @Test(.timeLimit(.minutes(5)), arguments: checks)
         func `the line of a check holds a key, which the same inputs give twice and a change in the package or beneath it changes`(_ check: Swift.String) async throws {
@@ -52,7 +52,7 @@
             let work = try Work(outside: "swiftlang/swift-syntax")
             defer { work.remove() }
             let measured = try await work.lines()
-            let revisions = ["interface": "a", "readme": "a", "coverage": "b", "conformances": "c"]
+            let revisions = ["interface": "a", "readme": "a", "coverage": "b", "laws": "b", "conformances": "c"]
             for (check, revision) in revisions {
                 let outside = Swift.String(measured[check]?["measurement"]["outside"] ?? .null)
                 #expect(outside == "swiftlang/swift-syntax@\(Swift.String(repeating: revision, count: 40))", "\(check)")
@@ -142,6 +142,7 @@
                 coverage)
                 \(resolving ? resolution("coverage", scratch: "\"$5\"") : pin("b", in: "."))
                 echo '{"package":"app","state":"green","functions":1,"never executed":0,"lines":1,"lines executed":1,"tests passed":true}' ;;
+                laws) echo '{"package":"app","state":"green","protocols":1,"without laws":0,"laws":1,"never executed":0,"absent":0}' ;;
                 conformances)
                 mkdir -p "$5/conformances/probe"
                 \(pin("c", in: "$5/conformances/probe"))
