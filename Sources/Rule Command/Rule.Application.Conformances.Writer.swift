@@ -1,4 +1,5 @@
 #if Command
+    import File_System
     import Rule
     import Rule_Conformance
 
@@ -6,9 +7,9 @@
         static func written(
             _ changes: [Rule::Rule.Conformance.Change],
             root: Swift.String,
-            files: [Swift.String]
+            files: [File.Path]
         ) async throws(Rule::Rule.Error) -> [Rule::Rule.Conformance.Change: Swift.String] {
-            var originals: [Swift.String: Swift.String] = [:]
+            var originals: [File.Path: Swift.String] = [:]
             for file in files {
                 originals[file] = try Rule.Application.Rename.text(at: Rule.Application.Compose.path("\(root)/\(file)"))
             }
@@ -29,7 +30,7 @@
     extension Rule.Application.Conformances {
         struct Writer {
             let root: Swift.String
-            let originals: [Swift.String: Swift.String]
+            let originals: [File.Path: Swift.String]
         }
     }
 

@@ -1,5 +1,6 @@
 #if Command
     import Product_Macro
+    package import Path
     package import Rule
     package import Rule_Reason
 
@@ -7,7 +8,7 @@
         @Memberwise
         package struct Trap: Sendable, Hashable {
             package let kind: Kind
-            package let file: Swift.String
+            package let file: Path::Path
             package let line: Swift.Int
             package let column: Swift.Int
             package let code: Swift.String

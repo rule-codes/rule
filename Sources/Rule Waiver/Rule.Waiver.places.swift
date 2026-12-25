@@ -1,4 +1,5 @@
 #if Command
+    internal import Path
     package import Rule
     internal import SwiftParser
     internal import SwiftSyntax
@@ -20,7 +21,7 @@
                 places += reader.places
                 if manifest(parsed.source.path), let place = tools(parsed.source) { places.append(place) }
             }
-            return places.sorted { ($0.file, $0.line) < ($1.file, $1.line) }
+            return places.sorted { ($0.file.description, $0.line) < ($1.file.description, $1.line) }
         }
 
         private static func tools(_ source: Source) -> Rule.Waiver? {

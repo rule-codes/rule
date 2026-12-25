@@ -1,16 +1,17 @@
 #if Command
     import Rule
     import Rule_Reason
+    import Path
     import Rule_Waiver
     import Testing
 
     @Suite
     struct `Rule.Waiver Tests` {
-        static func places(_ text: Swift.String, path: Swift.String = "Sources/A/A.swift") -> [Rule.Waiver] {
+        static func places(_ text: Swift.String, path: Path::Path = "Sources/A/A.swift") -> [Rule.Waiver] {
             Rule.Waiver.places(in: [.init(path: path, text: text)])
         }
 
-        static func kinds(_ text: Swift.String, path: Swift.String = "Sources/A/A.swift") -> [Rule.Waiver.Kind] {
+        static func kinds(_ text: Swift.String, path: Path::Path = "Sources/A/A.swift") -> [Rule.Waiver.Kind] {
             places(text, path: path).map(\.kind)
         }
 

@@ -107,12 +107,13 @@
             for library in manifest.libraries {
                 var reading = Rule::Rule.Conformance.Reading()
                 let prefix = "\(root)/"
-                var files: [Swift.String] = []
+                var files: [File.Path] = []
                 for file in try Rule.Application.Allocations.swiftFiles(under: library.path.description) {
                     let relative = file.hasPrefix(prefix) ? Swift.String(file.dropFirst(prefix.count)) : file
-                    files.append(relative)
+                    let path = try Rule.Application.Compose.path(relative)
+                    files.append(path)
                     let text = try Rule.Application.Rename.text(at: Rule.Application.Compose.path(file))
-                    reading.merge(Rule::Rule.Conformance.Reading(text, file: relative))
+                    reading.merge(Rule::Rule.Conformance.Reading(text, file: path))
                 }
                 targets.append(.init(library: library, reading: reading, files: files))
             }
@@ -317,7 +318,7 @@
                 let build = try await Rule.Application.Sweep.Lint.run(["swift", "build", "--package-path", probe])
                 let diagnostics = Rule::Rule.Conformance.Diagnostic.all(in: build.out + "\n" + build.err)
                 var placed: [Rule::Rule.Conformance.Question: [Rule::Rule.Conformance.Diagnostic]] = [:]
-                for diagnostic in diagnostics where diagnostic.file.hasSuffix("ConformanceProbe/Probe.swift") {
+                for diagnostic in diagnostics where diagnostic.file.description.hasSuffix("ConformanceProbe/Probe.swift") {
                     if let question = source.lines[diagnostic.line] { placed[question, default: []].append(diagnostic) }
                 }
                 var refused = false
@@ -333,7 +334,7 @@
                 }
                 guard refused else {
                     let errors = diagnostics.filter(\.error)
-                    return (answers, errors.isEmpty ? [.init(file: dependency, line: 0, error: true, message: Self.tail(build.err + build.out))] : errors)
+                    return (answers, errors.isEmpty ? [.init(file: try Rule.Application.Compose.path(dependency), line: 0, error: true, message: Self.tail(build.err + build.out))] : errors)
                 }
             }
             throw .process("the probe did not settle in 8 builds")
@@ -354,7 +355,7 @@
         }
 
         static func add(_ additions: [Rule::Rule.Conformance.Addition], copy: Swift.String) async throws(Rule::Rule.Error) -> [Rule::Rule.Conformance.Addition: Swift.String] {
-            var originals: [Swift.String: Swift.String] = [:]
+            var originals: [File.Path: Swift.String] = [:]
             for file in Swift.Set(additions.map(\.subject.file)) {
                 originals[file] = try Rule.Application.Rename.text(at: Rule.Application.Compose.path("\(copy)/\(file)"))
             }
@@ -362,13 +363,13 @@
             var remaining = additions
             for _ in 0..<12 {
                 guard !remaining.isEmpty else { return failed }
-                var placed: [Swift.String: [Swift.Int: Rule::Rule.Conformance.Addition]] = [:]
-                var byFile: [Swift.String: [Rule::Rule.Conformance.Addition]] = [:]
+                var placed: [File.Path: [Swift.Int: Rule::Rule.Conformance.Addition]] = [:]
+                var byFile: [File.Path: [Rule::Rule.Conformance.Addition]] = [:]
                 var sendables: [Swift.String: [Rule::Rule.Conformance.Addition]] = [:]
                 for addition in remaining {
                     byFile[addition.subject.file, default: []].append(addition)
                     if addition.conformance == .sendable {
-                        sendables[addition.subject.file + "\u{0}" + addition.subject.simple, default: []].append(addition)
+                        sendables["\(addition.subject.file)\u{0}\(addition.subject.simple)", default: []].append(addition)
                     }
                 }
                 for (file, original) in originals {
@@ -381,10 +382,10 @@
                 var unattributed: [Rule::Rule.Conformance.Diagnostic] = []
                 for diagnostic in Rule::Rule.Conformance.Diagnostic.all(in: build.out + "\n" + build.err) {
                     guard diagnostic.error || diagnostic.sendableSubject != nil else { continue }
-                    let file = originals.keys.first { diagnostic.file.hasSuffix("/\($0)") }
+                    let file = originals.keys.first { diagnostic.file.description.hasSuffix("/\($0)") }
                     var culprit = file.flatMap { placed[$0]?[diagnostic.line] }
                     if culprit == nil, let file, let name = diagnostic.sendableSubject {
-                        culprit = sendables[file + "\u{0}" + name]?.first { failed[$0] == nil }
+                        culprit = sendables["\(file)\u{0}\(name)"]?.first { failed[$0] == nil }
                     }
                     if let culprit, remaining.contains(culprit) {
                         failed[culprit] = diagnostic.message
@@ -398,7 +399,7 @@
                 if attributed { continue }
                 var blamed = false
                 for diagnostic in unattributed {
-                    guard let file = originals.keys.first(where: { diagnostic.file.hasSuffix("/\($0)") }) else { continue }
+                    guard let file = originals.keys.first(where: { diagnostic.file.description.hasSuffix("/\($0)") }) else { continue }
                     for addition in remaining where addition.subject.file == file {
                         failed[addition] = "the build failed in its file: \(diagnostic.message)"
                         blamed = true
@@ -418,12 +419,12 @@
         static func removed(
             _ candidates: [Rule::Rule.Conformance.Question],
             copy: Swift.String,
-            files: [Swift.String],
+            files: [File.Path],
             products: [Swift.String],
             modules: [Swift.String],
             probe: Swift.String
         ) async throws(Rule::Rule.Error) -> Swift.Set<Rule::Rule.Conformance.Question> {
-            var originals: [Swift.String: Swift.String] = [:]
+            var originals: [File.Path: Swift.String] = [:]
             for file in files {
                 originals[file] = try Rule.Application.Rename.text(at: Rule.Application.Compose.path("\(copy)/\(file)"))
             }
@@ -444,7 +445,7 @@
                 var restored: Swift.Set<Swift.String> = []
                 for diagnostic in failure {
                     for question in asked
-                    where diagnostic.message.contains("'\(question.subject.simple)'") || diagnostic.file.hasSuffix("/\(question.subject.file)") {
+                    where diagnostic.message.contains("'\(question.subject.simple)'") || diagnostic.file.description.hasSuffix("/\(question.subject.file)") {
                         restored.insert(question.subject.key)
                     }
                 }

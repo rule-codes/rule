@@ -1,5 +1,6 @@
 #if Command
     import Product_Macro
+    package import Path
     package import Rule
 
     extension Rule.Conformance {
@@ -7,7 +8,7 @@
         package struct Subject: Sendable, Hashable {
             package let name: Swift.String
             package let kind: Kind
-            package let file: Swift.String
+            package let file: Path::Path
             @Default(false)
             package let frozen: Swift.Bool
             @Default([])

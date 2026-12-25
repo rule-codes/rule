@@ -1,4 +1,5 @@
 #if Command
+    package import Path
     package import Rule
 
     extension Rule.Conformance {
@@ -44,7 +45,7 @@
             return (first.kept + second.kept, first.refused.merging(second.refused) { first, _ in first })
         }
 
-        package static func text(_ original: Swift.String, file: Swift.String, applying changes: [Self]) -> Swift.String {
+        package static func text(_ original: Swift.String, file: Path::Path, applying changes: [Self]) -> Swift.String {
             var keys: Swift.Set<Swift.String> = []
             var additions: [Rule.Conformance.Addition] = []
             for change in changes {

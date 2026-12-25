@@ -1,5 +1,6 @@
 #if Command
     internal import JSON
+    package import Path
     package import Rule
 
     extension Rule.Trap {
@@ -69,8 +70,8 @@
     }
 
     extension Rule.Trap.Node {
-        package var filename: Swift.String? {
-            texts["filename"]
+        package var path: Path::Path? {
+            texts["filename"].flatMap { Path::Path(checking: $0) }
         }
 
         subscript(_ key: Swift.String) -> Rule.Trap.Node? {

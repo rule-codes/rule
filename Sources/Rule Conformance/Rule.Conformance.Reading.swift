@@ -1,5 +1,6 @@
 #if Command
     import Product_Macro
+    package import Path
     package import Rule
     import SwiftParser
     import SwiftSyntax
@@ -16,7 +17,7 @@
     }
 
     extension Rule.Conformance.Reading {
-        package init(_ text: Swift.String, file: Swift.String) {
+        package init(_ text: Swift.String, file: Path::Path) {
             let reader = Rule.Conformance.Reader(file: file, viewMode: .sourceAccurate)
             reader.walk(Parser.parse(source: text))
             self = reader.reading

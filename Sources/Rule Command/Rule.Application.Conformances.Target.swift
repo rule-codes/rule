@@ -13,7 +13,7 @@
         struct Target {
             let library: Rule::Rule.Counted.Manifest.Library
             let reading: Rule::Rule.Conformance.Reading
-            let files: [Swift.String]
+            let files: [File.Path]
         }
     }
 

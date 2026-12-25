@@ -1,4 +1,5 @@
 #if Command
+    import Path
     import Rule
     import Rule_Reason
 
@@ -76,7 +77,7 @@
     extension Rule.Trap.Listing.Gathering {
         mutating func gather(
             _ nodes: [Rule.Trap.Node],
-            file: Swift.String,
+            file: Path::Path,
             module: Rule.Trap.Module,
             aliases: [Swift.String] = [],
             given: [Swift.String] = [],
@@ -136,7 +137,7 @@
         private mutating func read(
             _ body: Rule.Trap.Node,
             of node: Rule.Trap.Node,
-            file: Swift.String,
+            file: Path::Path,
             module: Rule.Trap.Module,
             symbols: [Swift.String],
             given: [Swift.String] = [],
@@ -297,7 +298,7 @@
             return false
         }
 
-        private func digest(_ number: Swift.Int, _ texts: [Swift.String: Rule.Trap.Text], _ seen: inout Swift.Set<Swift.Int>) -> Swift.UInt64 {
+        private func digest(_ number: Swift.Int, _ texts: [Path::Path: Rule.Trap.Text], _ seen: inout Swift.Set<Swift.Int>) -> Swift.UInt64 {
             guard seen.insert(number).inserted else { return 0 }
             let body = bodies[number]
             var value = Self.hash(texts[body.file]?.quoted(body.start, body.end) ?? "")
@@ -313,7 +314,7 @@
             text.utf8.reduce(14_695_981_039_346_656_037) { ($0 ^ Swift.UInt64($1)) &* 1_099_511_628_211 }
         }
 
-        func listing(texts: [Swift.String: Rule.Trap.Text], reasons: [Rule.Reason]) -> Rule.Trap.Listing {
+        func listing(texts: [Path::Path: Rule.Trap.Text], reasons: [Rule.Reason]) -> Rule.Trap.Listing {
             let trapping = trapping(passed: true)
             let traps = self.trapping(passed: false)
             let carrying = carrying(trapping)
@@ -369,7 +370,7 @@
                             for callee in owners[symbol] ?? [] { beneath ^= digest(callee, texts, &seen) }
                         }
                         let offset = one.start - body.start
-                        let spot = Rule.Reason.Place([body.file, body.name, one.kind.rawValue], code: [one.kind.rawValue, code, "\(offset)", declaration, "\(beneath)"])
+                        let spot = Rule.Reason.Place([body.file.description, body.name, one.kind.rawValue], code: [one.kind.rawValue, code, "\(offset)", declaration, "\(beneath)"])
                         guard seenPlaces.insert("\(body.file):\(one.start):\(one.end):\(one.kind.rawValue)").inserted else { continue }
                         let position = text.position(one.start)
                         let place = Rule.Trap(
@@ -395,7 +396,7 @@
                     }
                 }
             }
-            let order: (Rule.Trap, Rule.Trap) -> Swift.Bool = { ($0.file, $0.line, $0.column, $0.kind.rawValue) < ($1.file, $1.line, $1.column, $1.kind.rawValue) }
+            let order: (Rule.Trap, Rule.Trap) -> Swift.Bool = { ($0.file.description, $0.line, $0.column, $0.kind.rawValue) < ($1.file.description, $1.line, $1.column, $1.kind.rawValue) }
             return .init(places: places.sorted(by: order), undecided: undecided.sorted(by: order), answered: answered.sorted(by: order))
         }
     }

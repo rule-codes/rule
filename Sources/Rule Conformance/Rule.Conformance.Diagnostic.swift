@@ -1,11 +1,12 @@
 #if Command
     import Product_Macro
+    package import Path
     package import Rule
 
     extension Rule.Conformance {
         @Memberwise
         package struct Diagnostic: Sendable, Hashable {
-            package let file: Swift.String
+            package let file: Path::Path
             package let line: Swift.Int
             package let error: Swift.Bool
             package let message: Swift.String
@@ -22,7 +23,8 @@
                     let place = line[..<range.lowerBound].split(separator: ":", omittingEmptySubsequences: false)
                     guard place.count >= 3, let number = Swift.Int(place[place.endIndex - 2]), let column = place.last, Swift.Int(column) != nil else { continue }
                     let file = place.dropLast(2).joined(separator: ":").trimmingPrefix(while: \.isWhitespace)
-                    let diagnostic = Self(file: Swift.String(file), line: number, error: error, message: Swift.String(line[range.upperBound...]))
+                    guard let path = Path::Path(checking: Swift.String(file)) else { continue }
+                    let diagnostic = Self(file: path, line: number, error: error, message: Swift.String(line[range.upperBound...]))
                     if seen.insert(diagnostic).inserted { found.append(diagnostic) }
                 }
             }

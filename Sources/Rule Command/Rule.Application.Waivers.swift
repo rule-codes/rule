@@ -80,7 +80,8 @@
             guard listed.code == 0 else { throw .process("git ls-files failed: \(listed.err.suffix(800))") }
             var sources: [Rule::Rule.Waiver.Source] = []
             for path in listed.out.split(separator: "\0").map(Swift.String.init).sorted() {
-                sources.append(.init(path: path, text: try Rule.Application.Rename.text(at: Rule.Application.Compose.path(path))))
+                let file = try Rule.Application.Compose.path(path)
+                sources.append(.init(path: file, text: try Rule.Application.Rename.text(at: file)))
             }
             let places = Rule::Rule.Waiver.places(in: sources)
             let judged = Rule::Rule.Reason.Judged(
@@ -92,7 +93,7 @@
                     let reason = judged.reason(at: place.place)
                     print(
                         JSON.object([
-                            ("kind", .string(place.kind.rawValue)), ("file", .string(place.file)), ("line", .number(place.line)),
+                            ("kind", .string(place.kind.rawValue)), ("file", .string(place.file.description)), ("line", .number(place.line)),
                             ("subject", .string(place.subject)), ("text", .string(place.text)), ("place", .string(place.place.name)),
                             ("digest", .string(place.place.digest)), ("claim", .string(reason?.claim.spelled ?? "")),
                             ("reason", .string(reason?.text ?? "")), ("fault", .string(judged.fault(at: place.place)?.spelled ?? "")),

@@ -146,7 +146,7 @@
                 .map { Rule.Application.Traps.Invocation.words($0).joined(separator: " ") }
             guard let first = sources.first, !first.contains("/checkouts/swift-") else { return nil }
             let own = sources.contains { $0.hasPrefix("\(root)/") && !$0.hasPrefix("\(root)/Tests/") && !$0.contains("/.build/") }
-            var files: [(path: Swift.String, tree: Rule::Rule.Trap.Node, text: Swift.String)] = []
+            var files: [(path: Path::Path, tree: Rule::Rule.Trap.Node, text: Swift.String)] = []
             var seen: Swift.Set<Swift.String> = []
             var order = sources
             var failure = ""
@@ -158,8 +158,8 @@
             }
             for document in printed {
                 let tree = try Rule::Rule.Trap.Node.read(document)
-                guard let path = tree.filename, !path.hasPrefix("\(directory)/out/"), seen.insert(path).inserted else { continue }
-                files.append((Self.relative(path, to: root), tree, try Rule.Application.Rename.text(at: Rule.Application.Compose.path(path))))
+                guard let path = tree.path?.description, !path.hasPrefix("\(directory)/out/"), seen.insert(path).inserted else { continue }
+                files.append((try Rule.Application.Compose.path(Self.relative(path, to: root)), tree, try Rule.Application.Rename.text(at: Rule.Application.Compose.path(path))))
             }
             for attempt in 0..<2 where printed.isEmpty {
                 var program = invocation.program
@@ -173,8 +173,8 @@
                 let documents = Rule.Application.Traps.Invocation.documents(dumped.out + "\n" + dumped.err)
                 for document in documents {
                     let tree = try Rule::Rule.Trap.Node.read(document)
-                    guard let path = tree.filename, !path.hasPrefix("\(directory)/out/"), seen.insert(path).inserted else { continue }
-                    files.append((Self.relative(path, to: root), tree, try Rule.Application.Rename.text(at: Rule.Application.Compose.path(path))))
+                    guard let path = tree.path?.description, !path.hasPrefix("\(directory)/out/"), seen.insert(path).inserted else { continue }
+                    files.append((try Rule.Application.Compose.path(Self.relative(path, to: root)), tree, try Rule.Application.Rename.text(at: Rule.Application.Compose.path(path))))
                 }
                 every += documents
                 try Rule.Application.Compose.write(every.joined(separator: "\n"), at: kept)
@@ -207,7 +207,7 @@
                 if json {
                     print(
                         JSON.object([
-                            ("list", .string(list)), ("kind", .string(place.kind.rawValue)), ("file", .string(place.file)), ("line", .number(place.line)),
+                            ("list", .string(list)), ("kind", .string(place.kind.rawValue)), ("file", .string(place.file.description)), ("line", .number(place.line)),
                             ("column", .number(place.column)), ("code", .string(place.code)), ("reason", .string(place.reason)),
                             ("place", .string(place.place.name)), ("digest", .string(place.place.digest)), ("recorded", .string(judged.said(at: place.place))),
                         ]).serialize()

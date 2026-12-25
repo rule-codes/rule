@@ -1,4 +1,5 @@
 #if Command
+    internal import Path
     package import Rule
     package import Rule_Reason
 
@@ -21,7 +22,7 @@
     extension Rule.Trap.Listing {
         package struct Reader {
             var gathering = Gathering()
-            private var texts: [Swift.String: Rule.Trap.Text] = [:]
+            private var texts: [Path::Path: Rule.Trap.Text] = [:]
 
             package init() {}
 

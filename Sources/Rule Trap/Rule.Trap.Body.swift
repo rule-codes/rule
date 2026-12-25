@@ -1,11 +1,12 @@
 #if Command
+    internal import Path
     package import Rule
 
     extension Rule.Trap {
         struct Body {
             let usr: Swift.String
             let name: Swift.String
-            let file: Swift.String
+            let file: Path::Path
             let module: Swift.String
             let own: Swift.Bool
             let visible: Swift.Bool

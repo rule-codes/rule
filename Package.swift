@@ -565,6 +565,7 @@ let package = Package(
         .target(
             name: "Rule Conformance",
             dependencies: [
+                .product(name: "Path", package: "path", condition: .when(traits: ["Command"])),
                 .target(name: "Rule"),
                 .target(name: "Rule Counted"),
                 .product(name: "SwiftParser", package: "swift-syntax", condition: .when(traits: ["Command"])),
@@ -575,6 +576,7 @@ let package = Package(
         .testTarget(
             name: "Rule Conformance Tests",
             dependencies: [
+                .product(name: "Path", package: "path", condition: .when(traits: ["Command"])),
                 .target(name: "Rule Conformance"),
                 .target(name: "Rule"),
             ]
@@ -599,6 +601,7 @@ let package = Package(
         .target(
             name: "Rule Waiver",
             dependencies: [
+                .product(name: "Path", package: "path", condition: .when(traits: ["Command"])),
                 .target(name: "Rule"),
                 .target(name: "Rule Reason"),
                 .product(name: "SwiftParser", package: "swift-syntax", condition: .when(traits: ["Command"])),
@@ -609,6 +612,7 @@ let package = Package(
         .testTarget(
             name: "Rule Waiver Tests",
             dependencies: [
+                .product(name: "Path", package: "path", condition: .when(traits: ["Command"])),
                 .target(name: "Rule Waiver"),
                 .target(name: "Rule"),
                 .target(name: "Rule Reason"),
@@ -635,6 +639,7 @@ let package = Package(
         .target(
             name: "Rule Trap",
             dependencies: [
+                .product(name: "Path", package: "path", condition: .when(traits: ["Command"])),
                 .product(name: "Product Macro", package: "product", condition: .when(traits: ["Command"])),
                 .product(name: "Source", package: "source", condition: .when(traits: ["Command"])),
                 .product(name: "Diagnostic", package: "diagnostic", condition: .when(traits: ["Command"])),

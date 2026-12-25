@@ -1,5 +1,6 @@
 #if Command
     import Rule
+    import Path
     import Rule_Conformance
     import Testing
 

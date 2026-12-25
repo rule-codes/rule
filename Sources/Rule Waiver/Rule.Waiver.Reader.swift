@@ -1,4 +1,5 @@
 #if Command
+    internal import Path
     internal import Rule
     internal import Rule_Reason
     internal import SwiftParser
@@ -6,17 +7,17 @@
 
     extension Rule.Waiver {
         final class Reader: SyntaxVisitor {
-            let file: Swift.String
+            let file: Path::Path
             let lines: [Swift.Substring]
             let locations: SourceLocationConverter
             let declarations: Declarations
             var templates = false
             var places: [Rule.Waiver] = []
 
-            init(file: Swift.String, text: Swift.String, tree: SourceFileSyntax, declarations: Declarations) {
+            init(file: Path::Path, text: Swift.String, tree: SourceFileSyntax, declarations: Declarations) {
                 self.file = file
                 self.lines = text.split(separator: "\n", omittingEmptySubsequences: false)
-                self.locations = SourceLocationConverter(fileName: file, tree: tree)
+                self.locations = SourceLocationConverter(fileName: file.description, tree: tree)
                 self.declarations = declarations
                 super.init(viewMode: .sourceAccurate)
                 self.templates = tree.statements.contains {
@@ -197,20 +198,20 @@
 
         static func place(
             _ kind: Kind,
-            file: Swift.String,
+            file: Path::Path,
             subject: Swift.String,
             text: Swift.String,
             bound: [Swift.String]
         ) -> Rule.Reason.Place {
-            .init([file, subject, kind.rawValue], code: [kind.rawValue, text] + bound.sorted())
+            .init([file.description, subject, kind.rawValue], code: [kind.rawValue, text] + bound.sorted())
         }
 
         static func trimmed(_ line: Swift.Substring) -> Swift.String {
             Swift.String(line.drop(while: \.isWhitespace).reversed().drop(while: \.isWhitespace).reversed())
         }
 
-        static func manifest(_ path: Swift.String) -> Swift.Bool {
-            let name = path.split(separator: "/").last ?? ""
+        static func manifest(_ path: Path::Path) -> Swift.Bool {
+            let name = path.description.split(separator: "/").last ?? ""
             return name == "Package.swift" || name.hasPrefix("Package@swift-")
         }
 

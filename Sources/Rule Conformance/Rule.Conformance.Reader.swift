@@ -1,4 +1,5 @@
 #if Command
+    import Path
     import Rule
     import Rule_Counted
     import SwiftSyntax
@@ -11,18 +12,18 @@
                 let defaultPublic: Swift.Bool
             }
 
-            let file: Swift.String
+            let file: Path::Path
             var reading = Rule.Conformance.Reading()
             var scopes: [Scope] = []
             var conditions: [Swift.String] = []
             var traited = false
 
-            init(file: Swift.String, viewMode: SyntaxTreeViewMode) {
+            init(file: Path::Path, viewMode: SyntaxTreeViewMode) {
                 self.file = file
                 super.init(viewMode: viewMode)
             }
 
-            var path: Swift.String { scopes.map(\.name).joined(separator: ".") }
+            var nesting: Swift.String { scopes.map(\.name).joined(separator: ".") }
 
             func type(
                 name: Swift.String,
@@ -34,7 +35,7 @@
                 inherits: InheritanceClauseSyntax?,
                 members: MemberBlockSyntax
             ) {
-                let full = (scopes.isEmpty ? "" : path + ".") + name
+                let full = (scopes.isEmpty ? "" : nesting + ".") + name
                 let parameters: [Swift.String]? =
                     generics.map { clause in
                         clause.parameters.contains { $0.specifier != nil } ? nil : clause.parameters.map(\.name.text)
@@ -97,7 +98,7 @@
             override func visitPost(_ node: EnumDeclSyntax) { scopes.removeLast() }
 
             override func visit(_ node: ClassDeclSyntax) -> SyntaxVisitorContinueKind {
-                let full = (scopes.isEmpty ? "" : path + ".") + node.name.text
+                let full = (scopes.isEmpty ? "" : nesting + ".") + node.name.text
                 reading.shapes[Rule.Conformance.key(full)] = node.genericParameterClause.map { $0.parameters.map(\.name.text) } ?? []
                 if node.genericParameterClause == nil { reading.classes[Rule.Conformance.key(full)] = full }
                 return .skipChildren
