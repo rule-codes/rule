@@ -55,6 +55,17 @@
             return passed
         }
 
+        package static func tests(in reports: [Swift.String]) -> Swift.Set<Swift.String> {
+            var tests: Swift.Set<Swift.String> = []
+            for report in reports {
+                elements(in: report) { element, _ in
+                    guard element.hasPrefix("<testcase") else { return }
+                    tests.insert("\(plain(attribute("classname", in: element)))/\(plain(attribute("name", in: element)))")
+                }
+            }
+            return tests
+        }
+
         static func elements(in report: Swift.String, _ each: (_ element: Swift.Substring, _ after: Swift.Substring) -> Void) {
             var rest = report[...]
             while let open = rest.firstIndex(of: "<") {

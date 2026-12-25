@@ -1,6 +1,6 @@
 #if Command
-    internal import Rule
-    import Rule_Sweep
+    package import Rule
+    package import Rule_Sweep
 
     extension Rule.Fork.Oracle {
         package struct Count: Swift.Sendable, Swift.Equatable {
@@ -12,7 +12,7 @@
                 self.own = own
             }
 
-            package init(reports: [Swift.String], upstream targets: [Swift.String]) {
+            package init(reports: [Swift.String], ended: [Rule.Sweep.XUnit.Failure] = [], upstream targets: [Swift.String]) {
                 let modules = Swift.Set(targets.map(Rule.Module.name(of:)))
                 self.init()
                 for (name, module) in Rule.Sweep.XUnit(reports: reports).modules {
@@ -21,6 +21,9 @@
                     } else {
                         own += module.tests
                     }
+                }
+                for test in ended {
+                    if modules.contains(Listing.module(of: test.suite)) { upstream += 1 } else { own += 1 }
                 }
             }
         }

@@ -1,0 +1,85 @@
+#if Command
+    import Rule
+    import Rule_Fork
+    import Rule_Sweep
+    import Testing
+
+    @Suite struct `Rule.Fork.Oracle.Listing Tests` {
+        typealias Oracle = Rule.Fork.Oracle
+
+        let output = """
+            $ swift test list --skip-build
+            [1/1] Planning build
+            warning: 'a': see a.b (c)
+            /a/Package.swift:3:1: warning: unused (c)
+            (extension in Kit):Kit.Box/Inside/inBox()
+            Kit.Box/Inside/inBox()
+            ATests.Old/testA
+            ATests.New/ends()
+            ATests.New/`Inner one`/`a / b (c)`()
+            ATests.free()
+            ATests.free()
+            BTests.NewB/b()
+            """
+
+        let report = """
+            <testsuites><testsuite name="TestResults" errors="0" tests="3" failures="0" skipped="1">
+            <testcase classname="ATests.Old" name="testA" time="0.1"></testcase>
+            <testcase classname="(extension in Kit):Kit.Box.Inside" name="inBox()" time="0.1"/>
+            <testcase classname="Kit.Box.Inside" name="inBox()" time="0.1"/>
+            <testcase classname="ATests" name="free()" time="0.1"/>
+            <testcase classname="BTests.NewB" name="b()"><skipped/></testcase>
+            </testsuite></testsuites>
+            """
+
+        @Test func `the listing keeps each test once, one in an extension of the library too, and no other line of the output`() {
+            let listing = Oracle.Listing(output: output)
+            #expect(
+                listing.tests == [
+                    "(extension in Kit):Kit.Box/Inside/inBox()", "Kit.Box/Inside/inBox()",
+                    "ATests.Old/testA", "ATests.New/ends()", "ATests.New/`Inner one`/`a / b (c)`()", "ATests.free()", "BTests.NewB/b()",
+                ]
+            )
+        }
+
+        @Test func `a test that ends its process leaves it and the tests beside it without a result, and a skipped test has one`() {
+            let listing = Oracle.Listing(output: output)
+            let missing = listing.missing(in: [report])
+            #expect(missing.tests == ["ATests.New/ends()", "ATests.New/`Inner one`/`a / b (c)`()"])
+            #expect(missing.halves.map(\.tests) == [["ATests.New/ends()"], ["ATests.New/`Inner one`/`a / b (c)`()"]])
+            #expect(Oracle.Listing(tests: []).halves.isEmpty)
+        }
+
+        @Test func `a test runs apart by a filter that its whole name fits`() {
+            let listing = Oracle.Listing(tests: ["ATests.New/ends()", "ATests.Old/testA"])
+            #expect(listing.filters == ["--filter", #"^ATests\.New/ends\(\)(/|$)"#, "--filter", #"^ATests\.Old/testA(/|$)"#])
+        }
+
+        @Test func `the test that ends its process counts as one that ran and failed`() {
+            let listing = Oracle.Listing(output: output)
+            let ended = Oracle.Listing(tests: ["ATests.New/ends()"]).failures(message: "trap")
+            #expect(ended == [.init(suite: "ATests.New", name: "ends()", message: "trap")])
+            #expect(Oracle.gaps(failures: ended) == [.init(kind: .test, symbol: "ATests.New.ends()", message: "trap")])
+            let count = Oracle.Count(reports: [report], ended: ended, upstream: ["ATests"])
+            #expect(count.upstream == 3)
+            #expect(count.own == 3)
+            #expect(listing.tally(of: ["ATests"], reports: [report], ended: ended, failures: ended) == "4 listed, 3 ran, 2 passed, 1 failed, 0 skipped, 0 not measured")
+            #expect(listing.tally(of: ["BTests"], reports: [report], ended: ended, failures: ended) == "1 listed, 1 ran, 0 passed, 0 failed, 1 skipped, 0 not measured")
+        }
+
+        @Test func `a failure that is left out, for the spread of its times alone, is not measured and is no pass`() {
+            let report = "<testcase classname=\"ATests.Old\" name=\"testA\"><failure message=\"failure\"></failure></testcase>"
+            let tally = Oracle.Listing(tests: ["ATests.Old/testA"]).tally(of: ["ATests"], reports: [report], ended: [], failures: [])
+            #expect(tally == "1 listed, 1 ran, 0 passed, 0 failed, 0 skipped, 1 not measured")
+        }
+
+        @Test(arguments: [
+            ("ATests.free()", "ATests", "free()"),
+            ("ATests.New/`Inner one`/`a / b (c)`()", "ATests.New.`Inner one`", "`a / b (c)`()"),
+        ])
+        func `a listed test splits into its suite and its name as the report writes them`(test: Swift.String, suite: Swift.String, name: Swift.String) {
+            let failure = Oracle.Listing(tests: [test]).failures(message: "trap")
+            #expect(failure == [.init(suite: suite, name: name, message: "trap")])
+        }
+    }
+#endif
