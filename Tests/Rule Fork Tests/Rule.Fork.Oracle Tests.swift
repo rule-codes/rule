@@ -90,6 +90,16 @@
             #expect(files == ["BoxTests/One.swift"])
         }
 
+        @Test func `a header that clang cannot find is a gap of the file that includes it`() {
+            let output = "/work/package/Tests/ATests/One.m:16:9: fatal error: 'A/A.h' file not found\n"
+            guard case .aside(let gaps, let files) = Oracle.Round(output: output, succeeded: false, roots: roots, number: 1) else {
+                Issue.record("the build's error names no file")
+                return
+            }
+            #expect(files == ["Tests/ATests/One.m"])
+            #expect(gaps.map(\.message) == ["'A/A.h' file not found"])
+        }
+
         @Test func `a build that fails and names no file stops the oracle with its first error`() {
             let failed = Oracle.Round(output: "error: no such package\n", succeeded: false, roots: roots, number: 1)
             #expect(failed == .stopped("error: no such package"))

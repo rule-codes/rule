@@ -149,6 +149,45 @@
                 #expect(Rule.CI.Command.text(atPath: "\(package)/A/B/Tests/T.swift") == "upstream\n")
             }
 
+            @Test
+            func `the fork's folder of headers stays in Tests, where the upstream's manifest declares no test target`() throws {
+                let anchor = try File.Path.Temporary.deterministic(prefix: "rule-fork-oracle-tests", key: "", suffix: "")
+                let root = File.Directory(try File.Path.Temporary.sibling(of: anchor, prefix: "rule-fork-oracle-headers-"))
+                defer { try? root.delete.recursive() }
+                let upstream = "\(root.path)/upstream"
+                let checkout = "\(root.path)/fork"
+                let package = "\(root.path)/package"
+                for directory in ["\(upstream)/Tests/ATests", "\(checkout)/Tests/ATests", "\(checkout)/Tests/Header", "\(checkout)/Tests/Own"] {
+                    try Rule.Application.Compose.make(directory)
+                }
+                for (file, text) in [
+                    ("\(upstream)/Package.swift", "// swift-tools-version: 6.0\nimport PackageDescription\nlet package = Package(name: \"a\")\n"),
+                    ("\(upstream)/Tests/ATests/A.swift", "import Testing\n"),
+                    (
+                        "\(checkout)/Package.swift",
+                        "// swift-tools-version: 6.0\nimport PackageDescription\n"
+                            + "let package = Package(name: \"a\", targets: [.testTarget(name: \"ATests\"), .testTarget(name: \"Own\")])\n"
+                    ),
+                    ("\(checkout)/Tests/ATests/A.swift", "import Testing\n"),
+                    ("\(checkout)/Tests/Header/A.h", "header\n"),
+                    ("\(checkout)/Tests/Own/B.swift", "import Testing\n"),
+                ] {
+                    try Rule.Application.Compose.write(text, at: file)
+                }
+                for arguments in Self.commits { try Self.git(arguments, at: upstream) }
+
+                let laid = try Rule.Application.Fork.Oracle.lay(
+                    checkout,
+                    with: upstream,
+                    at: "1.0.0",
+                    clone: "\(root.path)/clone",
+                    into: package
+                )
+                #expect(laid.theirs == ["ATests"])
+                #expect(laid.own == ["Tests/Own"])
+                #expect(Rule.CI.Command.text(atPath: "\(package)/Tests/Header/A.h") == "header\n")
+            }
+
             static let commits: [[Swift.String]] = [
                 ["init", "-q", "-b", "main"],
                 ["add", "."],

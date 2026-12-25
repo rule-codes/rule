@@ -23,7 +23,8 @@
             var files: [Swift.String] = []
             var outside: Swift.String?
             var first: Swift.String?
-            for line in Rule.Composition.Log.plain(output).split(separator: "\n") {
+            for reported in Rule.Composition.Log.plain(output).split(separator: "\n") {
+                let line = Swift.Substring(reported.replacing(": fatal error: ", with: ": error: "))
                 guard line.contains(": error: ") || line.hasPrefix("error: ") else { continue }
                 if first == nil { first = Swift.String(line) }
                 guard let place = Self.place(inError: line),

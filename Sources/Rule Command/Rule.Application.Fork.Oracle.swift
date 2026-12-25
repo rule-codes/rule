@@ -37,7 +37,10 @@
                     inventory, found by origin's address, names its upstream and the version it matches. The command \
                     clones the upstream at that version's tag into the work directory and writes a package there: the \
                     fork's manifests and links to the fork's files, with the upstream's Tests in the place of the \
-                    fork's; a test target under Tests that the upstream has not stays beside them. An upstream's test target may also be a folder beside Tests, such as BoxTests, or one in another folder, such as Box/Tests. Nothing in the fork's checkout is written. It builds the tests; each test file with a \
+                    fork's; a test target under Tests that the upstream has not stays beside them, and so does a folder of the fork's Tests \
+                    that the upstream has not and that holds no source file, such as one of headers. Where the upstream's manifest \
+                    declares no test target, as where its tests are in an Xcode project, the fork's test targets whose sources the \
+                    upstream holds under Tests are the original's. An upstream's test target may also be a folder beside Tests, such as BoxTests, or one in another folder, such as Box/Tests. Nothing in the fork's checkout is written. It builds the tests; each test file with a \
                     compiler's error is set aside and the rest is built again, round after round, until what is left \
                     compiles. Then it runs the tests in parallel, so that XCTest writes its report too, and counts \
                     the upstream's tests and the fork's own that ran. A test that ends its process takes the tests that share the process \
@@ -259,7 +262,8 @@
             }
             let own = ours.filter { $0.directory.hasPrefix("Tests/") && !theirs.map(\.name).contains($0.name) }.map(\.directory)
             let kept = try Self.lay(tests: "\(clone)/Tests", beside: own, of: checkout, into: "\(package)/Tests")
-            return Laid(theirs: theirs.map(\.name), ours: ours.map(\.name), own: kept, beside: beside)
+            let originals = theirs.isEmpty ? try Self.tests(of: checkout, in: clone) : theirs.map(\.name)
+            return Laid(theirs: originals, ours: ours.map(\.name), own: kept, beside: beside)
         }
 
         static func lay(
@@ -326,6 +330,12 @@
                     to: "\(checkout)/\(directory)"
                 )
             }
+            let targets = Swift.Set(kept.map { Swift.String($0.dropFirst("Tests/".count)) })
+            for entry in Rule.Application.Fork.Surface.entries(of: "\(checkout)/Tests")
+            where !theirs.contains(entry) && !targets.contains(entry) {
+                guard try Self.supports("\(checkout)/Tests/\(entry)") else { continue }
+                try Rule::Rule.Composition.link(at: "\(tests)/\(entry)", to: "\(checkout)/Tests/\(entry)")
+            }
             return kept
         }
 
@@ -376,6 +386,38 @@
             let directory = File.Directory(try Rule.Application.Compose.path(clone))
             _ = try await Self.compile(directory, at: clone, roots: [clone: ""], tests: tests, log: "\(logs)-build")
             return try await Tested(in: directory, report: report, logs: "\(logs)-").failures
+        }
+
+        private static func supports(_ directory: Swift.String) throws(Rule::Rule.Error) -> Swift.Bool {
+            let path = try Rule.Application.Compose.path(directory)
+            guard File(path).stat.isDirectory else { return false }
+            var sources = false
+            do throws(File.Directory.Walk.Error) {
+                try File.Directory(path).walk.files { file in
+                    let name = "\(file.path)"
+                    if [".swift", ".m", ".mm", ".c", ".cpp"].contains(where: name.hasSuffix) { sources = true }
+                    return .continue
+                }
+            } catch {
+                throw .filesystem("cannot list \(directory): \(error)")
+            }
+            return !sources
+        }
+
+        private static func tests(of checkout: Swift.String, in upstream: Swift.String) throws(Rule::Rule.Error) -> [Swift.String] {
+            let member = try Rule::Rule.Composition.Member(checkout: File.Directory(try Rule.Application.Compose.path(checkout)))
+            var names: [Swift.String] = []
+            for target in member.manifest.targets where target.kind == .test {
+                let directory = target.path?.string ?? "Tests/\(target.name)"
+                guard directory == "Tests" || directory.hasPrefix("Tests/") else { continue }
+                let parts = target.sources.map { sources in sources.map { "\(directory)/\($0)" } } ?? [directory]
+                var held = true
+                for part in parts where !File(try Rule.Application.Compose.path("\(upstream)/\(part)")).stat.exists {
+                    held = false
+                }
+                if held { names.append("\(target.name)") }
+            }
+            return names
         }
 
         private static func tests(of checkout: Swift.String) throws(Rule::Rule.Error) -> [(name: Swift.String, directory: Swift.String)] {
