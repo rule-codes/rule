@@ -41,7 +41,15 @@
                     """
                     // swift-tools-version: 5.9
                     import PackageDescription
-                    let package = Package(name: "Box", products: [.library(name: "Box", targets: ["Box"])], targets: [.target(name: "Box")])
+                    let package = Package(
+                        name: "Box",
+                        products: [
+                            .library(name: "Box", targets: ["Box"]),
+                            .library(name: "Box-Static", type: .static, targets: ["Box"]),
+                            .library(name: "Box-Dynamic", type: .dynamic, targets: ["Box"]),
+                        ],
+                        targets: [.target(name: "Box")]
+                    )
                     """,
                     at: "\(package)/Package.swift"
                 )

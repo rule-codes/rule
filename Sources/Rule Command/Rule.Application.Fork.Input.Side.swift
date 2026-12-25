@@ -45,10 +45,12 @@
 
         static func lay(_ package: Swift.String, with folder: Swift.String, into directory: Swift.String) async throws(Rule::Rule.Error) {
             let member = try Rule::Rule.Composition.Member(checkout: File.Directory(try Rule.Application.Compose.path(package)))
-            let products = member.manifest.products.filter { product in
+            let libraries = member.manifest.products.filter { product in
                 if case .library = product.kind { return true }
                 return false
             }
+            let plain = Swift.Set(libraries.filter { $0.kind == .library(.automatic) }.map(\.targets))
+            let products = libraries.filter { $0.kind == .library(.automatic) || !plain.contains($0.targets) }
             let identity = package.split(separator: "/").last.map(Swift.String.init) ?? package
             try await Rule.Application.Conformances.copy(folder, to: "\(directory)/Sources", build: ".build", following: true)
             for platform in ["linux", "macos", "windows"] { Rule.Application.Sweep.remove("\(directory)/Sources/original-\(platform).patch") }
