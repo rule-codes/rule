@@ -58,6 +58,23 @@
             }
         }
 
+        private func strings(in expression: ExprSyntax?) -> [Swift::String] {
+            guard let array = expression?.as(ArrayExprSyntax.self) else { return [] }
+            return array.elements.compactMap { stringLiteralValue($0.expression) }
+        }
+
+        private func copied(in expression: ExprSyntax?) -> [Swift::String] {
+            guard let array = expression?.as(ArrayExprSyntax.self) else { return [] }
+            return array.elements.compactMap { element in
+                guard let call = element.expression.as(FunctionCallExprSyntax.self),
+                    let member = call.calledExpression.as(MemberAccessExprSyntax.self),
+                    ["copy", "embedInCode"].contains(member.declName.baseName.text),
+                    let path = call.arguments.first?.expression
+                else { return nil }
+                return stringLiteralValue(path)
+            }
+        }
+
         private mutating func visit(_ node: FunctionCallExprSyntax) -> Swift::Bool {
             guard let member = node.calledExpression.as(MemberAccessExprSyntax.self) else {
                 return false
@@ -116,6 +133,9 @@
                         }
                     }
                 }
+                target.uncompiled =
+                    (strings(in: argument(node, labeled: "exclude")) + copied(in: argument(node, labeled: "resources")))
+                    .map { $0.split(separator: "/").joined(separator: "/") }
                 manifest.targets.append(target)
                 return true
 

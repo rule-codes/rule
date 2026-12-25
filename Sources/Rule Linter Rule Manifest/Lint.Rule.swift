@@ -414,7 +414,9 @@
             } catch {
                 continue
             }
-            for swiftFile in Lint.Rule.Scope.File.sources(under: sources) {
+            let skipped = target.uncompiled.map { sources.path.string + "/" + $0 }
+            for swiftFile in Lint.Rule.Scope.File.sources(under: sources)
+            where !skipped.contains(where: { swiftFile == $0 || swiftFile.hasPrefix($0 + "/") }) {
                 guard let text = Lint.Rule.Scope.File.text(at: swiftFile) else { continue }
                 let tree = Parser.parse(source: text)
                 let converter = SourceLocationConverter(fileName: swiftFile, tree: tree)
@@ -892,7 +894,11 @@
                     allowed.insert(Package::Package.Module(of: name).name)
                 }
             }
-            for path in source.index.imports.keys.sorted(by: { $0.portable < $1.portable }) where path.portable.hasPrefix(base) {
+            let skipped = target.uncompiled.map { base + $0 }
+            for path in source.index.imports.keys.sorted(by: { $0.portable < $1.portable })
+            where path.portable.hasPrefix(base)
+                && !skipped.contains(where: { path.portable == $0 || path.portable.hasPrefix($0 + "/") })
+            {
                 for site in source.index.imports[path] ?? [] {
                     let module = site.module
                     guard !allowed.contains(module), !packageTargetImportEdgeToolchainModules.contains(module),

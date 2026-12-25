@@ -455,6 +455,33 @@
         }
 
         @Test
+        func `excluded and copied files are not compiled and never flagged`() throws {
+            let fixture = try `Lint.Rule Tests`.`target import edge Tests`.Fixture(
+                manifest: `Lint.Rule Tests`.`target import edge Tests`.manifest(
+                    targets: """
+                        .testTarget(
+                            name: "A Tests",
+                            exclude: ["Skipped.swift"],
+                            resources: [.copy("Fixtures/"), .process("Processed")]
+                        ),
+                        """
+                ),
+                files: [
+                    "Tests/A Tests/Skipped.swift": "import Excluded\n",
+                    "Tests/A Tests/Fixtures/Consumer.swift": "import Copied\n",
+                    "Tests/A Tests/FixturesBeside.swift": "import Beside\n",
+                    "Tests/A Tests/Processed/File.swift": "import Compiled\n",
+                ]
+            )
+            defer { fixture.tearDown() }
+            let messages = try fixture.findings().map(\.message).joined()
+            #expect(!messages.contains("Excluded"))
+            #expect(!messages.contains("Copied"))
+            #expect(messages.contains("imports 'Beside'"))
+            #expect(messages.contains("imports 'Compiled'"))
+        }
+
+        @Test
         func `missing source directory contributes no findings`() throws {
             let fixture = try `Lint.Rule Tests`.`target import edge Tests`.Fixture(
                 manifest: `Lint.Rule Tests`.`target import edge Tests`.manifest(
