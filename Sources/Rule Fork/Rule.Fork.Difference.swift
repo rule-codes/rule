@@ -8,12 +8,14 @@
             package var subject: Swift.String
             package var line: Swift.Int
             package var text: Swift.String
+            package var platform: Platform?
 
-            package init(kind: Kind?, subject: Swift.String = "", line: Swift.Int, text: Swift.String) {
+            package init(kind: Kind?, subject: Swift.String = "", line: Swift.Int, text: Swift.String, platform: Platform? = nil) {
                 self.kind = kind
                 self.subject = subject
                 self.line = line
                 self.text = text
+                self.platform = platform
             }
         }
     }
@@ -31,6 +33,14 @@
             guard let close = inside.firstIndex(of: "`"), close > inside.startIndex else { return }
             self.kind = kind
             self.subject = Swift.String(inside[..<close])
+            let after = inside[inside.index(after: close)...]
+            if after.hasPrefix(" on ") {
+                self.platform = Platform(rawValue: Swift.String(after.dropFirst(4).prefix { $0.isLetter }))
+            }
+        }
+
+        package func holds(on platform: Platform) -> Swift.Bool {
+            self.platform == nil || self.platform == platform
         }
 
         package static func subjects(of gap: Rule.Fork.Oracle.Gap) -> [Swift.String]? {

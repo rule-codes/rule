@@ -59,7 +59,9 @@
                     when a build failed; the other forks are still compared. The fork's README lists its accepted \
                     differences under a heading `## What differs from …`, one item each, that starts with the gap's \
                     kind and the symbol in code, with or without its module: "- missing `Box.value`: reason". For a \
-                    module the fork leaves out, "- missing `Box.*`: reason" lists every gap of that kind in it. A \
+                    module the fork leaves out, "- missing `Box.*`: reason" lists every gap of that kind in it. An \
+                    item whose symbol is followed by "on Linux", "on macOS" or "on Windows", as in "- different \
+                    `Box.value` on Linux: reason", holds on that platform alone, for a symbol that exists only there. A \
                     gap that an item lists is written with `listed`; an item of these kinds without a gap is a \
                     finding of kind `listed`; an item of no gap kind is written as `unchecked`. An input that the fork still sends to the \
                     upstream's engine, or to a framework the upstream used, because a rule.codes package cannot take it yet, \

@@ -58,19 +58,25 @@
             differences.filter { $0.kind == .fallback }
         }
 
-        package func review(_ gaps: [Rule.Fork.Oracle.Gap]) -> Rule.Fork.Review<Rule.Fork.Oracle.Gap> {
+        package func review(
+            _ gaps: [Rule.Fork.Oracle.Gap],
+            on platform: Rule.Fork.Difference.Platform = .current
+        ) -> Rule.Fork.Review<Rule.Fork.Oracle.Gap> {
             Rule.Fork.Review(
                 gaps: gaps,
-                differences: differences.filter { $0.kind?.oracle == true },
+                differences: differences.filter { $0.kind?.oracle == true && $0.holds(on: platform) },
                 kind: { Rule.Fork.Difference.Kind($0.kind) },
                 subjects: Rule.Fork.Difference.subjects
             )
         }
 
-        package func review(_ gaps: [Rule.Fork.Surface.Gap]) -> Rule.Fork.Review<Rule.Fork.Surface.Gap> {
+        package func review(
+            _ gaps: [Rule.Fork.Surface.Gap],
+            on platform: Rule.Fork.Difference.Platform = .current
+        ) -> Rule.Fork.Review<Rule.Fork.Surface.Gap> {
             Rule.Fork.Review(
                 gaps: gaps,
-                differences: differences.filter { $0.kind?.surface == true },
+                differences: differences.filter { $0.kind?.surface == true && $0.holds(on: platform) },
                 kind: { Rule.Fork.Difference.Kind($0.kind) },
                 subjects: Rule.Fork.Difference.subjects
             )

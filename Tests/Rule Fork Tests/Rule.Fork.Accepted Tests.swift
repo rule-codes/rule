@@ -81,6 +81,16 @@
             #expect(review.stale.map(\.subject) == ["Box.count"])
         }
 
+        @Test func `an item that names a platform lists its gap there and is no finding elsewhere`() {
+            let accepted = Accepted(readme: "## What differs from it\n\n- different `Box.value` on Linux: it exists there alone.\n")
+            #expect(accepted.differences.map(\.platform) == [.linux])
+            let gap = Surface.Gap(kind: .different, module: "Box", symbol: "Box.value", message: "")
+            #expect(accepted.review([gap], on: .linux).accepted == [gap])
+            #expect(accepted.review([Surface.Gap](), on: .linux).stale.map(\.subject) == ["Box.value"])
+            #expect(accepted.review([Surface.Gap](), on: .macOS).stale.isEmpty)
+            #expect(accepted.review([gap], on: .macOS).unlisted == [gap])
+        }
+
         @Test func `a surface gap is listed by its symbol with or without its module, and only by its own kind`() {
             let accepted = Accepted(readme: "## What differs from it\n\n- missing `Box.Box.value`\n- added `Box.value`\n")
             let gap = Surface.Gap(kind: .missing, module: "Box", symbol: "Box.value", message: "")
