@@ -96,7 +96,12 @@
         static func made(_ type: Swift.String) -> Swift.Int {
             let type = Rule.Counted.unqualified(type).trimmingPrefix(while: \.isWhitespace)
             let trimmed = Swift.String(type.reversed().drop(while: \.isWhitespace).reversed())
-            if trimmed == "String" || trimmed.hasPrefix("[") { return 1 }
+            if trimmed == "String" { return 1 }
+            if trimmed.hasPrefix("["), trimmed.hasSuffix("]") {
+                let element = (Planner.split(Swift.String(trimmed.dropFirst().dropLast()), on: ":").last ?? "").trimmed
+                return element.hasPrefix("[") ? 1 + made(element) : 1
+            }
+            if trimmed.hasPrefix("[") { return 1 }
             if trimmed == "Mirror" { return 3 }
             for prefix in ["Array<", "ContiguousArray<", "Set<", "Dictionary<"] where trimmed.hasPrefix(prefix) { return 1 }
             if trimmed.hasSuffix("?") { return made(Swift.String(trimmed.dropLast())) }

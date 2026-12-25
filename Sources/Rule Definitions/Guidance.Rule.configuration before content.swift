@@ -12,10 +12,11 @@
                     + "or to the last non-closure slot (modifier, with a default).",
                 basis: .judgement("API-IMPL-014"),
                 fix: nil,
-                applies: .always,
+                applies: .not(.path(containing: "/Generated/")),
                 check: .detector(
                     sees: "a parameter of a function or initializer whose type name ends in `Options`, `Configuration` or "
-                        + "`Context`, standing neither first nor last among the non-closure parameters",
+                        + "`Context`, standing neither first nor last among the non-closure parameters; a file under a folder named Generated is "
+                        + "passed over",
                     repair: .cheap
                 ),
                 examples: [
@@ -33,6 +34,11 @@
                         "before closure",
                         at: "Sources/Closure Core/ClosureConfiguration.swift",
                         "func perform(target: Target, options: Options, body: () -> Void) {}"
+                    ),
+                    .outside(
+                        "in a generated file",
+                        at: "Sources/Vendor/Generated/Vendor.Types.1.swift",
+                        "func perform(on target: Target, options: Options, mode: Mode) {}"
                     ),
                 ]
             )

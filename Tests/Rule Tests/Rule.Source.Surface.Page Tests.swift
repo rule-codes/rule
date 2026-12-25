@@ -551,6 +551,34 @@
             #expect(passed.flatMap(\.suppressions).isEmpty)
         }
 
+        @Test func `a word of a vendor in a generated file is no finding, and the same word elsewhere is one`() {
+            let standing = Rule.Repository.Standing(kind: "composition")
+            let revision = Swift.String(repeating: "a", count: 40)
+            let subject = Rule.Source.Subject(identity: "rule-codes/fixture@\(revision)", root: "/fixture", artifacts: [])
+            let files = ["Sources/Shop/Generated/Shop.Types.1.swift", "Sources/Shop/Shop.swift"]
+            let findings = files.map { file in
+                Rule.Source.Finding(
+                    rule: .init(engine: .init("swiftlint"), token: "inclusive_language"),
+                    diagnostic: .init(
+                        location: .init(fileID: file, filePath: "/fixture/\(file)", line: 1, column: 1),
+                        severity: .warning,
+                        identifier: "inclusive_language",
+                        message: "a word"
+                    ),
+                    repair: .unavailable(.init(code: "unavailable", detail: file))
+                )
+            }
+            let measurement = Rule.Source.Measurement(
+                engine: .init("swiftlint"),
+                subject: subject,
+                rules: .init(active: [], applicable: []),
+                files: files.map { "/fixture/\($0)" },
+                verdict: .findings(findings)
+            )
+            let passed = Rule.Source.Application(standing: standing).passing([measurement], root: "/fixture/")
+            #expect(passed.flatMap(\.suppressions).map { $0.diagnostic.location.file.path?.string ?? "" } == ["/fixture/\(files[0])"])
+        }
+
         @Test func `a shorthand that would name another type is recognised`() {
             let text = """
                 let other = MemoryLayout<Array::Array<Int>>.stride

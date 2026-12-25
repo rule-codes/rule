@@ -679,6 +679,20 @@
         }
 
         @Test
+        func `a list in a collection may be stored too`() {
+            let source = """
+                public enum Shapes {
+                    public static func lists() -> [String: [Int]] { [:] }
+                    public static func names() -> [String: String] { [:] }
+                    public static func rows() -> [[Int]] { [] }
+                }
+                """
+            let plan = Rule.Counted.plan(Rule.Counted.declarations(in: source))
+            let expected = Dictionary(uniqueKeysWithValues: plan.calls.map { ($0.declaration, $0.expected) })
+            #expect(expected == ["Shapes.lists()": 2, "Shapes.names()": 1, "Shapes.rows()": 2])
+        }
+
+        @Test
         func `an array a call writes into has its own room before the count`() {
             let source = """
                 public struct Writer: Hashable {

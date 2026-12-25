@@ -1168,6 +1168,7 @@
                     let relative = path.hasPrefix(root) ? Swift.String(path.dropFirst(root.count)) : path
                     if let upstream, upstream.kept.contains(relative) { return true }
                     let rule = measurement.engine.token == "swift-format" ? finding.diagnostic.identifier : finding.rule.token
+                    if rule == "inclusive_language", relative.contains("/Generated/") { return true }
                     let sugared = rule == "syntactic_sugar"
                     let judged =
                         own || Rule.Source.Surface.Page.overriding.contains(rule) || Rule.Source.Surface.Page.spelling.contains(rule)

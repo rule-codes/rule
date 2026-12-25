@@ -84,6 +84,8 @@
                     `rule codes fork own` counts them. It is a measure, not a finding, and changes no exit status. \
                     SwiftLint's syntactic_sugar is not counted on a type written with the selector of a module other than \
                     Swift, such as `Array::Array<Int>`: the shorthand would name another type. \
+                    SwiftLint's inclusive_language is not counted in a file under a folder named Generated: its words are a \
+                    vendor's. \
                     In a fork a finding is not counted when only the upstream's public API causes it: it sits on the \
                     parameters, types, generics, conformances or deprecated old name of a public declaration that the \
                     upstream has too at the baseline the inventory states, on a public import that the upstream's target \
