@@ -23,6 +23,23 @@
             #expect(Rule.Sweep.Outage.crash(in: "/w/a.swift:1:2: error: no such module 'B'") == nil)
         }
 
+        @Test func `a killed runner gives no verdict, so the step is not run`() {
+            #expect(Rule.Sweep.Outage.unjudged(step: "build", killed: true, error: "build ended with signal 9", log: "") == .memory)
+        }
+
+        @Test func `a failed download or resolve gives no verdict, so the step is not run`() {
+            let download = "error: Failed to clone repository https://example.org/a"
+            #expect(Rule.Sweep.Outage.unjudged(step: "build", killed: false, error: download, log: download) == .network)
+            #expect(Rule.Sweep.Outage.unjudged(step: "resolve", killed: false, error: "error: no versions match", log: "error: no versions match") == .failed)
+        }
+
+        @Test func `a manifest that is refused, a compiler error and a failing test are verdicts`() {
+            let manifest = "/w/a/Package.swift:3:1: error: cannot find 'Target' in scope"
+            #expect(Rule.Sweep.Outage.unjudged(step: "resolve", killed: false, error: manifest, log: manifest) == nil)
+            #expect(Rule.Sweep.Outage.unjudged(step: "build", killed: false, error: "/w/a.swift:1:2: error: no such module 'B'", log: "") == nil)
+            #expect(Rule.Sweep.Outage.unjudged(step: "test", killed: false, error: "✘ Connection reset by peer", log: "") == nil)
+        }
+
         @Test func `only the attempts at the end count as in a row`() {
             let machine = Sweep.Attempt(kind: .machine, detail: "")
             let network = Sweep.Attempt(kind: .network, detail: "")

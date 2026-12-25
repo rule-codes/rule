@@ -339,7 +339,9 @@
             let last = Self.last(in: run.text)
             if Self.limited(run.status) {
                 if run.status != .exited(code: 124), !reachedLimit {
-                    say(name, .red, "\(step) was killed while the package ran alone, it may have run out of memory, after: \(last)", since: t0, kind: .memory)
+                    say(name, .notrun, "\(step) was killed while the package ran alone, it may have run out of memory, after: \(last)", since: t0, kind: .memory)
+                } else if step == "resolve" {
+                    say(name, .notrun, "resolve reached its time limit while the package ran alone, after: \(last)", since: t0, kind: .limit)
                 } else {
                     say(name, .red, "\(step) reached its time limit while the package ran alone, after: \(last)", since: t0, kind: .limit)
                 }
@@ -361,6 +363,10 @@
             let detail = Self.firstError(in: run.text) ?? "\(step) ended with \(run.status): \(last)"
             if let crash = Rule::Rule.Sweep.Outage.crash(in: run.text) {
                 say(name, .red, "the compiler crashed twice: \(detail == crash ? crash : "\(detail) \(crash)")", since: t0, kind: .crashed)
+                return
+            }
+            if let kind = Rule::Rule.Sweep.Outage.unjudged(step: step, killed: false, error: detail, log: run.text) {
+                say(name, .notrun, "\(step) failed without a verdict on the package: \(detail)", since: t0, kind: kind)
                 return
             }
             let tests = Rule::Rule.Sweep.Reason(log: run.text).failed

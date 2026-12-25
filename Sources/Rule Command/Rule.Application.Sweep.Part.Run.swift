@@ -303,8 +303,8 @@
                 let test = Self.started(in: run.text).map { "after \($0) started" } ?? "and no test had started"
                 say(name, .red, "a test hangs: no output for \(command.silence) s \(test)", tests: count, seconds: seconds, unstable: unstable)
 
-            case .signaled where second.kind == .memory:
-                say(name, .red, "a test fails: \(second.detail)", tests: count, seconds: seconds, unstable: unstable)
+            case _ where second.kind == .memory:
+                say(name, .notrun, second.detail, tests: count, seconds: seconds, unstable: unstable)
 
             case .signaled:
                 say(name, .red, "a test fails: its tests did not end within \(command.alone) s", tests: count, seconds: seconds, unstable: unstable)
@@ -416,10 +416,10 @@
                 return .init(kind: .limit, detail: detail, tests: test.map { [$0] }, seconds: took)
 
             default:
-                if Rule::Rule.Sweep.Outage.killed(in: run.text) {
+                let failures = Rule::Rule.Sweep.XUnit.failures(in: reports)
+                if failures.isEmpty, Rule::Rule.Sweep.Outage.killed(in: run.text) {
                     return .init(kind: .memory, detail: "its tests were killed while they ran alone; they may have run out of memory", seconds: took)
                 }
-                let failures = Rule::Rule.Sweep.XUnit.failures(in: reports)
                 let reason = Rule::Rule.Sweep.Reason(log: run.text)
                 let tests = failures.isEmpty ? reason.failed : Swift.Set(failures.map { "\($0.suite)/\($0.name)" }).sorted()
                 let detail = failures.first.map { "\($0.suite)/\($0.name): \($0.message)" } ?? reason.trap ?? Rule::Rule.Composition.Log.failure(in: run.text) ?? "\(run.status)"

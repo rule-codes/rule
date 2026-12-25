@@ -38,6 +38,19 @@
             ["unexpected signal code 9", "exited with signal 9", "signal SIGKILL"].contains { log.contains($0) }
         }
 
+        package static func unjudged(step: Swift.String, killed: Swift.Bool, error: Swift.String, log: Swift.String) -> Sweep::Sweep.Attempt.Kind? {
+            if killed { return .memory }
+            if step == "test" { return nil }
+            if let kind = kind(in: error) { return kind }
+            return step == "resolve" && !refused(manifest: log) ? .failed : nil
+        }
+
+        static func refused(manifest log: Swift.String) -> Swift.Bool {
+            Rule.Composition.Log.plain(log).split(separator: "\n").contains { line in
+                line.contains("Invalid manifest") || line.contains("Package.swift:") && line.contains(": error: ")
+            }
+        }
+
         package static func trailing(_ attempts: [Sweep::Sweep.Attempt]) -> Swift.Int {
             attempts.reversed().prefix { $0.kind.isOutside }.count
         }

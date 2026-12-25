@@ -38,7 +38,7 @@
                 run.attempts = []
                 _ = run.limit(1000)
                 run.judge("slow", step: "build", run: (status: .signaled(signal: 9), text: "Compiling slow\n"), since: .now)
-                #expect(run.results.last?.state == .red)
+                #expect(run.results.last?.state == .notrun)
                 #expect(run.attempts.map(\.kind) == [.memory])
 
                 run.attempts = [.init(kind: .crashed, detail: "")]
@@ -49,6 +49,11 @@
                 run.attempts = []
                 run.judge("slow", step: "test", run: (status: .exited(code: 1), text: "✘ Test a() failed after 0.1 seconds with 1 issue.\n"), since: .now)
                 #expect(run.results.last?.attempts == [.init(kind: .failed, detail: "✘ Test a() failed after 0.1 seconds with 1 issue.", tests: ["a()"])])
+
+                run.attempts = []
+                run.judge("slow", step: "build", run: (status: .exited(code: 1), text: "error: Failed to clone repository https://example.org/a\n"), since: .now)
+                #expect(run.results.last?.state == .notrun)
+                #expect(run.attempts.map(\.kind) == [.network])
 
                 run.attempts = []
                 for count in 1...3 {
