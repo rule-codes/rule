@@ -100,6 +100,13 @@
             )
             var map: [(name: Swift.String, modules: [Swift.String])] = []
             var forwarded: [Swift.String: [Swift.String: Swift.String]] = [:]
+            var own: [Swift.String: [Swift.String]] = [:]
+            for name in plan.tested {
+                var entries: [Swift.String] = []
+                do { entries = try Rule.Application.Sweep.Graph.entries(of: "\(fleet)/\(name)/Tests") } catch {}
+                own[name] = entries.sorted().map { Package::Package.Module(of: $0).name }
+            }
+            let named = Swift.Set(own.values.joined()).union(plan.tested.map { Package::Package.Module(of: "\($0.lowercased()) (package)").name })
             for name in plan.tested where !done.contains(name) && !removed.contains(name) {
                 if offplatform.contains(name) {
                     let platforms = graph[name]?.platforms.joined(separator: ",") ?? ""
@@ -110,17 +117,18 @@
                     say(name, .excepted, "an exception of this platform leaves its tests out")
                     continue
                 }
-                var own: [Swift.String] = []
-                do { own = try Rule.Application.Sweep.Graph.entries(of: "\(fleet)/\(name)/Tests") } catch {}
                 let suite = Package::Package.Module(of: "\(name.lowercased()) (package)").name
-                let found = (own.sorted().map { Package::Package.Module(of: $0).name } + [suite]).filter(modules.contains)
+                var found = ((own[name] ?? []) + [suite]).filter(modules.contains)
+                let lines = try await lines(of: name, in: composed, logs: logs)
+                found += Swift.Set(lines.map { Self.key(listed: $0, among: named) }).subtracting(named).sorted()
                 if found.contains(suite) { forwarded[name] = try Self.forwarded(by: suite, of: "\(fleet)/\(name)") }
                 guard !found.isEmpty else {
                     let declares = try Self.declares(test: "\(fleet)/\(name)")
                     say(name, .green, "it builds; no test of it was found", proof: declares ? nil : .undeclared)
                     continue
                 }
-                let tests = listed.count { line in found.contains { line.hasPrefix("\($0).") } }
+                let keys = Swift.Set(found)
+                let tests = listed.count { keys.contains(Self.key(listed: $0, among: keys)) }
                 print("listed \(name): \(tests) tests")
                 map.append((name, found))
             }
@@ -139,11 +147,11 @@
                 index += chunk.count
                 guard remaining > 60 else { break }
                 let limit = Swift.min(command.chunkTimeout, remaining)
-                let filter = chunk.flatMap(\.modules).joined(separator: "|")
+                let filter = Self.filter(chunk.flatMap(\.modules))
                 let xunit = "\(logs)/xunit-\(number).xml"
                 let started = Swift.ContinuousClock.now
                 let run = try await tool.swift(
-                    ["test", "--skip-build"] + tool.configurationArguments + ["--filter", "^(\(filter))\\.", "--xunit-output", xunit],
+                    ["test", "--skip-build"] + tool.configurationArguments + ["--filter", filter, "--xunit-output", xunit],
                     in: composed,
                     log: "\(logs)/test-chunk-\(number).log",
                     timeout: .seconds(limit),
@@ -167,7 +175,8 @@
                     continue
                 }
                 if case .exited(code: 0) = run.status {
-                    let expected = listed.count { line in chunk.contains { $0.modules.contains { line.hasPrefix("\($0).") } } }
+                    let keys = Swift.Set(chunk.flatMap(\.modules))
+                    let expected = listed.count { keys.contains(Self.key(listed: $0, among: keys)) }
                     if expected > 0, Rule::Rule.Composition.Log.tests(in: run.text) == expected, let proof = Rule::Rule.Sweep.Proof(log: run.text) {
                         whole[number] = proof == .tests(ran: expected, passed: expected)
                     }
@@ -196,11 +205,15 @@
                 let named = Self.named(by: failures, among: names, fleet: fleet)
                 if !timedOut, !named.isEmpty { failing.formUnion(named) } else { failing.formUnion(names) }
             }
-            let xunit = Rule::Rule.Sweep.XUnit(reports: reports)
-            let outcomes = Swift.Dictionary(grouping: Rule::Rule.Sweep.XUnit.outcomes(in: reports)) { Self.module(of: $0.key) }
-            let messages = Swift.Dictionary(grouping: Rule::Rule.Sweep.XUnit.failures(in: reports)) { Self.module(of: $0.suite) }
+            let keys = Swift.Set(map.flatMap(\.modules))
+            let xunit = Rule::Rule.Sweep.XUnit(reports: reports) { Self.key(of: Swift.String($0), among: keys) }
+            let outcomes = Swift.Dictionary(grouping: Rule::Rule.Sweep.XUnit.outcomes(in: reports)) {
+                Self.key(of: Swift.String($0.key.prefix { $0 != "/" }), among: keys)
+            }
+            let messages = Swift.Dictionary(grouping: Rule::Rule.Sweep.XUnit.failures(in: reports)) { Self.key(of: $0.suite, among: keys) }
             for entry in map where !done.contains(entry.name) {
-                let own = listed.filter { line in entry.modules.contains { line.hasPrefix("\($0).") } }
+                let theirs = Swift.Set(entry.modules)
+                let own = listed.filter { theirs.contains(Self.key(listed: $0, among: theirs)) }
                 let names = forwarded[entry.name] ?? [:]
                 unpassed[entry.name] = Self.unpassed(in: texts, reports: reports, of: own, forwarded: names)
                 var total = 0
@@ -211,7 +224,7 @@
                 for module in entry.modules {
                     guard let counted = xunit.modules[module] else {
                         missing = true
-                        total += listed.count { $0.hasPrefix("\(module).") }
+                        total += own.count { Self.key(listed: $0, among: theirs) == module }
                         continue
                     }
                     counts.append(counted)
@@ -264,7 +277,7 @@
             let started = Swift.ContinuousClock.now
             let xunit = "\(logs)/xunit-\(name).xml"
             let run = try await tool.swift(
-                ["test", "--skip-build"] + tool.configurationArguments + ["--filter", "^(\(modules.joined(separator: "|")))\\.", "--xunit-output", xunit],
+                ["test", "--skip-build"] + tool.configurationArguments + ["--filter", Self.filter(modules), "--xunit-output", xunit],
                 in: composed,
                 log: "\(logs)/test-\(name).log",
                 timeout: .seconds(command.alone),
@@ -325,8 +338,57 @@
             return .init(names, uniquingKeysWith: { first, _ in first })
         }
 
-        static func module(of test: Swift.String) -> Swift.String {
-            Swift.String(test.prefix { $0 != "." && $0 != "/" })
+        static func key(of classname: Swift.String, among keys: Swift.Set<Swift.String>) -> Swift.String {
+            let module = Swift.String(classname.prefix { $0 != "." })
+            return keys.contains(module) ? module : classname
+        }
+
+        static func key(listed line: Swift.String, among keys: Swift.Set<Swift.String>) -> Swift.String {
+            var quoted = false
+            var end = line.startIndex
+            for index in line.indices {
+                if line[index] == "`" { quoted.toggle() }
+                if line[index] == "/", !quoted { end = index }
+            }
+            let suite = end == line.startIndex ? line : Swift.String(line[..<end])
+            return key(of: suite.replacing("/", with: "."), among: keys)
+        }
+
+        static func filter(_ keys: [Swift.String]) -> Swift.String {
+            let alternatives = keys.map { key in
+                var pattern = ""
+                for character in key {
+                    if character == "." {
+                        pattern += "[./]"
+                        continue
+                    }
+                    if "\\^$|?*+()[]{}".contains(character) { pattern += "\\" }
+                    pattern.append(character)
+                }
+                return pattern + (key.contains(".") ? "/" : "\\.")
+            }
+            return "^(\(alternatives.joined(separator: "|")))"
+        }
+
+        func lines(of name: Swift.String, in composed: File.Directory, logs: Swift.String) async throws(Rule::Rule.Error) -> [Swift.String] {
+            let products = "\(composed.path)/.build/out/Products"
+            var folders: [Swift.String] = []
+            do { folders = try Rule.Application.Sweep.Graph.entries(of: products) } catch {}
+            for folder in folders.sorted() where folder.lowercased().hasPrefix(command.configuration) {
+                let runner = "\(products)/\(folder)/\(name.lowercased()) (package)-test-runner"
+                guard File.System.Stat.exists(at: try Rule.Application.Compose.path(runner)) else { continue }
+                let listing = try await tool.run(
+                    [runner, "--testing-library", "swift-testing", "--list-tests"],
+                    shown: "\(name) (package)-test-runner --list-tests",
+                    in: composed,
+                    log: "\(logs)/list-\(name).txt",
+                    timeout: .seconds(command.listing),
+                    silence: .seconds(command.silence)
+                )
+                guard listing.status == .exited(code: 0) else { return [] }
+                return listing.text.split(separator: "\n").map(Swift.String.init).filter { $0.contains("/") }
+            }
+            return []
         }
 
         static func attempt(
@@ -437,9 +499,10 @@
             let key = parts.count == 2 && !name.hasSuffix(")") ? parts.joined(separator: "/") : "/\(name)"
             var owners: Swift.Set<Swift.String> = []
             var lines: Swift.Set<Swift.String> = []
+            let keys = Swift.Set(chunk.flatMap(\.modules))
             for line in listed where line.hasSuffix(key) || line.hasSuffix(".\(key)") {
-                let module = line.prefix { $0 != "." }
-                for entry in chunk where entry.modules.contains(Swift.String(module)) {
+                let module = Self.key(listed: line, among: keys)
+                for entry in chunk where entry.modules.contains(module) {
                     owners.insert(entry.name)
                     lines.insert(line)
                 }

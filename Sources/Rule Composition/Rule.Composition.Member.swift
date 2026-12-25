@@ -11,6 +11,7 @@
             package var checkout: File.Directory
             package var entries: [Swift.String]
             package var manifest: Package.Manifest.Evaluation
+            package let implicit: [Package.Target.Name]
             package var tested: Swift.Bool = true
             package var traited: Swift.Bool = true
             package var forked: Swift.Bool = false
@@ -26,6 +27,7 @@
                 self.checkout = checkout
                 self.entries = entries
                 self.manifest = manifest
+                self.implicit = Self.implicit(in: manifest, at: checkout)
             }
         }
     }
@@ -69,7 +71,33 @@
         }
 
         package var hasSources: Swift.Bool {
-            manifest.targets.contains { $0.kind == .regular }
+            manifest.targets.contains { $0.kind == .regular && !implicit.contains($0.name) }
+        }
+
+        static let mains: Swift.Set<Swift.String> = ["main.swift", "main.c", "main.cc", "main.cpp", "main.cxx", "main.m", "main.mm", "main.s"]
+
+        static func implicit(in manifest: Package.Manifest.Evaluation, at checkout: File.Directory) -> [Package.Target.Name] {
+            manifest.targets.filter { target in
+                guard target.kind == .regular else { return false }
+                let folders = target.path.map { [$0.string] } ?? ["Sources", "Source", "src", "srcs"].map { "\($0)/\(target.name)" }
+                return folders.contains { folder in
+                    let entries: [File.Directory.Entry]
+                    do {
+                        let directory = File.Directory(try Rule.Composition.path("\(checkout.path)/\(folder)"))
+                        guard File(directory.path).stat.isDirectory else { return false }
+                        entries = try directory.walk()
+                        return entries.contains { entry in
+                            guard entry.type == .file, mains.contains(Swift.String(lossy: entry.name).lowercased()), let path = entry.validPath else {
+                                return false
+                            }
+                            return Rule.Composition.built(path, of: target, at: directory)
+                        }
+                    } catch {
+                        return false
+                    }
+                }
+            }
+            .map(\.name)
         }
 
         package static func tested(_ name: Package.Name, without: [Swift.String], with: [Swift.String]) -> Swift.Bool {
@@ -85,7 +113,7 @@
             let declared = manifest.products.filter { $0.kind == .executable }
             var covered: Swift.Set<Package.Target.Name> = []
             for product in declared { covered.formUnion(product.targets) }
-            let added = manifest.targets.filter { $0.kind == .executable && !covered.contains($0.name) }
+            let added = manifest.targets.filter { ($0.kind == .executable || implicit.contains($0.name)) && !covered.contains($0.name) }
             let names = declared.map { "\($0.name)" } + added.map { "\($0.name)" }
             return names.sorted().map { Package.Product.Name(_unchecked: $0) }
         }

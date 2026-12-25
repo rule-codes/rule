@@ -645,6 +645,28 @@
     }
 
     extension `Rule.Composition Tests`.Test.Unit {
+        @Test func `a target that states no type and holds a main file is composed as a program`() throws {
+            let root = try `Rule.Composition Tests`.Test.Integration.root()
+            defer { try? root.delete.recursive() }
+            try File.Directory(File.Path("\(root.path)/Sources/Tool")).create.recursive()
+            try File(File.Path("\(root.path)/Sources/Tool/main.swift")).write.atomic("")
+            let rainbow = Rule.Composition.Member(
+                name: "rainbow",
+                checkout: root,
+                entries: ["Package.swift", "Sources"],
+                manifest: .init(
+                    name: "rainbow",
+                    toolsVersion: .init(major: 6, minor: 4, patch: 0),
+                    targets: [.init(name: "Lens", kind: .regular), .init(name: "Tool", kind: .regular)]
+                )
+            )
+            #expect(rainbow.implicit == ["Tool"])
+            #expect(rainbow.executables == ["Tool"])
+            let addition = try Rule.Composition([rainbow]).addition(to: rainbow)
+            #expect(addition.contains(#"+ ["Tool"] as [Swift.String])"#))
+            #expect(addition.contains("!programs.contains($0.name) }"))
+        }
+
         @Test func `the layers start with the members that depend on no member, and a member follows all it depends on`() {
             let optics = `Rule.Composition Tests`.optics()
             let prisms = `Rule.Composition Tests`.prisms(depending: ["optics", "swift-syntax"])

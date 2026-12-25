@@ -14,6 +14,7 @@
             var untested: Swift.Set<Swift.String> = []
             var runs = 0
             var weights: [Rule::Rule.Composition.Weight] = []
+            var counted: Swift.Set<Swift.String> = []
             var finished = false
             var crashes: [Swift.String: Swift.String] = [:]
         }
@@ -26,7 +27,7 @@
             var build = Build()
             let rounds = Swift.max(self.rounds ?? 16, 1)
             var layered = false
-            if weighed { _ = try await weights(in: directory) }
+            if weighed { _ = await weights(in: directory, into: &build) }
             for round in 1...rounds {
                 let kept = build.kept(members)
                 guard !kept.isEmpty else { return build }
@@ -48,6 +49,7 @@
                     log: "\(logs)/resolve-\(round).log"
                 )
                 guard resolution.status == .exited(code: 0) else {
+                    if build.refuse(in: resolution.text, among: composition.members) { continue }
                     let first = Self.first(error: resolution.text)
                     for member in composition.members {
                         build.say(
@@ -70,7 +72,7 @@
                         log: "\(logs)/build-\(round).log"
                     )
                 build.runs += 1
-                if weighed { build.weigh(try await weights(in: directory)) }
+                if weighed { build.weigh(await weights(in: directory, into: &build)) }
                 print(
                     "round \(round): \(composition.members.count) packages, the build ended with \(whole.status)"
                 )
@@ -81,6 +83,7 @@
                 }
                 let failures = composition.failures(in: whole.text, root: "\(directory.path)")
                 guard !failures.isEmpty else {
+                    if build.refuse(in: whole.text, among: composition.members) { continue }
                     let reason: Swift.String =
                         if whole.status == .signaled(signal: 9) {
                             "the build was killed (round \(round)); it may have run out of memory"
@@ -177,7 +180,7 @@
                             log: "\(logs)/alone-\(name)-\(index).log"
                         )
                         build.runs += 1
-                        if weighed { build.weigh(try await weights(in: directory)) }
+                        if weighed { build.weigh(await weights(in: directory, into: &build)) }
                         guard run.status != .exited(code: 0) else { continue }
                         let failures = composition.failures(in: run.text, root: "\(directory.path)")
                         if build.crashed(first: failures) {
@@ -216,24 +219,26 @@
 
         private static func statistics(in directory: File.Directory) -> Swift.String { "\(directory.path)/statistics" }
 
-        private func weights(in directory: File.Directory) async throws(Rule::Rule.Error) -> [Rule::Rule.Composition.Weight] {
-            try await Self.blocking { () throws(Rule::Rule.Error) in
-                let folder = Self.statistics(in: directory)
-                let path = try Self.path(folder)
-                var texts: [Swift.String] = []
-                if File.System.Stat.exists(at: path) {
-                    for name in try Rule.Application.Sweep.Graph.entries(of: folder) where name.hasSuffix(".json") {
+        private func weights(in directory: File.Directory, into build: inout Build) async -> [Rule::Rule.Composition.Weight] {
+            Self.measured(in: Self.statistics(in: directory), counted: &build.counted)
+        }
+
+        static func measured(in folder: Swift.String, counted: inout Swift.Set<Swift.String>) -> [Rule::Rule.Composition.Weight] {
+            var texts: [Swift.String] = []
+            do {
+                try Self.make(folder)
+                for name in try Rule.Application.Sweep.Graph.entries(of: folder) where name.hasSuffix(".json") && !counted.contains(name) {
+                    do {
                         texts.append(try Rule::Rule.Composition.text(at: try Self.path("\(folder)/\(name)")))
-                    }
-                    do throws(File.System.Delete.Error) {
-                        try File.System.Delete.delete(at: path, contents: .deleted)
+                        counted.insert(name)
                     } catch {
-                        throw .filesystem("cannot remove \(folder): \(error)")
+                        print("the weights of \(name) are left out: \(error)")
                     }
                 }
-                try Self.make(folder)
-                return Rule::Rule.Composition.Weight.all(in: texts)
+            } catch {
+                print("the weights of this round are left out: \(error)")
             }
+            return Rule::Rule.Composition.Weight.all(in: texts)
         }
 
         private func xcode(
@@ -311,6 +316,23 @@
         ) {
             guard !verdicts.contains(where: { $0.member == member }) else { return }
             verdicts.append(.init(member: member, state: state, detail: detail))
+        }
+
+        mutating func refuse(in text: Swift.String, among members: [Rule::Rule.Composition.Member]) -> Swift.Bool {
+            var refused = false
+            for line in Rule::Rule.Composition.Log.plain(text).split(separator: "\n") {
+                guard let mark = line.firstRange(of: "error: '") else { continue }
+                let rest = line[mark.upperBound...]
+                guard let quote = rest.firstRange(of: "': ") else { continue }
+                let named = rest[..<quote.lowerBound].lowercased()
+                guard let member = members.first(where: { "\($0.name)".lowercased() == named }), !removed.contains("\(member.name)") else {
+                    continue
+                }
+                say(member.name, .notrun, "its manifest is refused: \(rest[quote.upperBound...])")
+                remove(member.name, among: members, because: "it depends on \(member.name), whose manifest is refused")
+                refused = true
+            }
+            return refused
         }
 
         mutating func crashed(first failures: [Rule::Rule.Composition.Failure]) -> Swift.Bool {

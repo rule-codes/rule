@@ -181,4 +181,36 @@
             }
         }
     }
+
+    extension Rule.Application.Compose.Test {
+        @Test
+        func `a round's weights are read once, and nothing is deleted while the build runs`() throws {
+            let folder = "/tmp/rule-compose-weights-\(Swift.Int.random(in: 0..<1_000_000))"
+            try Rule.Application.Allocations.create("\(folder)/unreadable.json")
+            try Rule.Application.Rename.write(
+                #"{"time.swift-frontend.Lens-Lens.swift.wall": 1, "time.swift-frontend.Lens-Lens.swift.user": 2}"#,
+                to: Rule.Application.Compose.path("\(folder)/first.json")
+            )
+            var counted: Swift.Set<Swift.String> = []
+            let first = Rule.Application.Compose.measured(in: folder, counted: &counted)
+            let second = Rule.Application.Compose.measured(in: folder, counted: &counted)
+            #expect(first == [.init(module: "Lens", milliseconds: 2000)])
+            #expect(second.isEmpty)
+            let left = try Rule.Application.Sweep.Graph.entries(of: folder).sorted()
+            #expect(left == ["first.json", "unreadable.json"])
+        }
+
+        @Test
+        func `a member whose manifest is refused is left out and named, and the others stay`() {
+            let members = [Self.member("alpha"), Self.member("beta", depending: ["alpha"]), Self.member("gamma")]
+            var build = Rule.Application.Compose.Build()
+            let text = "error: 'alpha': library product 'alpha (sources)' should not contain executable targets (it has 'Tool')"
+            let refused = build.refuse(in: text, among: members)
+            let again = build.refuse(in: text, among: members)
+            #expect(refused)
+            #expect(!again)
+            #expect(build.kept(members).map(\.name) == ["gamma"])
+            #expect(build.verdicts.map(\.member) == ["alpha", "beta"])
+        }
+    }
 #endif

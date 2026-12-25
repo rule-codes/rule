@@ -4,6 +4,7 @@
     import Process
     import Rule
     import Rule_Composition
+    import Rule_Sweep
     import Sweep
     import Testing
 
@@ -81,6 +82,19 @@
                     forwarded: ["coder__package_.URLBoxTests": "CoderTests.URLBoxTests"]
                 )
                 #expect(unpassed == [.init(test: "CoderTests.URLBoxTests/testInvalidValues", outcome: .failed, reason: "XCTAssertNil failed: \"a\"")])
+            }
+
+            @Test
+            func `a suite in an extension of the library's type is its repository's, in the listing, the filter and the report`() {
+                let keys: Swift.Set<Swift.String> = ["Chart_Tests", "Chart.Chart.Bar.Test"]
+                #expect(Run.key(listed: "Chart.Chart/Bar/Test/`a/b of a bar`()", among: keys) == "Chart.Chart.Bar.Test")
+                #expect(Run.key(listed: "Chart_Tests.Suite/a()", among: keys) == "Chart_Tests")
+                #expect(Run.key(of: "Chart.Chart.Bar.Test", among: keys) == "Chart.Chart.Bar.Test")
+                #expect(Run.filter(["Chart_Tests", "Chart.Chart.Bar.Test"]) == #"^(Chart_Tests\.|Chart[./]Chart[./]Bar[./]Test/)"#)
+                let report = #"<testsuite><testcase classname="Chart.Chart.Bar.Test" name="a()" time="1"></testcase><testcase classname="Chart_Tests.Suite" name="b()"></testcase></testsuite>"#
+                let read = Rule.Sweep.XUnit(reports: [report]) { Run.key(of: Swift.String($0), among: keys) }
+                #expect(read.modules["Chart.Chart.Bar.Test"]?.tests == 1)
+                #expect(read.modules["Chart_Tests"]?.tests == 1)
             }
 
             @Test

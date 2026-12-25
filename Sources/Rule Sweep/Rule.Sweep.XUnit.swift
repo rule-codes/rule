@@ -9,13 +9,16 @@
                 self.modules = modules
             }
 
-            package init(reports: [Swift.String]) {
+            package init(
+                reports: [Swift.String],
+                by key: (_ classname: Swift.Substring) -> Swift.String = { Swift.String($0.prefix { $0 != "." }) }
+            ) {
                 var modules: [Swift.String: Module] = [:]
                 for report in reports {
                     var current: Swift.String?
                     Self.elements(in: report) { element, _ in
                         if element.hasPrefix("<testcase") {
-                            let module = Self.attribute("classname", in: element).split(separator: ".").first.map(Swift.String.init) ?? ""
+                            let module = key(Self.attribute("classname", in: element))
                             var entry = modules[module] ?? .init()
                             entry.tests += 1
                             if let time = Swift.Double(Self.attribute("time", in: element)) {

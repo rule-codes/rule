@@ -226,6 +226,7 @@
             let names = members.map { Self.literal("\($0.name)") }.joined(separator: ", ")
             let omitted = member.omitted.map { Self.literal("\($0.name)") }.joined(separator: ", ")
             let executables = member.executables.map { Self.literal("\($0)") }.joined(separator: ", ")
+            let implicit = member.implicit.map { Self.literal("\($0)") }.joined(separator: ", ")
             let renamed = renamed(in: member).map { Self.literal("\($0)") }.joined(separator: ", ")
             var twins = ""
             for twin in member.twins {
@@ -275,7 +276,8 @@
                     // The executable products the root package depends on. SwiftPM gives an executable target a product
                     // of its own in a root package only, so each that has none gets one here.
                     let executables: [Swift.String] = [\(executables)]
-                    let programs = Swift.Set(package.targets.filter { $0.type == .executable }.map(\\.name))
+                    // SwiftPM also takes as a program a target that states no type and holds a main file.
+                    let programs = Swift.Set(package.targets.filter { $0.type == .executable }.map(\\.name) + [\(implicit)] as [Swift.String])
                     let declared = Swift.Set(package.products.map(\\.name))
                     for executable in executables where !declared.contains(executable) && programs.contains(executable) {
                         package.products.append(.executable(name: executable, targets: [executable]))
@@ -321,7 +323,7 @@
                             plugins: target.plugins
                         )
                     }
-                    let sources = package.targets.filter { $0.type == .regular && !tests.contains($0.name) }.map(\\.name)
+                    let sources = package.targets.filter { $0.type == .regular && !tests.contains($0.name) && !programs.contains($0.name) }.map(\\.name)
                     for target in package.targets where target.type == .macro {
                         guard let twin = twins[target.name] else { continue }
                         tests.append(twin.name)
