@@ -35,6 +35,7 @@
         static let naming: Swift.Set<Swift.String> = ["raw concept"]
         static let locking: Swift.Set<Swift.String> = ["legacy lock", "nonstandard lock"]
         static let yielding: Swift.Set<Swift.String> = ["task sleep"]
+        static let conforming: Swift.Set<Swift.String> = ["AvoidRetroactiveConformances"]
         static let overriding: Swift.Set<Swift.String> = ["unneeded_override"]
         static let spelling: Swift.Set<Swift.String> = [
             "NoVoidReturnOnFunctionSignature", "ReturnVoidInsteadOfEmptyTuple", "redundant_void_return", "syntactic_sugar", "void_return",
@@ -54,6 +55,7 @@
                 return owner.map(upstream.locks.contains) ?? false
             }
             if Self.overriding.contains(rule) { return overrides(at: position, in: upstream) }
+            if Self.conforming.contains(rule) { return conforms(at: position, in: upstream) }
             guard Self.importing.contains(rule) else {
                 if walker.declarations.contains(where: { $0.passes(at: position, in: upstream) }) { return true }
                 if Self.yielding.contains(rule) { return yields(at: position, in: upstream) }
@@ -92,6 +94,15 @@
             else { return false }
             let signature = Syntax(function.signature)
             return walker.declarations.contains { $0.parts.contains(signature) && upstream.declarations.contains($0.key) }
+        }
+
+        private func conforms(at position: AbsolutePosition, in upstream: Rule.Repository.Standing.Upstream) -> Swift.Bool {
+            guard let token = tree.token(at: position),
+                let inherited = sequence(first: Syntax(token), next: \.parent).lazy.compactMap({ $0.as(InheritedTypeSyntax.self) }).first,
+                let conformed = Rule.Source.Surface.Conformances.path(of: inherited.type),
+                let owner = Rule.Source.Surface.Conformances.owner(of: Syntax(inherited))
+            else { return false }
+            return upstream.inherits[owner]?.contains(conformed) ?? false
         }
 
         private func names(at position: AbsolutePosition, in upstream: Rule.Repository.Standing.Upstream) -> Swift.Bool {

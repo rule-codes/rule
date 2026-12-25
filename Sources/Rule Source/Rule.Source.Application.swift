@@ -1172,6 +1172,7 @@
                     let sugared = rule == "syntactic_sugar"
                     let judged =
                         own || Rule.Source.Surface.Page.overriding.contains(rule) || Rule.Source.Surface.Page.spelling.contains(rule)
+                        || Rule.Source.Surface.Page.conforming.contains(rule)
                     guard sugared || (upstream != nil && judged) else { return false }
                     guard let page = pages[relative] ?? Rule.Source.Surface.Page.read(relative, at: root) else { return false }
                     pages[relative] = page

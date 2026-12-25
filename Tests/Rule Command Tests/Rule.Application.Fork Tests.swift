@@ -22,6 +22,18 @@
             return await Fork.fallbacks(of: accepted, packages: Self.packages) { states[$0.number] ?? .unread }.map(\.standing)
         }
 
+        @Test func `the default traits of a manifest that computes them are read from its dump`() {
+            let dump = """
+                {"name": "original", "traits": [
+                  {"name": "Shrinking", "enabledTraits": []},
+                  {"name": "default", "enabledTraits": ["Shrinking"]}
+                ]}
+                """
+            #expect(Rule.Application.Fork.defaults(dumped: dump) == ["Shrinking"])
+            #expect(Rule.Application.Fork.defaults(dumped: #"{"name": "original", "traits": [{"name": "Shrinking", "enabledTraits": []}]}"#) == nil)
+            #expect(Rule.Application.Fork.defaults(dumped: "error: no manifest") == nil)
+        }
+
         @Test func `a fallback names an open issue of a package by its short form, its address or a link`() async {
             for text in [
                 "rule-codes/box#7.", "https://github.com/rule-codes/box/issues/7", "[rule-codes/box#7](https://github.com/rule-codes/box/issues/7)",

@@ -40,7 +40,7 @@
             return node.asProtocol((any NamedDeclSyntax).self)?.name.text
         }
 
-        private static func path(of type: TypeSyntax) -> Swift.String? {
+        static func path(of type: TypeSyntax) -> Swift.String? {
             if let attributed = type.as(AttributedTypeSyntax.self) { return path(of: attributed.baseType) }
             if let identifier = type.as(IdentifierTypeSyntax.self) { return identifier.name.text }
             guard let member = type.as(MemberTypeSyntax.self), let base = path(of: member.baseType) else { return nil }

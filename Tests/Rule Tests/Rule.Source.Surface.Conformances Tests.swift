@@ -18,6 +18,8 @@
 
                     class AnySubscriberBase: Subscriber {}
 
+                    extension Date: @retroactive ExpressibleByStringLiteral {}
+
                     public struct DependencyValues {}
 
                     extension DependencyValues {
@@ -71,6 +73,15 @@
                 }
                 """
             #expect(Self.passes("untyped throws", at: "throws", in: text))
+        }
+
+        @Test func `a retroactive conformance passes only where the upstream declares it`() {
+            let upstreams = "extension Date: @retroactive ExpressibleByStringLiteral {}"
+            let another = "extension Date: @retroactive ExpressibleByIntegerLiteral {}"
+            let elsewhere = "extension URL: @retroactive ExpressibleByStringLiteral {}"
+            #expect(Self.passes("AvoidRetroactiveConformances", at: "@retroactive", in: upstreams))
+            #expect(!Self.passes("AvoidRetroactiveConformances", at: "@retroactive", in: another))
+            #expect(!Self.passes("AvoidRetroactiveConformances", at: "@retroactive", in: elsewhere))
         }
 
         @Test func `untyped throws of the fork's own code is found`() {

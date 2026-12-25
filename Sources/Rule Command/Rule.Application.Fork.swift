@@ -5,6 +5,9 @@
     import Git
     import Git_Client
     import JSON
+    import Package_Manager
+    import Package_Manager_Model
+    import Process
     package import Rule
     import Rule_Composition
     import Rule_Fork
@@ -318,10 +321,33 @@
             guard let manifest = Rule.CI.Command.text(atPath: "\(directory)/Package.swift") else {
                 return (standing, "rule codes lint: \(upstream) \(matches) has no readable Package.swift")
             }
-            guard let defaults = Manifest.defaults(in: manifest) else {
+            guard let defaults = Manifest.defaults(in: manifest) ?? computed(at: directory) else {
                 return (standing, "rule codes lint: \(upstream) \(matches) states no one list of default traits")
             }
             return (standing.with(defaults: defaults), nil)
+        }
+
+        private static func computed(at directory: Swift.String) -> Swift.Set<Swift.String>? {
+            let output: Process.Output
+            do throws(Process.Error) {
+                output = try Process.Spawn.run(
+                    .init(
+                        executable: Package.Manager.launcher,
+                        arguments: ["swift", "package", "--package-path", directory, "dump-package"],
+                        stdout: .pipe,
+                        stderr: .null
+                    )
+                )
+            } catch {
+                return nil
+            }
+            return defaults(dumped: Swift.String(decoding: output.stdout ?? [], as: Swift.UTF8.self))
+        }
+
+        static func defaults(dumped: Swift.String) -> Swift.Set<Swift.String>? {
+            let traits = Rule.Application.Sweep.Start.parsed(dumped)?["traits"].array
+            guard let declared = traits?.first(where: { Swift.String($0["name"]) == "default" }) else { return nil }
+            return declared["enabledTraits"].array.map { Swift.Set($0.compactMap { Swift.String($0) }) }
         }
 
         private static func surface(
