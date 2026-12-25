@@ -158,5 +158,21 @@
             let source = "public var payload: Foundation.Data"
             #expect(Self.findings(in: source, file: "Sources/SQLite Cloud/Sync.swift").count == 1)
         }
+
+        @Test(arguments: [
+            "Sources/Keychain Local Authentication/Requirement.swift",
+            "Sources/Apple CloudKit Sync/Sync.Value.swift",
+        ])
+        func `a target that names a framework after its owner is platform glue`(file: String) {
+            #expect(Self.findings(in: "public var count: NSNumber", file: file).isEmpty)
+        }
+
+        @Test(arguments: [
+            "Sources/Network Cache/Cache.swift",
+            "Sources/Keychain Local/Requirement.swift",
+        ])
+        func `a framework that leads the name or is only half named makes no platform glue`(file: String) {
+            #expect(Self.findings(in: "public var count: NSNumber", file: file).count == 1)
+        }
     }
 #endif

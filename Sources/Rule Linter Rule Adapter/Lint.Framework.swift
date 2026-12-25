@@ -59,8 +59,9 @@
             guard let target = Lint.Framework.target(of: path) else { return false }
             if apple.contains(target) { return true }
             let words = target.split(separator: " ").map(Swift::String.init)
-            guard words.count > 1, let adapter = words.last else { return false }
-            return apple.contains(adapter)
+            return words.indices.dropFirst().contains { start in
+                (start..<words.endIndex).contains { end in apple.contains(words[start...end].joined()) }
+            }
         }
 
         package static func target(of path: Path::Path) -> Swift::String? {
