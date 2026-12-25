@@ -1,4 +1,5 @@
 #if Command
+    internal import File_System
     internal import Rule
     import Tagged
     import struct Swift.String
@@ -12,7 +13,7 @@
     }
 
     extension Rule.CI.Validation.Corpus.Expectation {
-        var directory: String { rawValue }
+        var directory: File.Path.Component { File.Path.Component(unchecked: rawValue) }
     }
 
     extension Rule.CI.Validation.Corpus.Expectation {

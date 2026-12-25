@@ -9,7 +9,9 @@
 
     extension Rule.Repository.Policy.Symlink {
         public static func findings(at root: Swift.String) throws(Error) -> [Finding] {
-            guard let initial = Rule.Repository.Policy.names(at: root) else {
+            let top: File.Directory
+            do { top = try File.Directory(validating: root) } catch { throw .unreadableRoot(root) }
+            guard let initial = Rule.Repository.Policy.names(at: top) else {
                 throw .unreadableRoot(root)
             }
 
@@ -22,7 +24,7 @@
                 let stat = File(filePath).stat
                 guard stat.isSymlink else {
                     if stat.isDirectory {
-                        guard let children = Rule.Repository.Policy.names(at: absolute) else {
+                        guard let children = Rule.Repository.Policy.names(at: File.Directory(filePath)) else {
                             throw .unreadablePath(path)
                         }
                         pending.append(contentsOf: children.map { path + "/" + $0 })

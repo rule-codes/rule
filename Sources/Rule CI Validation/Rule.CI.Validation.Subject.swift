@@ -1,4 +1,5 @@
 #if Command
+    import File_System
     import Product_Macro
     package import Rule
 
@@ -20,8 +21,10 @@
 
         package func text(at relative: String) throws(Rule.CI.Validation.Defect) -> String? {
             let path = path(relative)
-            guard Rule::Rule.CI.Validation.exists(path) else { return nil }
-            guard let text = Rule::Rule.CI.Validation.text(at: path) else {
+            let file: File.Path
+            do { file = try File.Path(path) } catch { return nil }
+            guard File.System.Stat.exists(at: file) else { return nil }
+            guard let text = Rule::Rule.CI.Validation.text(at: file) else {
                 throw Rule.CI.Validation.Defect.unreadableFile(path: path)
             }
             return text
