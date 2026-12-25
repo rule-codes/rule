@@ -99,7 +99,7 @@
             if token {
                 let listed = await Rule.Application.Sweep.Claim.gh(["api", "repos/\(row.repository)/issues?state=all&per_page=100"])
                 guard listed.code == 0 else {
-                    throw .process("cannot read the issues of \(row.repository), whose upstream has \(row.latest); are issues switched on there?")
+                    throw .process("cannot read the issues of \(row.repository), whose upstream has \(row.latest); are issues switched on there?\(Self.refusal(listed.out))")
                 }
                 known = Rule.Application.Sweep.Start.parsed(listed.out)
             }
@@ -122,7 +122,7 @@
                 let opened = await Rule.Application.Sweep.Claim.gh([
                     "api", "repos/\(row.repository)/issues", "-f", "title=\(title)", "-F", "body=@\(file)",
                 ])
-                guard opened.code == 0 else { throw .process("cannot open the issue for \(release.tag) on \(row.repository)") }
+                guard opened.code == 0 else { throw .process("cannot open the issue for \(release.tag) on \(row.repository)\(Self.refusal(opened.out))") }
                 print("opened \(Swift.String(Rule.Application.Sweep.Start.parsed(opened.out)?["html_url"] ?? .null))")
             }
         }
@@ -214,6 +214,11 @@
                 text += "- \(Swift.String(gap["kind"])) `\(Swift.String(gap["module"])).\(Swift.String(gap["symbol"]))`\(spi): \(Swift.String(gap["upstreamDeclaration"]))\n"
             }
             return text
+        }
+
+        static func refusal(_ answer: Swift.String) -> Swift.String {
+            guard let message = Rule.Application.Sweep.Start.parsed(answer)?["message"] else { return "" }
+            return "; GitHub answered: \(Swift.String(message))"
         }
 
         static func known(_ issues: JSON?, latest: Swift.String) -> Swift.Bool {

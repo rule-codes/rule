@@ -85,6 +85,13 @@
             }
 
             @Test
+            func `a refused issue says what GitHub answered`() {
+                let refused = Rule.Application.Fork.Issues.refusal(#"{"message":"Issues has been disabled in this repository.","status":"410"}"#)
+                #expect(refused == "; GitHub answered: Issues has been disabled in this repository.")
+                #expect(Rule.Application.Fork.Issues.refusal("").isEmpty)
+            }
+
+            @Test
             func `an issue whose title names the tag is the issue of that tag`() throws {
                 let issues = try JSON.parse(#"[{"title":"Upstream 1.1.0 declares 2 public or SPI declarations the fork lacks"}]"#)
                 #expect(Rule.Application.Fork.Issues.known(issues, latest: "1.1.0"))
