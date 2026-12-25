@@ -67,6 +67,13 @@
     }
 
     extension Rule.Source.Surface.Page {
+        package func namesakes(line: Swift.Int, column: Swift.Int) -> Swift.Bool {
+            guard line > 0, column > 0, let token = tree.token(at: converter.position(ofLine: line, column: column)) else { return false }
+            let ancestors = sequence(first: Syntax(token), next: \.parent)
+            guard let module = ancestors.lazy.compactMap({ $0.as(IdentifierTypeSyntax.self) }).first?.moduleSelector else { return false }
+            return module.moduleName.text != "Swift"
+        }
+
         private func yields(at position: AbsolutePosition, in upstream: Rule.Repository.Standing.Upstream) -> Swift.Bool {
             guard let token = tree.token(at: position) else { return false }
             let ancestors = sequence(first: Syntax(token), next: \.parent)

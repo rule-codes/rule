@@ -1159,25 +1159,25 @@
             _ measurements: [Rule.Source.Measurement],
             root: Swift.String
         ) -> [Rule.Source.Measurement] {
-            guard let upstream else { return measurements }
             var pages: [Swift.String: Rule.Source.Surface.Page] = [:]
             return measurements.map { measurement in
                 let own = measurement.engine.token == "swift-linter"
                 return measurement.suppressing { finding in
                     let rule = measurement.engine.token == "swift-format" ? finding.diagnostic.identifier : finding.rule.token
-                    guard own || Rule.Source.Surface.Page.overriding.contains(rule) || Rule.Source.Surface.Page.spelling.contains(rule)
-                    else { return false }
+                    let sugared = rule == "syntactic_sugar"
+                    let judged =
+                        own || Rule.Source.Surface.Page.overriding.contains(rule) || Rule.Source.Surface.Page.spelling.contains(rule)
+                    guard sugared || (upstream != nil && judged) else { return false }
                     let location = finding.diagnostic.location
                     let path = location.file.path?.string ?? location.file.id
                     let relative = path.hasPrefix(root) ? Swift.String(path.dropFirst(root.count)) : path
                     guard let page = pages[relative] ?? Rule.Source.Surface.Page.read(relative, at: root) else { return false }
                     pages[relative] = page
-                    return page.passes(
-                        rule: rule,
-                        line: Swift.Int(location.line.underlying),
-                        column: Swift.Int(clamping: location.column.underlying),
-                        in: upstream
-                    )
+                    let line = Swift.Int(location.line.underlying)
+                    let column = Swift.Int(clamping: location.column.underlying)
+                    if sugared, page.namesakes(line: line, column: column) { return true }
+                    guard let upstream, judged else { return false }
+                    return page.passes(rule: rule, line: line, column: column, in: upstream)
                 }
             }
         }

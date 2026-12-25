@@ -495,5 +495,17 @@
             let passed = Rule.Source.Application(standing: standing).passing([measurement], root: "/fixture/")
             #expect(passed.flatMap(\.suppressions).isEmpty)
         }
+
+        @Test func `a shorthand that would name another type is recognised`() {
+            let text = """
+                let other = MemoryLayout<Array::Array<Int>>.stride
+                let library = MemoryLayout<Swift::Array<Int>>.stride
+                let plain: Array<Int> = []
+                """
+            let page = Rule.Source.Surface.Page(path: "Tests/Fixture Tests/Fixture Tests.swift", text: text)
+            #expect(page.namesakes(line: 1, column: 26))
+            #expect(!page.namesakes(line: 2, column: 28))
+            #expect(!page.namesakes(line: 3, column: 12))
+        }
     }
 #endif
