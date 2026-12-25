@@ -12,6 +12,7 @@
                 .`empty source file`,
                 .`extension file naming`,
                 .forwarder,
+                .`frozen caseless enum`,
                 .`hoisted protocol alias`,
                 .`minimal type body`,
                 .`protocol sentinel under generic front door`,

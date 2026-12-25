@@ -108,6 +108,7 @@
                 .enable(.`contract home`),
                 .enable(.`comment in source`),
                 .enable(.`empty source file`),
+                .enable(.`frozen caseless enum`),
                 .enable(.`unsafe pointer in public signature`),
                 .enable(.`raw html tag element`),
                 .enable(.`fatal error outside tests`),

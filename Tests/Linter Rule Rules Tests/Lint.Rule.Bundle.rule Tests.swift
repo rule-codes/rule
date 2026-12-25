@@ -76,6 +76,7 @@
         "contract home",
         "comment in source",
         "empty source file",
+        "frozen caseless enum",
         "unsafe pointer in public signature",
         "fatal error outside tests",
         "task sleep",

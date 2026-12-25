@@ -3,6 +3,7 @@
     internal import File_System
     public import Lint
     public import Lint_Place
+    internal import Lint_Rule_Scope
     internal import Lint_Rule_Structure
     internal import Rule
     internal import Rule_Definitions
@@ -188,6 +189,31 @@
                         ["refusal": "\(refusal)"]
                     )
                 ]
+            }
+        }
+    }
+
+    extension Lint.Rule {
+
+        public static let `frozen caseless enum` = Lint.Rule(.`frozen caseless enum`) { source in
+            Lint.Syntax.collect(EnumDeclSyntax.self, in: source.tree)
+                .filter { !structureHasCase($0.memberBlock.members) }
+                .compactMap { declaration in
+                    declaration.attributes
+                        .compactMap { $0.as(AttributeSyntax.self) }
+                        .first { $0.attributeName.trimmedDescription == "frozen" }
+                }
+                .map { Lint.Rule.Site($0.atSign) }
+        }
+    }
+
+    private func structureHasCase(_ members: MemberBlockItemListSyntax) -> Swift::Bool {
+        members.contains { member in
+            if member.decl.is(EnumCaseDeclSyntax.self) { return true }
+            guard let condition = member.decl.as(IfConfigDeclSyntax.self) else { return false }
+            return condition.clauses.contains { clause in
+                guard case .decls(let nested) = clause.elements else { return false }
+                return structureHasCase(nested)
             }
         }
     }
