@@ -13,7 +13,7 @@
         package var said: Swift.String {
             switch self {
             case .benchmarks: "the original's own benchmarks"
-            case .package: "the fork's package of benchmarks"
+            case .package: "the fork's own load"
             case .tests: "the original's tests, a weak load"
             }
         }

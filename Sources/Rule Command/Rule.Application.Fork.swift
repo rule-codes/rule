@@ -16,6 +16,7 @@
         package enum Fork: Sendable, Command::Command.`Protocol` {
             case closure(Closure)
             case eval(Eval)
+            case input(Input)
             case oracle(Oracle)
             case own(Own)
             case surface(Surface)
@@ -50,6 +51,12 @@
                         help: .init(abstract: "Build and run the upstream's tests against the fork, and write each gap."),
                         initial: { .init() },
                         map: Self.oracle
+                    )
+                    Command::Command.Subcommand.Case(
+                        "input",
+                        help: .init(abstract: "Give the fork and its original the same input from a seed, and compare what comes out."),
+                        initial: { .init() },
+                        map: Self.input
                     )
                     Command::Command.Subcommand.Case(
                         "own",
@@ -98,6 +105,10 @@
             case .oracle(var command):
                 try await command.run()
                 self = .oracle(command)
+
+            case .input(var command):
+                try await command.run()
+                self = .input(command)
 
             case .own(var command):
                 try await command.run()

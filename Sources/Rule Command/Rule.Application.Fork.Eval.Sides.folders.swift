@@ -24,6 +24,7 @@
         }
 
         func package(_ counter: Counter, reached: Reached) async throws(Rule::Rule.Error) -> Found {
+            if Rule.CI.Command.text(atPath: "\(fork)/Benchmarks/Package.swift") == nil { return try await input(counter) }
             guard Rule.CI.Command.text(atPath: "\(original)/Benchmarks/Package.swift") == nil,
                 Rule.CI.Command.text(atPath: "\(fork)/Benchmarks/Package.swift") != nil
             else { return Found() }

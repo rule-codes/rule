@@ -1,0 +1,85 @@
+#if Command && !os(Windows)
+    import Rule
+    import Rule_Composition
+    import Rule_Fork
+    import Testing
+
+    @testable import Rule_Command
+
+    @Suite struct `Rule.Application.Fork.Input Tests` {
+        typealias Input = Rule.Application.Fork.Input
+        typealias Side = Rule.Application.Fork.Input.Side
+
+        static let main = """
+            import Box
+
+            Same(
+                make: { random in random.number(0...99) },
+                show: { "\\($0)" },
+                causes: [("a multiple of ten", { $0 % 10 == 0 ? $0 + 1 : $0 })],
+                operations: [("double", { "\\(double($0))" }), ("half", { try half($0) })]
+            ).run()
+            """
+
+        static func box(_ double: Swift.String, _ half: Swift.String) -> Swift.String {
+            """
+            public struct Odd: Error {}
+            public func double(_ number: Int) -> Int { \(double) }
+            public func half(_ number: Int) throws -> String { \(half) }
+            """
+        }
+
+        static func sides(_ work: Swift.String, original: Swift.String, fork: Swift.String) async throws -> (original: Side, fork: Side) {
+            try Rule.Application.Compose.make("\(work)/folder")
+            try Rule.Application.Compose.write(Self.main, at: "\(work)/folder/main.swift")
+            var built: [Side] = []
+            for (name, source) in [("original", original), ("fork", fork)] {
+                let package = "\(work)/\(name)/Box"
+                try Rule.Application.Compose.make("\(package)/Sources/Box")
+                try Rule.Application.Compose.write(source, at: "\(package)/Sources/Box/Box.swift")
+                try Rule.Application.Compose.write(
+                    """
+                    // swift-tools-version: 5.9
+                    import PackageDescription
+                    let package = Package(name: "Box", products: [.library(name: "Box", targets: ["Box"])], targets: [.target(name: "Box")])
+                    """,
+                    at: "\(package)/Package.swift"
+                )
+                try await Side.lay(package, with: "\(work)/folder", into: "\(work)/\(name)/same")
+                built.append(try await Side(built: "\(work)/\(name)/same", seed: 1, until: Swift.ContinuousClock.now.advanced(by: .seconds(600))))
+            }
+            return (built[0], built[1])
+        }
+
+        @Test func `a difference is known by its cause, a fault beside it is a gap, and a trap is an answer`() async throws {
+            let work = try Rule.Application.Fork.work("", tool: "input-test", for: "a/Box")
+            defer { Rule.Application.Sweep.remove(work) }
+            let sides = try await Self.sides(
+                work,
+                original: Self.box("number * 2", "if number % 2 == 1 { throw Odd() }; return String(number / 2)"),
+                fork: Self.box(
+                    "number % 10 == 0 ? 0 : number == 33 ? 67 : number * 2",
+                    "if number % 2 == 1 { throw Odd() }; precondition(number != 44); return String(number / 2)"
+                )
+            )
+            let gaps = try await Input.gaps(sides, from: 0, count: 400)
+            #expect(gaps.first?.cause == "a multiple of ten")
+            let others = gaps.dropFirst()
+            #expect(!others.contains { !$0.cause.isEmpty })
+            let doubled = others.filter { $0.message.hasSuffix("the input: 33") }
+            let halved = others.filter { $0.message.hasSuffix("the input: 44") }
+            #expect(!doubled.isEmpty && !halved.isEmpty && doubled.count + halved.count == others.count)
+            #expect(!doubled.contains { !$0.message.contains("double: the original gives 66; the fork gives 67") })
+            #expect(!halved.contains { !$0.message.contains("half: the original gives 22; the fork ends") })
+            let again = try await Input.gaps(sides, from: 0, count: 400)
+            #expect(again == gaps)
+        }
+
+        @Test func `two answers are shown from shortly before their first difference`() {
+            let lead = Swift.String(repeating: "a", count: 100)
+            let shown = Input.differing(lead + "b", lead + "c")
+            #expect(shown.0 == "…" + Swift.String(repeating: "a", count: 60) + "b")
+            #expect(shown.1.hasSuffix("ac"))
+        }
+    }
+#endif

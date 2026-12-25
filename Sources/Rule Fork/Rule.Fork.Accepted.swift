@@ -71,6 +71,18 @@
         }
 
         package func review(
+            _ gaps: [Rule.Fork.Input.Gap],
+            on platform: Rule.Fork.Difference.Platform = .current
+        ) -> Rule.Fork.Review<Rule.Fork.Input.Gap> {
+            Rule.Fork.Review(
+                gaps: gaps,
+                differences: differences.filter { $0.kind == .input && $0.holds(on: platform) },
+                kind: { _ in .input },
+                subjects: { $0.cause.isEmpty ? [] : [$0.cause] }
+            )
+        }
+
+        package func review(
             _ gaps: [Rule.Fork.Surface.Gap],
             on platform: Rule.Fork.Difference.Platform = .current
         ) -> Rule.Fork.Review<Rule.Fork.Surface.Gap> {

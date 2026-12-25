@@ -1,0 +1,164 @@
+#if Command
+    internal import Rule
+
+    extension Rule.Fork.Input {
+        package enum Program {}
+    }
+
+    extension Rule.Fork.Input.Program {
+        package static let name = "Same"
+
+        package static let support = "Rule.Same.swift"
+
+        package static func manifest(of package: Swift.String, named identity: Swift.String, products: [Swift.String]) -> Swift.String {
+            let taken = products.map { ".product(name: \($0.debugDescription), package: \(identity.debugDescription))" }.joined(separator: ", ")
+            return """
+                // swift-tools-version: 5.9
+
+                import PackageDescription
+
+                let package = Package(
+                    name: "same",
+                    platforms: [.macOS("27.0")],
+                    dependencies: [.package(path: \(package.debugDescription))],
+                    targets: [.executableTarget(name: "\(name)", dependencies: [\(taken)], path: "Sources")]
+                )
+
+                """
+        }
+
+        package static func names(_ kind: Swift.String, in output: Swift.String) -> [Swift.String] {
+            output.split(separator: "\n").filter { $0.hasPrefix("\(kind)\t") }.map { Swift.String($0.dropFirst(kind.count + 1)) }
+        }
+
+        package static let source = #"""
+            import Dispatch
+            import Foundation
+
+            struct Random: RandomNumberGenerator {
+                var state: UInt64
+
+                init(seed: UInt64) { state = seed }
+
+                mutating func next() -> UInt64 {
+                    state &+= 0x9E37_79B9_7F4A_7C15
+                    var mixed = state
+                    mixed = (mixed ^ (mixed >> 30)) &* 0xBF58_476D_1CE4_E5B9
+                    mixed = (mixed ^ (mixed >> 27)) &* 0x94D0_49BB_1331_11EB
+                    return mixed ^ (mixed >> 31)
+                }
+
+                mutating func number(_ range: ClosedRange<Int>) -> Int {
+                    range.lowerBound + Int(next() % UInt64(range.upperBound - range.lowerBound + 1))
+                }
+
+                mutating func chance(_ percent: Int) -> Bool { number(1...100) <= percent }
+
+                mutating func pick<Choices: RandomAccessCollection>(_ choices: Choices) -> Choices.Element {
+                    choices[choices.index(choices.startIndex, offsetBy: number(0...(choices.count - 1)))]
+                }
+            }
+
+            struct Refusal: Error {
+                let given: [String]
+                let error: any Error
+            }
+
+            struct Same<Input> {
+                let make: (inout Random) -> Input
+                let show: (Input) -> String
+                var causes: [(name: String, without: (Input) -> Input)] = []
+                let operations: [(name: String, run: (Input) throws -> String)]
+
+                func input(_ number: Int, seed: UInt64) -> Input {
+                    var random = Random(seed: seed &* 0x2545_F491_4F6C_DD1D &+ UInt64(number))
+                    random = Random(seed: random.next())
+                    return make(&random)
+                }
+
+                func run(_ arguments: [String] = CommandLine.arguments) {
+                    func value(_ name: String) -> String? {
+                        arguments.firstIndex(of: "--\(name)").flatMap { $0 + 1 < arguments.count ? arguments[$0 + 1] : nil }
+                    }
+                    func number(_ name: String) -> Int { value(name).flatMap { Int($0) } ?? 0 }
+                    let seed = value("seed").flatMap { UInt64($0) } ?? 1
+                    if arguments.contains("--names") {
+                        for operation in operations { print("operation\t\(operation.name)") }
+                        for cause in causes { print("cause\t\(cause.name)") }
+                    } else if let operation = value("measure") {
+                        let inputs = (value("cases") ?? "").split(separator: ",").compactMap { Int($0) }.map { input($0, seed: seed) }
+                        guard let measured = operations.first(where: { $0.name == operation }) else { return }
+                        for input in inputs { _ = try? measured.run(input) }
+                    } else {
+                        let first = number("from")
+                        var numbers = (first..<(first + number("count"))).map { (number: $0, without: [Int]()) }
+                        for part in (value("cases") ?? "").split(separator: ",") {
+                            let words = part.split(separator: ":").map { $0.split(separator: ".").compactMap { Int($0) } }
+                            numbers.append((words[0][0], words.count > 1 ? words[1] : []))
+                        }
+                        answer(numbers, skipping: number("skip"), seed: seed, showing: arguments.contains("--show"))
+                    }
+                }
+
+                private func answer(_ numbers: [(number: Int, without: [Int])], skipping: Int, seed: UInt64, showing: Bool) {
+                    var skipped = skipping
+                    for (number, without) in numbers {
+                        var input = input(number, seed: seed)
+                        for index in without { input = causes[index].without(input) }
+                        if showing { say("\(number)\tinput\t\(Self.escaped(show(input)))\t") }
+                        for operation in operations.dropFirst(skipped) {
+                            alarm(20)
+                            let written = showing ? Self.escaped : Self.hashed
+                            do {
+                                say("\(number)\tgives\t\(written(try operation.run(input)))\t")
+                            } catch let refusal as Refusal {
+                                say("\(number)\trefuses\t\(refusal.given.map(written).joined(separator: " | "))\t\(written("\(refusal.error)"))")
+                            } catch {
+                                say("\(number)\trefuses\t\t\(written("\(error)"))")
+                            }
+                        }
+                        skipped = 0
+                    }
+                    say("end")
+                }
+
+                private func say(_ line: String) {
+                    print(line)
+                    fflush(nil)
+                }
+
+                private static func hashed(_ text: String) -> String {
+                    String(text.utf8.reduce(0xCBF2_9CE4_8422_2325 as UInt64) { ($0 ^ UInt64($1)) &* 0x100_0000_01B3 }, radix: 16)
+                }
+
+                private static func escaped(_ text: String) -> String {
+                    var escaped = ""
+                    for scalar in text.unicodeScalars {
+                        switch scalar.value {
+                        case 0x5C: escaped += "\\\\"
+                        case 0x0A: escaped += "\\n"
+                        case 0x09: escaped += "\\t"
+                        case 0..<0x20, 0x7F...0xA0, 0x2028, 0x2029, 0xFEFF: escaped += "\\u{\(String(scalar.value, radix: 16))}"
+                        default: escaped.unicodeScalars.append(scalar)
+                        }
+                    }
+                    return escaped
+                }
+            }
+
+            private final class Box<Value>: @unchecked Sendable {
+                var value: Result<Value, any Error>?
+            }
+
+            func waited<Value>(_ work: @escaping @Sendable () async throws -> Value) throws -> Value {
+                let (box, done) = (Box<Value>(), DispatchSemaphore(value: 0))
+                Task.detached {
+                    do { box.value = .success(try await work()) } catch { box.value = .failure(error) }
+                    done.signal()
+                }
+                done.wait()
+                return try box.value!.get()
+            }
+            """#
+    }
+#endif

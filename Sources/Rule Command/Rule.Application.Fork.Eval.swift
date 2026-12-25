@@ -34,7 +34,8 @@
                     load is the first of these that gives a measure on both sides: the original's own benchmark \
                     targets, on package-benchmark, on swift-collections-benchmark or plain executables; a package \
                     of benchmarks that the fork holds in the folder Benchmarks and the original does not, which \
-                    names the fork by .package(path: "../"); the original's test suites, which is a weak load. Each \
+                    names the fork by .package(path: "../"), or else the program of `rule codes fork input`, each \
+                    operation by itself over the first inputs that both sides answer alike; the original's test suites, which is a weak load. Each \
                     benchmark or suite is a process of its own, so its counts are its own; what a process costs \
                     that runs nothing is taken off. Measured are the allocations, the instructions, and the CPU \
                     and wall time. The instructions are counted by the system where it can, else on Linux by \
