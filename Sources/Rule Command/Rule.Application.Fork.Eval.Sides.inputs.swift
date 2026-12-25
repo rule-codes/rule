@@ -21,8 +21,8 @@
             guard !alike.isEmpty else { throw .process("the two sides answer no input alike") }
             let cases = ["--cases", alike.map(Swift.String.init).joined(separator: ",")]
             let floors = (
-                before: try await Self.measured("", of: before, "original", cases, .init(), counter).get(),
-                after: try await Self.measured("", of: after, "fork", cases, .init(), counter).get()
+                before: try await Self.measured("", of: before, "original", cases, nil, counter).get(),
+                after: try await Self.measured("", of: after, "fork", cases, nil, counter).get()
             )
             var outcomes: [(suite: Swift.String, before: Found.Outcome, after: Found.Outcome)] = []
             for operation in after.operations {
@@ -44,12 +44,13 @@
             of side: Side,
             _ name: Swift.String,
             _ cases: [Swift.String],
-            _ floor: Rule::Rule.Fork.Eval.Amounts,
+            _ floor: Rule::Rule.Fork.Eval.Amounts?,
             _ counter: Counter
         ) async -> Found.Outcome {
             do throws(Rule::Rule.Error) {
                 let program = [side.program, "--seed", "\(side.seed)", "--measure", operation] + cases
-                return .success(try await counter.count(program, as: "\(name) input \(operation)").less(floor))
+                let counted = try await counter.count(program, as: "\(name) input \(operation)")
+                return .success(floor.map { counted.less($0) } ?? counted)
             } catch {
                 return .failure(error)
             }
