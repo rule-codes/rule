@@ -36,15 +36,16 @@
                 try Rule.Application.Sweep.Form.apply(to: "\(directory)/\(name)")
             }
             let repositories = members.map { "\(heads[$0]?.owner ?? Rule.organization)/\($0)" }
-            try Rule.Application.Compose.make("\(root)/.swiftpm/configuration")
-            try Rule.Application.Compose.write(
-                Rule.Application.Sweep.Package.Run.mirrors(repositories, in: directory).serialize() + "\n",
-                at: "\(root)/\(Self.file)"
-            )
+            let mirrors = Rule.Application.Sweep.Package.Run.mirrors(repositories, in: directory).serialize() + "\n"
+            let nested = File.System.Stat.exists(at: try Rule.Application.Compose.path("\(root)/Tests/Package.swift"))
+            for package in nested ? [root, "\(root)/Tests"] : [root] {
+                try Rule.Application.Compose.make("\(package)/.swiftpm/configuration")
+                try Rule.Application.Compose.write(mirrors, at: "\(package)/\(Self.file)")
+            }
         }
 
         func unpin(_ root: Swift.String) {
-            Rule.Application.Sweep.remove("\(root)/\(Self.file)")
+            for package in [root, "\(root)/Tests"] { Rule.Application.Sweep.remove("\(package)/\(Self.file)") }
         }
 
         static func mismatch(

@@ -27,6 +27,7 @@
             package var container: Swift.String = ""
             package var tests: Swift.String = ""
             package var seccomp: Swift.String = ""
+            package var image: Swift.String = ""
         }
     }
 
@@ -38,14 +39,16 @@
                 discussion: """
                     The work directory holds checks.json ({"shards": [[names]]}, which `rule codes sweep choose \
                     --checks` writes) and heads.json (rule-codes/Issues#134). Each repository of the shard is fetched \
-                    into <work>/reportfleet, and four commands run in it, each for at most 30 minutes: census \
+                    into <work>/reportfleet, its dependencies are taken at their commits of heads.json (fetched into \
+                    <work>/reportpinned and given to SwiftPM as mirrors), and four commands run in it, each for at most 30 minutes: census \
                     interface with --census, rule codes readme --check --json against the interface census just read \
                     (against the record rule.codes holds where it could not be read), rule codes coverage --json and \
                     rule codes conformances --json, the last two with one build directory for the shard at \
                     <work>/reportbuild. It writes one line for each repository to \
                     <work>/interface-<shard>.jsonl, <work>/readme-<shard>.jsonl, <work>/coverage-<shard>.jsonl and \
                     <work>/conformances-<shard>.jsonl, \
-                    in the shape census record reads, and each command's output to <work>/reportlogs. With --census and \
+                    in the shape census record reads, each with the key of what it was measured on (none without a \
+                    graph.json that names the repository), and each command's output to <work>/reportlogs. With --census and \
                     --run, it also writes what census post sends: the interface to <work>/reports/interface/<name>.json \
                     and, with census report, the coverage and conformance records to <work>/reports/coverage and \
                     <work>/reports/conformances. A repository with a version tag census does not hold yet, by the readiness on \
@@ -90,6 +93,12 @@
                     help: .init(abstract: "With --container, the seccomp profile of the container (default: Docker's).")
                 )
                 Command::Command.Option(
+                    \.image,
+                    name: .long(.literal("image")),
+                    placeholder: "name",
+                    help: .init(abstract: "The image or machine the shard runs on, for the key of each line (default: with --container, its image by digest).")
+                )
+                Command::Command.Option(
                     \.tests,
                     name: .long(.literal("tests")),
                     placeholder: "names",
@@ -104,7 +113,6 @@
                 image: container,
                 seccomp: seccomp,
                 packages: Rule.Application.Sweep.Container.reports,
-                naming: false,
                 environment: environment
             )
         }
@@ -160,14 +168,14 @@
             let tags = census.isEmpty || run.isEmpty ? [:] : await Self.held()
             let started = Swift.ContinuousClock.now
             let end = started.advanced(by: .seconds(deadline))
+            let version = try await Rule.Application.Sweep.step(["swift", "--version"], until: end)
+            let measuring = Rule.Application.Sweep.Measuring(graph: pinned.graph, version: version.out + version.err, machine: image)
             for name in names {
                 let head = heads[name] ?? .init(sha: "")
                 let commit = try head.commit(of: name)
-                var lines: (interface: Sweep::Sweep.Check, readme: Sweep::Sweep.Readme, coverage: Sweep::Sweep.Check, conformances: Sweep::Sweep.Check)
+                let lines: Lines
                 if Swift.ContinuousClock.now >= end {
-                    let detail = "the shard's time ran out before this repository"
-                    let line = Rule::Rule.Sweep.Reports.notrun(name: name, owner: head.owner, sha: commit, detail: detail)
-                    lines = (line, Rule::Rule.Sweep.Checks.notrun(name: name, owner: head.owner, sha: commit, detail: detail).readme, line, line)
+                    lines = Self.notrun(name, owner: head.owner, sha: commit, detail: Rule.Application.Sweep.Checks.late, measuring: measuring)
                 } else {
                     lines = try await measure(
                         name,
@@ -177,6 +185,7 @@
                         census: census,
                         fleet: fleet,
                         pinned: pinned,
+                        measuring: measuring,
                         logs: logs,
                         build: build,
                         records: records
@@ -212,23 +221,25 @@
             census: Swift.String,
             fleet: Swift.String,
             pinned: Rule.Application.Sweep.Pinned,
+            measuring: Rule.Application.Sweep.Measuring,
             logs: Swift.String,
             build: Swift.String,
             records: Swift.String
-        ) async throws(Rule::Rule.Error) -> (interface: Sweep::Sweep.Check, readme: Sweep::Sweep.Readme, coverage: Sweep::Sweep.Check, conformances: Sweep::Sweep.Check) {
+        ) async throws(Rule::Rule.Error) -> Lines {
             let commit = try head.commit(of: name)
-            do throws(Rule::Rule.Error) {
-                try await Rule.Application.Sweep.fetch(name, at: head, into: fleet)
-            } catch {
-                try Rule.Application.Compose.write("\(error)\n", at: "\(logs)/\(name).fetch.txt")
-                let line = Rule::Rule.Sweep.Reports.notrun(name: name, owner: head.owner, sha: commit, detail: "not fetched")
-                let readme = Rule::Rule.Sweep.Checks.notrun(name: name, owner: head.owner, sha: commit, detail: "not fetched").readme
-                return (line, readme, line, line)
-            }
             let root = "\(fleet)/\(name)"
             defer { Rule.Application.Sweep.remove(root) }
+            var missed = "not fetched"
+            do throws(Rule::Rule.Error) {
+                try await Rule.Application.Sweep.fetch(name, at: head, into: fleet)
+                missed = "a dependency could not be fetched at the sweep's head"
+                try await pinned.pin(root, to: [name])
+            } catch {
+                try Rule.Application.Compose.write("\(error)\n", at: "\(logs)/\(name).fetch.txt")
+                return Self.notrun(name, owner: head.owner, sha: commit, detail: missed, measuring: measuring)
+            }
             let repository = "\(head.owner)/\(name)"
-            let interface: Sweep::Sweep.Check
+            var interface: Sweep::Sweep.Check
             let record = "\(records)/interface/\(name).json"
             if census.isEmpty {
                 interface = Rule::Rule.Sweep.Reports.notrun(name: name, owner: head.owner, sha: commit, detail: "no census program was given")
@@ -245,23 +256,35 @@
                 in: root
             )
             try Rule.Application.Compose.write(checked.out + checked.err, at: "\(logs)/\(name).readme.txt")
-            let readme = Rule::Rule.Sweep.Checks.readme(name: name, owner: head.owner, sha: commit, status: checked.code, output: checked.out, error: checked.err)
+            var readme = Rule::Rule.Sweep.Checks.readme(name: name, owner: head.owner, sha: commit, status: checked.code, output: checked.out, error: checked.err)
+            interface.measurement = Self.measurement(.interface, of: name, by: measuring, roots: [root], checkouts: "\(root)/.build/checkouts")
+            readme.check.measurement = Self.measurement(.readme, of: name, by: measuring, roots: [root], checkouts: "\(root)/.build/checkouts")
             do throws(Rule::Rule.Error) {
-                try await pinned.pin(root, to: [name])
                 try Rule.Application.Sweep.Form.apply(to: root)
             } catch {
                 try Rule.Application.Compose.write("\(error)\n", at: "\(logs)/\(name).fetch.txt")
-                let line = Rule::Rule.Sweep.Reports.notrun(name: name, owner: head.owner, sha: commit, detail: "no release form")
-                return (interface, readme, line, line)
+                let unmeasured = Self.notrun(name, owner: head.owner, sha: commit, detail: "no release form", measuring: measuring)
+                return (interface, readme, unmeasured.coverage, unmeasured.conformances)
             }
             let covered = try await Self.run([rule, "codes", "coverage", "--json", "--build", build], in: root)
             try Rule.Application.Compose.write(covered.out, at: "\(logs)/\(name).coverage.jsonl")
             try Rule.Application.Compose.write(covered.err, at: "\(logs)/\(name).coverage.txt")
+            let probe = "\(build)/conformances/probe"
+            Rule.Application.Sweep.remove("\(probe)/Package.resolved")
             let conformed = try await Self.run([rule, "codes", "conformances", "--json", "--build", build], in: root)
             try Rule.Application.Compose.write(conformed.out, at: "\(logs)/\(name).conformances.jsonl")
             try Rule.Application.Compose.write(conformed.err, at: "\(logs)/\(name).conformances.txt")
-            let coverage = Rule::Rule.Sweep.Reports.coverage(name: name, owner: head.owner, sha: commit, status: covered.code, output: covered.out, error: covered.err)
-            let conformances = Rule::Rule.Sweep.Reports.conformances(name: name, owner: head.owner, sha: commit, status: conformed.code, output: conformed.out, error: conformed.err)
+            var coverage = Rule::Rule.Sweep.Reports.coverage(name: name, owner: head.owner, sha: commit, status: covered.code, output: covered.out, error: covered.err)
+            var conformances = Rule::Rule.Sweep.Reports.conformances(name: name, owner: head.owner, sha: commit, status: conformed.code, output: conformed.out, error: conformed.err)
+            coverage.measurement = Self.measurement(.coverage, of: name, by: measuring, roots: [root, "\(root)/Tests"], checkouts: "\(build)/checkouts")
+            let probed = File(try Rule.Application.Compose.path("\(probe)/Package.resolved")).stat.isFile
+            conformances.measurement = Self.measurement(
+                .conformances,
+                of: name,
+                by: measuring,
+                roots: [probed ? probe : root],
+                checkouts: probed ? "\(probe)/.build/checkouts" : "\(build)/checkouts"
+            )
             if !census.isEmpty, !run.isEmpty {
                 for (kind, line) in [("coverage", coverage), ("conformances", conformances)] where line.state != .notrun {
                     let made = try await Self.run(
@@ -282,6 +305,34 @@
                 }
             }
             return (interface, readme, coverage, conformances)
+        }
+
+        typealias Lines = (interface: Sweep::Sweep.Check, readme: Sweep::Sweep.Readme, coverage: Sweep::Sweep.Check, conformances: Sweep::Sweep.Check)
+
+        private static func measurement(
+            _ method: Rule::Rule.Sweep.Method,
+            of name: Swift.String,
+            by measuring: Rule.Application.Sweep.Measuring,
+            roots: [Swift.String] = [],
+            checkouts: Swift.String = ""
+        ) -> Sweep::Sweep.Measurement? {
+            let check = Rule.Application.Sweep.Measuring.check(method, [Rule.Application.Compose.platformName])
+            return measuring.measurement(of: name, check: check, roots: roots, checkouts: checkouts)
+        }
+
+        private static func notrun(
+            _ name: Swift.String,
+            owner: Swift.String,
+            sha: Git.Object.ID,
+            detail: Swift.String,
+            measuring: Rule.Application.Sweep.Measuring
+        ) -> Lines {
+            func line(_ method: Rule::Rule.Sweep.Method) -> Sweep::Sweep.Check {
+                var line = Rule::Rule.Sweep.Reports.notrun(name: name, owner: owner, sha: sha, detail: detail)
+                line.measurement = measurement(method, of: name, by: measuring)
+                return line
+            }
+            return (line(.interface), .init(check: line(.readme)), line(.coverage), line(.conformances))
         }
 
         private static func held() async -> [Swift.String: Rule::Rule.Sweep.Tag] {

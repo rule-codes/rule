@@ -62,6 +62,44 @@
             pinned.unpin(root)
             #expect(!File.System.Stat.exists(at: File.Path("\(root)/.swiftpm/configuration/mirrors.json")))
         }
+
+        @Test
+        func `the package of tests in the folder Tests resolves at the listed commits too`() async throws {
+            let anchor = try File.Path.Temporary.deterministic(prefix: "rule-sweep-pinned-tests", key: "", suffix: "")
+            let work = "\(try File.Path.Temporary.sibling(of: anchor, prefix: "rule-sweep-pinned-"))"
+            defer { Rule.Application.Sweep.remove(work) }
+            var heads: [Swift.String: Rule.Application.Sweep.Head] = [:]
+            for (name, dependency) in [("top", "leaf"), ("leaf", "")] {
+                heads[name] = .init(sha: try await `Rule.Application.Sweep.Form Tests`.package(name, taking: dependency, in: "\(work)/origin/rule-codes"))
+            }
+            let root = "\(work)/origin/rule-codes/top"
+            try Rule.Application.Compose.make("\(root)/Tests/Nested")
+            try Rule.Application.Compose.write("import top_module\n", at: "\(root)/Tests/Nested/Nested.swift")
+            try Rule.Application.Compose.write(
+                """
+                // swift-tools-version: 6.4
+                import PackageDescription
+
+                let package = Package(
+                    name: "testing",
+                    dependencies: [.package(path: "..")],
+                    targets: [.target(name: "Nested", dependencies: [.product(name: "top_module", package: "top")], path: "Nested")]
+                )
+
+                """,
+                at: "\(root)/Tests/Package.swift"
+            )
+            let pinned = Rule.Application.Sweep.Pinned(heads: heads, graph: [:], directory: "\(work)/pinned")
+
+            try await pinned.pin(root, to: ["leaf"], site: "\(work)/origin")
+            try Rule.Application.Sweep.Form.apply(to: root)
+            _ = try await Self.run(["swift", "package", "--package-path", "Tests", "--scratch-path", "\(work)/scratch", "resolve"], in: root)
+
+            #expect(File.System.Stat.exists(at: File.Path("\(work)/scratch/checkouts/leaf")))
+            #expect(try Rule.Application.Sweep.Pinned.mismatch(in: "\(work)/scratch/checkouts", at: heads, mirrors: pinned.directory) == nil)
+            pinned.unpin(root)
+            #expect(!File.System.Stat.exists(at: File.Path("\(root)/Tests/\(Rule.Application.Sweep.Pinned.file)")))
+        }
     }
 
     extension `Rule.Application.Sweep.Pinned Tests` {

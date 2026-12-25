@@ -9,6 +9,10 @@
             case validate
             case hops
             case hidden
+            case interface
+            case readme
+            case coverage
+            case conformances
         }
     }
 
@@ -23,6 +27,7 @@
                 "Sources/\($0).swift"
             }
             let counting = ["Sources/Rule Sweep/Rule.Sweep.Checks", command + "Sweep.Checks", command + "Sweep.step", command + "Sweep.swift"]
+            let reporting = ["Sources/Rule Sweep/Rule.Sweep.Reports", command + "Sweep.Reports", command + "Sweep.swift"]
             let deciding: [Swift.String] =
                 switch self {
                 case .tests, .package:
@@ -39,6 +44,24 @@
 
                 case .hidden:
                     counting + [command + "Hidden", command + "Secrets", command + "Allocations", command + "Coverage"]
+
+                case .interface:
+                    reporting
+
+                case .readme:
+                    reporting + [command + "Readme", "Sources/Rule Readme/", "Sources/Rule/Rule.Inventory", "Sources/Rule Sweep/Rule.Sweep.Checks"]
+
+                case .coverage:
+                    reporting + [
+                        command + "Coverage", command + "Allocations", command + "Break.Timed", command + "Sweep.Lint.swift",
+                        "Sources/Rule Coverage/", "Sources/Rule Counted/", "Sources/Rule Sweep/Rule.Sweep.Reason",
+                    ]
+
+                case .conformances:
+                    reporting + [
+                        command + "Conformances", command + "Allocations", command + "Sweep.Lint.swift", "Sources/Rule Conformance/",
+                        "Sources/Rule Counted/",
+                    ]
                 }
             return keying + deciding
         }

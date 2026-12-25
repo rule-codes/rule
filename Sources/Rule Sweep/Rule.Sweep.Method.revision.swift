@@ -10,6 +10,10 @@
             case .validate: 1
             case .hops: 2
             case .hidden: 2
+            case .interface: 1
+            case .readme: 1
+            case .coverage: 1
+            case .conformances: 1
             }
         }
     }
