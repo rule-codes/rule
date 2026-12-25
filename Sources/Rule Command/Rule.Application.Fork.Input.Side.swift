@@ -85,7 +85,7 @@
 
         func answers(from first: Swift.Int, count: Swift.Int) async -> Swift.Result<Answers, Rule::Rule.Error> {
             let parts = stride(from: first, to: first + count, by: Self.part).map { ($0, Swift.min($0 + Self.part, first + count)) }
-            return await merged(parts) { place, last in
+            return await merged(parts, of: count) { place, last in
                 ["--from", "\(place)", "--count", "\(last - place)"]
             }
         }
@@ -94,7 +94,7 @@
             let sorted = cases.sorted { $0.number < $1.number }
             let parts = stride(from: 0, to: sorted.count, by: 200).map { Swift.Array(sorted[$0..<Swift.min($0 + 200, sorted.count)]) }
             let limits = parts.map { ($0.first?.number ?? 0, ($0.last?.number ?? 0) + 1) }
-            return await merged(limits) { place, last in
+            return await merged(limits, of: sorted.count) { place, last in
                 let left = sorted.filter { (place..<last).contains($0.number) }
                 let named = left.map { "\($0.number):\($0.without.map(Swift.String.init).joined(separator: "."))" }
                 return ["--cases", named.joined(separator: ",")] + (showing ? ["--show"] : [])
@@ -103,21 +103,18 @@
 
         private func merged(
             _ parts: [(Swift.Int, Swift.Int)],
+            of count: Swift.Int,
             _ arguments: @escaping @Sendable (Swift.Int, Swift.Int) -> [Swift.String]
         ) async -> Swift.Result<Answers, Rule::Rule.Error> {
             let found = await Async.Fanout().map(parts) { part in
                 await self.answers(part.0, part.1, arguments)
             }
             var all = Answers()
-            for one in found {
-                switch one {
-                case .failure(let error): return .failure(error)
-
-                case .success(let answers):
-                    all.cases.merge(answers.cases) { _, new in new }
-                    all.inputs.merge(answers.inputs) { _, new in new }
-                }
+            for (answers, _) in found {
+                all.cases.merge(answers.cases) { _, new in new }
+                all.inputs.merge(answers.inputs) { _, new in new }
             }
+            if let error = found.lazy.compactMap(\.error).first { return .failure(.process("\(error); \(program): \(all.progress(of: count))")) }
             return .success(all)
         }
 
@@ -125,7 +122,7 @@
             _ first: Swift.Int,
             _ last: Swift.Int,
             _ arguments: @Sendable (Swift.Int, Swift.Int) -> [Swift.String]
-        ) async -> Swift.Result<Answers, Rule::Rule.Error> {
+        ) async -> (answers: Answers, error: Rule::Rule.Error?) {
             var answers = Answers()
             var place: Answers.Place = (first, 0)
             do throws(Rule::Rule.Error) {
@@ -134,17 +131,20 @@
                     guard asked != ["--cases", ""], asked != ["--cases", "", "--show"] else { break }
                     let ran = try await run(["--seed", "\(seed)", "--skip", "\(place.operation)"] + asked)
                     if answers.take(ran.out) { break }
+                    guard left > 0 else { throw .process("the time was up") }
                     let reached = Self.reached(asked, after: answers, from: place, of: operations.count)
                     place = answers.end(at: reached, of: operations.count, "\(ran.code)")
                 }
             } catch {
-                return .failure(error)
+                return (answers, error)
             }
-            return .success(answers)
+            return (answers, nil)
         }
 
+        private var left: Swift.Int64 { (end - Swift.ContinuousClock.now).components.seconds }
+
         private func run(_ arguments: [Swift.String]) async throws(Rule::Rule.Error) -> (out: Swift.String, code: Swift.Int) {
-            let left = (end - Swift.ContinuousClock.now).components.seconds
+            let left = left
             guard left > 0 else { throw .process("the time was up") }
             let output = try await Rule.Application.Compose.blocking { () throws(Rule::Rule.Error) -> Process.Output in
                 do throws(Process.Error) {
@@ -162,7 +162,6 @@
                     throw .process("cannot run \(program): \(error)")
                 }
             }
-            if Swift.ContinuousClock.now >= end { throw .process("the time was up") }
             let text = Swift.String(decoding: output.stdout ?? [], as: Swift.UTF8.self)
             switch output.status {
             case .exited(let code): return (text, Swift.Int(code))

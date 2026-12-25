@@ -37,6 +37,12 @@
             return done < operations ? (number, done) : (number + 1, 0)
         }
 
+        package func progress(of count: Swift.Int) -> Swift.String {
+            let ends = Swift.Dictionary(grouping: cases.values.joined().filter { $0.kind == .ends }, by: \.message)
+            let codes = ends.sorted { $0.key < $1.key }.map { "\($0.value.count) with exit code \($0.key)" }
+            return "\(cases.count) of \(count) inputs answered, " + (codes.isEmpty ? "no end of the process" : "ends of the process: \(codes.joined(separator: ", "))")
+        }
+
         package func differing(from other: Self) -> [Swift.Int] {
             cases.keys.filter { cases[$0] != other.cases[$0] }.sorted()
         }

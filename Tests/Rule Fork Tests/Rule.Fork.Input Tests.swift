@@ -35,6 +35,13 @@
             #expect(last == (5, 0))
         }
 
+        @Test func `the progress of a run counts the inputs answered and the ends of the process by exit code`() {
+            var answers = Self.answers(["0\tgives\tab\t", "1\tgives\tab\t"])
+            #expect(answers.progress(of: 9) == "2 of 9 inputs answered, no end of the process")
+            for (number, code) in [(2, "142"), (3, "134"), (4, "142")] { _ = answers.end(at: (number, 0), of: 1, code) }
+            #expect(answers.progress(of: 9) == "5 of 9 inputs answered, ends of the process: 1 with exit code 134, 2 with exit code 142")
+        }
+
         @Test func `two sides that refuse with other words differ by another message only`() {
             let theirs = Self.answers(["0\trefuses\tab\t1", "1\trefuses\tab\t1", "2\tgives\tab\t", "3\tgives\tab\t"])
             let ours = Self.answers(["0\trefuses\tab\t2", "1\trefuses\tcd\t1", "2\trefuses\t\t1", "3\tgives\tab\t"])

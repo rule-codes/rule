@@ -89,6 +89,10 @@
                     #if canImport(Glibc)
                         var core = rlimit(rlim_cur: 1, rlim_max: 1)
                         _ = setrlimit(__rlimit_resource_t(RLIMIT_CORE.rawValue), &core)
+                    #elseif canImport(Darwin)
+                        // macOS starts its reporter for a process that such a signal ends, whatever the core limit is.
+                        // An exit with the code that a shell gives the signal starts none.
+                        for stop in [SIGABRT, SIGBUS, SIGFPE, SIGILL, SIGSEGV, SIGTRAP] { signal(stop) { _exit(128 + $0) } }
                     #endif
                     func value(_ name: String) -> String? {
                         arguments.firstIndex(of: "--\(name)").flatMap { $0 + 1 < arguments.count ? arguments[$0 + 1] : nil }
