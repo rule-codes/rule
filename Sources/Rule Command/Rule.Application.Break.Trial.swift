@@ -24,7 +24,7 @@
 
     extension Rule.Application.Break.Trial {
         typealias Regions = (all: [Rule::Rule.Coverage.Region], unrun: [Rule::Rule.Coverage.Region], processor: Swift.Duration)
-        typealias Runner = (path: Swift.String, place: Swift.String)
+        typealias Runner = (path: Swift.String, place: Swift.String, skipped: [Rule::Rule.Limits.Test])
 
         init(root: Swift.String, build: Swift.String, bodies: Swift.Bool, exported: Swift.Bool = false) throws(Rule::Rule.Error) {
             let text = try Rule.Application.Rename.text(at: Rule.Application.Compose.path("\(root)/Package.swift"))
@@ -102,6 +102,7 @@
             outcome.refused = release.refused.sorted().compactMap { left.removeValue(forKey: $0) }
             let first = try await judged(left, in: copy, .release)
             outcome.running = first.processor
+            outcome.unsteady = first.unsteady.map { ($0, .release) }
             let missed = left.filter { first.verdicts[$0.key] == .unnoticed }
             var verdicts = first.verdicts
             if !missed.isEmpty {
@@ -110,6 +111,7 @@
                 outcome.debug.building = debug.processor
                 let second = try await judged(missed.filter { !debug.refused.contains($0.key) }, in: copy, .debug)
                 outcome.debug.running = second.processor
+                outcome.unsteady += second.unsteady.map { ($0, .debug) }
                 outcome.debug.noticed = second.verdicts.count { $0.value != .unnoticed }
                 verdicts.merge(second.verdicts) { $1 }
             }
@@ -205,7 +207,7 @@
             var runners: [Runner] = []
             for directory in try directories {
                 let limits = Rule.Application.Test.Limits(root: copy, json: false, runaway: 0)
-                runners += try limits.runners(in: directory, configuration).map { ($0.path, "\(copy)/\(directory)") }
+                runners += try limits.runners(in: directory, configuration).map { ($0.path, "\(copy)/\(directory)", []) }
             }
             guard !runners.isEmpty else { throw .unmeasured("the build wrote no test runner; breaks are tried on Linux") }
             return runners
@@ -215,8 +217,8 @@
             _ breaks: [Swift.Int: Rule::Rule.Break],
             in copy: Swift.String,
             _ configuration: Rule.Application.Test.Limits.Configuration
-        ) async throws(Rule::Rule.Error) -> (verdicts: [Swift.Int: Rule.Application.Break.Verdict], processor: Swift.Duration) {
-            let runners = try runners(in: copy, configuration)
+        ) async throws(Rule::Rule.Error) -> Judged {
+            let runners = try await steady(try runners(in: copy, configuration), in: copy, configuration)
             let start = Swift.ContinuousClock.now
             let whole = try await Self.run(nil, runners, seconds: Rule::Rule.Limits.runaway, clock: 600, times: "\(copy)/times")
             guard whole.verdict == .unnoticed else { throw .unmeasured("the tests fail in the \(configuration.rawValue) copy with every break switched off") }
@@ -241,17 +243,20 @@
                 processor += run.processor
                 verdicts[entry.key] = run.verdict
             }
-            return (verdicts, processor)
+            return (verdicts, processor, runners.flatMap(\.skipped))
         }
+
+        typealias Judged = (verdicts: [Swift.Int: Rule.Application.Break.Verdict], processor: Swift.Duration, unsteady: [Rule::Rule.Limits.Test])
 
         typealias Run = (verdict: Rule.Application.Break.Verdict, processor: Swift.Duration)
 
-        private static func run(
+        static func run(
             _ number: Swift.Int?,
             _ runners: [Runner],
             seconds: Swift.Int,
             clock: Swift.Int,
-            times: Swift.String
+            times: Swift.String,
+            events: Swift.String? = nil
         ) async throws(Rule::Rule.Error) -> Run {
             defer { Rule.Application.Sweep.remove(times) }
             var processor = Swift.Duration.zero
@@ -259,6 +264,8 @@
                 let program =
                     ["env", "-C", runner.place, "\(Rule::Rule.Break.Switch.variable)=\(number.map { "\($0)" } ?? "")", "timeout", "-k", "1", "\(clock)"]
                     + [runner.path, "--testing-library", "swift-testing", "--no-parallel"]
+                    + runner.skipped.flatMap { ["--skip", $0.filter] }
+                    + (events.map { ["--event-stream-output-path", $0, "--event-stream-version", "0"] } ?? [])
                 let ended = try await Rule.Application.Break.Timed.run(
                     program,
                     script: Rule.Application.Test.Limits.script(shown: false),
@@ -336,6 +343,17 @@
                     )
                 } else {
                     print("reasoned\t\(found.file):\(found.position.line)\t\(found.change)\t\(reason)")
+                }
+            }
+            for (test, configuration) in outcome.unsteady {
+                if json {
+                    print(
+                        JSON.object([
+                            ("state", .string("unsteady test")), ("test", .string(test.id)), ("build", .string(configuration.rawValue)),
+                        ]).serialize()
+                    )
+                } else {
+                    print("unsteady test\t\(test.name)\tfails now and then in the \(configuration.rawValue) build with nothing broken; it was left out")
                 }
             }
             for key in outcome.stale {

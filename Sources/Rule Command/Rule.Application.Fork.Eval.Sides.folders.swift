@@ -105,51 +105,61 @@
             let sources = try Rule.Application.Fork.Own.sources(of: original).map(\.text)
             var found = Found()
             for target in targets {
-                let program = [
-                    "\(try await Self.built(target, in: original + below, counter))/\(target)", "\(try await Self.built(target, in: fork + below, counter))/\(target)",
-                ]
-                let listed: Swift.String
                 do throws(Rule::Rule.Error) {
-                    listed = try await counter.run([program[0], "run", "--dry-run", "none"])
+                    let before = "\(try await Self.built(target, in: original + below, counter))/\(target)"
+                    let after = "\(try await Self.built(target, in: fork + below, counter))/\(target)"
+                    let listed = try await counter.run([before, "run", "--dry-run", "none"])
+                    found.add(await Self.counted(Harness.tasks(listed, of: sources), before: before, after: after, counter, reached: reached))
                 } catch {
-                    continue
+                    found.unmeasured.append(.init(suite: target, reason: "\(error)"))
                 }
-                let outcomes = await Async.Fanout().map(Harness.tasks(listed, of: sources)) { task in
-                    await Self.task(task, before: program[0], after: program[1], counter, known: reached.holds(task))
-                }
-                found.add(Found(outcomes))
             }
             return found
         }
 
-        private static func task(
-            _ task: Swift.String,
+        private static func counted(
+            _ tasks: [Swift.String],
             before: Swift.String,
             after: Swift.String,
             _ counter: Counter,
-            known: Swift.Bool
-        ) async -> (suite: Swift.String, before: Found.Outcome, after: Found.Outcome) {
-            var sides: [Rule::Rule.Fork.Eval.Amounts] = []
-            for (side, program) in [("original", before), ("fork", after)] {
-                do throws(Rule::Rule.Error) {
-                    sides.append(try await Self.passed(task, side, program, counter))
-                } catch {
-                    let rest: Found.Outcome = .success(.init())
-                    return side == "original" ? (task, .failure(error), rest) : (task, rest, .failure(error))
-                }
+            reached: Reached
+        ) async -> Found {
+            let outcomes = await Async.Fanout().map(tasks) { task in
+                (task, await Self.passed(task, "original", before, counter), await Self.passed(task, "fork", after, counter))
             }
-            let slower = (sides[1].values[.wall] ?? 0) * 5 > (sides[0].values[.wall] ?? 0) * 6
-            if counter.valgrind, slower || known {
-                for (index, program) in [before, after].enumerated() {
-                    let once = await counter.instructions(Self.pass(task, program, 1, into: "\(counter.records)/none"))
-                    let more = await counter.instructions(Self.pass(task, program, 1 + Self.passes, into: "\(counter.records)/none"))
-                    if let once, let more { sides[index].values[.instructions] = Swift.max(0, more - once) / Self.passes }
-                }
+            var found = Found(outcomes)
+            guard counter.valgrind else { return found }
+            let instructions = await Async.Fanout().map(Rule::Rule.Fork.Eval.Measure.slower(found.measures, known: reached)) { task in
+                (task, await Self.instructions(task, before, counter), await Self.instructions(task, after, counter))
             }
-            return (task, .success(sides[0]), .success(sides[1]))
+            for (task, first, last) in instructions {
+                guard let first, let last else { continue }
+                found.measures.append(.init(suite: task, metric: .instructions, before: first, after: last))
+            }
+            return found
+        }
+
+        private static func instructions(_ task: Swift.String, _ program: Swift.String, _ counter: Counter) async -> Swift.Int? {
+            guard let once = await counter.instructions(Self.pass(task, program, 1, into: "\(counter.records)/none")),
+                let more = await counter.instructions(Self.pass(task, program, 1 + Self.passes, into: "\(counter.records)/none"))
+            else { return nil }
+            return Swift.max(0, more - once) / Self.passes
         }
 
         private static func passed(
+            _ task: Swift.String,
+            _ side: Swift.String,
+            _ program: Swift.String,
+            _ counter: Counter
+        ) async -> Found.Outcome {
+            do throws(Rule::Rule.Error) {
+                return .success(try await Self.amounts(task, side, program, counter))
+            } catch {
+                return .failure(error)
+            }
+        }
+
+        private static func amounts(
             _ task: Swift.String,
             _ side: Swift.String,
             _ program: Swift.String,

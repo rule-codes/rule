@@ -1,6 +1,7 @@
 #if Command
     package import Command
     import Console
+    import DWARF
     import File_System
     import Git
     import JSON
@@ -179,18 +180,20 @@
             } catch {
                 throw .filesystem("cannot read the object files: \(error)")
             }
+            let built = try Self.built(at: root, objects: objects.map(\.label))
             let verdicts = `Object Code`.Allocation.verdicts(of: graph)
             var counts: [Swift.String: (functions: Swift.Int, allocate: Swift.Int, unknown: Swift.Int)] = [:]
             var listed: [(name: Swift.String, lines: [Swift.String])] = []
             for (function, verdict) in zip(graph.functions, verdicts) where Self.isOwnSwift(function.name) {
-                let owner = Self.package(of: function.object)
+                let folder = Self.package(of: function.object)
+                let owner = folder == built ? package : folder
                 var count = counts[owner] ?? (0, 0, 0)
                 count.functions += 1
                 switch verdict {
                 case .allocates(let calls):
                     count.allocate += 1
                     if owner == package {
-                        let places = Swift.Set(calls.compactMap { call in call.line.map { Place(file: $0.file, line: $0.line) } })
+                        let places = Swift.Set(calls.compactMap { call in call.line.map { Place(file: $0.file.text, line: $0.line) } })
                         listed.append((function.name, places.sorted().map { "\($0.file):\($0.line)" }))
                     }
 

@@ -135,6 +135,10 @@
             } catch {
                 refuse("package validate could not read rule.codes' inventory: \(error)", status: status(of: error))
             }
+            if let row, let message = Rule.Repository.Policy.Baseline.finding(in: row) {
+                refused = true
+                print("\(repository)\tFORK-BASELINE\t\(message)")
+            }
 
             do throws(Rule.CI.Validation.Defect) {
                 let tracked = try Rule.CI.Validation.Index.paths(in: root)

@@ -36,7 +36,8 @@
                     becomes !=), a condition negated, a default returned in place of the value, a call deleted; at most \
                     one break per line, and no call deleted inside hash(into:). All breaks are in one release build, each \
                     behind a number that the tests read from \(Rule::Rule.Break.Switch.variable). A break that the compiler refuses is dropped and the \
-                    build goes on. The tests then run once per break, stopped by a limit on processor time and by the \
+                    build goes on. The tests first run \(Trial.rounds) times with nothing broken, and a test that fails now and then \
+                    is printed as unsteady and left out, since its failure says nothing about a break. The tests then run once per break, stopped by a limit on processor time and by the \
                     clock; a stopped run has noticed the break. A break that no test noticed is tried again in a debug build, \
                     where the tests under #if DEBUG and the asserts of the code exist; only what no test notices there either \
                     counts as unnoticed. Each break that no test notices is printed as unnoticed, \
