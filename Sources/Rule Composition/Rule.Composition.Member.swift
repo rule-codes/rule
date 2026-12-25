@@ -153,7 +153,11 @@
             return entries.filter { !kept.contains($0) && !Package.Manifest.Identity.Conflict.isRootManifest($0) }.sorted()
         }
 
-        package var suite: Package.Target.Name { .init(_unchecked: "\(name) (package)") }
+        package var suite: Package.Target.Name { Self.suite(of: name) }
+
+        package static func suite(of name: Package.Name) -> Package.Target.Name {
+            .init(_unchecked: "\("\(name)".replacing(".", with: "-")) (package)")
+        }
 
         package var products: Rule.Composition.Products { .init(member: name) }
 

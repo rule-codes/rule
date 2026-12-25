@@ -3,6 +3,7 @@
     import File_System
     import Git
     import JSON
+    import Package_Manager_Model
     import Process
     package import Rule
     import Rule_Composition
@@ -106,7 +107,7 @@
                 do { entries = try Rule.Application.Sweep.Graph.entries(of: "\(fleet)/\(name)/Tests") } catch {}
                 own[name] = entries.sorted().map { Package::Package.Module(of: $0).name }
             }
-            let named = Swift.Set(own.values.joined()).union(plan.tested.map { Package::Package.Module(of: "\($0.lowercased()) (package)").name })
+            let named = Swift.Set(own.values.joined()).union(plan.tested.map { Package::Package.Module(of: Self.suite(of: $0)).name })
             for name in plan.tested where !done.contains(name) && !removed.contains(name) {
                 if offplatform.contains(name) {
                     let platforms = graph[name]?.platforms.joined(separator: ",") ?? ""
@@ -117,7 +118,7 @@
                     say(name, .excepted, "an exception of this platform leaves its tests out")
                     continue
                 }
-                let suite = Package::Package.Module(of: "\(name.lowercased()) (package)").name
+                let suite = Package::Package.Module(of: Self.suite(of: name)).name
                 var found = ((own[name] ?? []) + [suite]).filter(modules.contains)
                 let lines = try await lines(of: name, in: composed, logs: logs)
                 found += Swift.Set(lines.map { Self.key(listed: $0, among: named) }).subtracting(named).sorted()
@@ -338,6 +339,10 @@
             return .init(names, uniquingKeysWith: { first, _ in first })
         }
 
+        static func suite(of repository: Swift.String) -> Swift.String {
+            "\(Rule::Rule.Composition.Member.suite(of: .init(_unchecked: repository.lowercased())))"
+        }
+
         static func key(of classname: Swift.String, among keys: Swift.Set<Swift.String>) -> Swift.String {
             let module = Swift.String(classname.prefix { $0 != "." })
             return keys.contains(module) ? module : classname
@@ -375,7 +380,7 @@
             var folders: [Swift.String] = []
             do { folders = try Rule.Application.Sweep.Graph.entries(of: products) } catch {}
             for folder in folders.sorted() where folder.lowercased().hasPrefix(command.configuration) {
-                let runner = "\(products)/\(folder)/\(name.lowercased()) (package)-test-runner"
+                let runner = "\(products)/\(folder)/\(Self.suite(of: name))-test-runner"
                 guard File.System.Stat.exists(at: try Rule.Application.Compose.path(runner)) else { continue }
                 let listing = try await tool.run(
                     [runner, "--testing-library", "swift-testing", "--list-tests"],

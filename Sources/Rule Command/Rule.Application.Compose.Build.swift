@@ -67,7 +67,7 @@
                     try await xcodebuild
                     ? self.xcode(in: directory, log: "\(logs)/build-\(round).log")
                     : swift(
-                        ["build", "--build-tests"] + configurationArguments + weighing(in: directory),
+                        ["build", "--build-tests"] + configurationArguments + jobsArguments + weighing(in: directory),
                         in: directory,
                         log: "\(logs)/build-\(round).log"
                     )
@@ -139,7 +139,7 @@
                     guard case .library = product.kind else { continue }
                     let run = try await swift(
                         ["build", "--enable-all-traits", "--product", "\(product.name)", "--scratch-path", "\(directory.path)/every-trait/\(member.name)"]
-                            + configurationArguments,
+                            + configurationArguments + jobsArguments,
                         in: package,
                         log: "\(logs)/every-trait-\(member.name).log"
                     )
@@ -175,7 +175,7 @@
                         let product = products[index]
                         index += 1
                         let run = try await swift(
-                            ["build", "--product", "\(product.name)"] + configurationArguments + weighing(in: directory),
+                            ["build", "--product", "\(product.name)"] + configurationArguments + jobsArguments + weighing(in: directory),
                             in: directory,
                             log: "\(logs)/alone-\(name)-\(index).log"
                         )

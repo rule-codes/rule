@@ -37,6 +37,7 @@
             package var configuration: Swift.String = "debug"
             package var timeout: Swift.Int?
             package var rounds: Swift.Int?
+            package var jobs: Swift.Int?
             package var parts: Swift.Int?
             package var loops: Swift.Bool = false
             package var inventory: Swift.String = ""
@@ -190,6 +191,12 @@
                     help: .init(abstract: "With --test or --build, the builds it may try, each without what did not compile (default: 16).")
                 )
                 Command::Command.Option(
+                    \.jobs,
+                    name: .long(.literal("jobs")),
+                    placeholder: "count",
+                    help: .init(abstract: "With --test or --build, the compilers swift build runs at once; fewer need less memory (default: swift build's own).")
+                )
+                Command::Command.Option(
                     \.parts,
                     name: .long(.literal("parts")),
                     placeholder: "files",
@@ -226,6 +233,7 @@
                 guard ["debug", "release"].contains(configuration) else {
                     throw .configuration("--configuration is debug or release, not \(configuration)")
                 }
+                if let jobs, jobs < 1 { throw .configuration("--jobs is 1 or more, not \(jobs)") }
                 guard !(test && build) else { throw .configuration("--test and --build: --test builds already") }
                 guard !xcodebuild || build else { throw .configuration("--xcodebuild goes with --build") }
                 guard !weighed || (build && !xcodebuild) else { throw .configuration("--weigh goes with --build, without --xcodebuild") }
@@ -744,6 +752,8 @@
         var configurationArguments: [Swift.String] {
             configuration == "release" ? ["-c", "release", "-Xswiftc", "-enable-testing"] : ["-c", configuration]
         }
+
+        var jobsArguments: [Swift.String] { jobs.map { ["--jobs", "\($0)"] } ?? [] }
 
         static func record(
             _ results: [Rule::Rule.Composition.Result],

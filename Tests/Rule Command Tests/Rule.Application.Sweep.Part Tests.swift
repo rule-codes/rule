@@ -122,6 +122,23 @@
             }
 
             @Test
+            func `a build killed for memory runs again with two compilers, then with one, and another outage changes nothing`() {
+                let memory = Sweep::Sweep.Attempt(kind: .machine, detail: "the build was killed (round 1); it may have run out of memory")
+                let network = Sweep::Sweep.Attempt(kind: .network, detail: "error: Failed to clone repository")
+                #expect(Run.jobs(after: []) == nil)
+                #expect(Run.jobs(after: [network]) == nil)
+                #expect(Run.jobs(after: [memory]) == 2)
+                #expect(Run.jobs(after: [memory, network]) == 2)
+                #expect(Run.jobs(after: [memory, memory]) == 1)
+            }
+
+            @Test
+            func `the sweep finds the runner of a repository with a dot in its name as the composition names it`() {
+                #expect(Run.suite(of: "groue-GRDB.swift") == "groue-grdb-swift (package)")
+                #expect(Run.suite(of: "lens") == "lens (package)")
+            }
+
+            @Test
             func `a compiler crash is built once more, and only the first of a repository`() {
                 var build = Rule.Application.Compose.Build()
                 let crash = Rule::Rule.Composition.Failure(member: .init(_unchecked: "alpha"), inTests: false, message: "the compiler crashed on alpha/a.swift: x")

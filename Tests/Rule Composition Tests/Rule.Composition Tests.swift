@@ -156,6 +156,13 @@
             #expect(manifest.contains("path: \"Tests/prisms\""))
         }
 
+        @Test func `a member's test target has no dot, which swift test would take for an extension`() throws {
+            var member = `Rule.Composition Tests`.optics()
+            member.name = "optics.swift"
+            #expect(member.suite == "optics-swift (package)")
+            #expect(try Rule.Composition([member]).manifest(name: "fleet").contains("name: \"optics-swift (package)\""))
+        }
+
         @Test func `the addition to a manifest names the members, the test left out and the twin`() throws {
             let optics = `Rule.Composition Tests`.optics()
             let composition = try Rule.Composition([optics, `Rule.Composition Tests`.prisms()])

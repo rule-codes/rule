@@ -14,7 +14,9 @@
             "Connection timed out", "Operation timed out", "early EOF", "unexpected disconnect", "The requested URL returned error: 5",
         ]
 
-        static let machine = ["No space left on device", "it may have run out of memory", "Input/output error", "Resource temporarily unavailable"]
+        package static let memory = "it may have run out of memory"
+
+        static let machine = ["No space left on device", memory, "Input/output error", "Resource temporarily unavailable"]
 
         package static func kind(in text: Swift.String) -> Sweep::Sweep.Attempt.Kind? {
             if machine.contains(where: { text.contains($0) }) { return .machine }

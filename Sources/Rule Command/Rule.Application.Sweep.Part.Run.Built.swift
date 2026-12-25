@@ -34,7 +34,8 @@
             while true {
                 run = try await tool.run(
                     [rule, "codes", "compose"] + arguments
-                        + ["--build", "--platform", platform, "--configuration", command.configuration, "--rounds", "\(command.rounds)", "--weigh", "--into", composed],
+                        + ["--build", "--platform", platform, "--configuration", command.configuration, "--rounds", "\(command.rounds)", "--weigh", "--into", composed]
+                        + (Self.jobs(after: outages).map { ["--jobs", "\($0)"] } ?? []),
                     shown: "rule codes compose --build (\(plan.members.count - removed.count) repositories)",
                     in: File.Directory(try Rule.Application.Compose.path(work)),
                     log: log,
@@ -113,6 +114,14 @@
             if complete { try weigh(composed) }
             if !complete { notrun("the build did not end") }
             return .init(complete: complete, seconds: seconds, rounds: rounds)
+        }
+
+        static func jobs(after outages: [Sweep::Sweep.Attempt]) -> Swift.Int? {
+            switch outages.count(where: { $0.detail.contains(Rule::Rule.Sweep.Outage.memory) }) {
+            case 0: nil
+            case 1: 2
+            default: 1
+            }
         }
 
         static func outage(_ run: (status: Process.Status, text: Swift.String), verdicts: [JSON]) -> Sweep::Sweep.Attempt? {
