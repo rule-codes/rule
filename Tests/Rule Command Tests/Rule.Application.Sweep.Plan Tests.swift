@@ -9,6 +9,21 @@
 
     extension Rule.Application.Sweep.Plan {
         @Suite struct Test {
+            @Test
+            func `a part tests no more repositories than most, also where its files leave room, and every one is tested once`() {
+                let names = ["a", "b", "c", "d", "e"]
+                let nodes = names.map { Rule.Composition.Plan.Node(name: $0, kind: .atom, files: 1, dependencies: []) }
+                let plan = Rule.Composition.Plan(nodes: nodes, budget: 16000, most: 2, prefix: "macos")
+                #expect(plan.parts.map(\.tested.count) == [2, 2, 1])
+                #expect(plan.parts.flatMap(\.tested).sorted() == names)
+            }
+
+            @Test
+            func `a macOS part has a limit on the repositories it tests, and a Linux part has none`() {
+                #expect(Rule.Application.Sweep.Plan.most(for: "macos") == 100)
+                #expect(Rule.Application.Sweep.Plan.most(for: "linux") == .max)
+            }
+
             @Test(.timeLimit(.minutes(1)))
             func `a tested file that names no repository plans no part, and choose writes it with the lint id read from work`() async throws {
                 let anchor = try File.Path.Temporary.deterministic(prefix: "rule-sweep-plan-tests", key: "", suffix: "")

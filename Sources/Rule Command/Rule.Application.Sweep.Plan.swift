@@ -11,6 +11,7 @@
         package struct Plan: Sendable, Command::Command.`Protocol` {
             package var graph: Swift.String
             package var budget: Swift.Int
+            package var most: Swift.Int = 0
             package var platform: Swift.String
             package var only: [Swift.String]
             package var ids: Swift.Bool = false
@@ -37,7 +38,7 @@
                 discussion: """
                     The parts of the graph --graph holds, as rule codes compose --parts splits them: each part tests \
                     some repositories of one layer group and holds every repository they depend on, within --budget \
-                    Swift files. Each part's id is <platform>-<number>. --only tests the repositories it names only \
+                    Swift files, and at most --most repositories that it tests. A macOS part tests at most 100 when --most is not given: where a run shared by several repositories fails, each of them is tested again alone, and 100 such runs still end before the part's deadline. Each part's id is <platform>-<number>. --only tests the repositories it names only \
                     (repeat it, or give names separated by spaces); --ids prints only the parts' ids. --tested adds the names a \
                     file holds, as rule codes sweep choose --output writes them; when neither it nor --only names one, \
                     as after a push that moved rule only, there is no part. The repositories --owed names did not run for \
@@ -46,6 +47,10 @@
                     --output writes parts=<ids> to GITHUB_OUTPUT, for a workflow's step. The exit status is 0, or 2 when the graph could not be read.
                     """
             )
+        }
+
+        static func most(for platform: Swift.String) -> Swift.Int {
+            platform.hasPrefix("macos") ? 100 : .max
         }
 
         package static var schema: Command::Command.Schema.Definition<Self> {
@@ -61,6 +66,12 @@
                     name: .long(.literal("budget")),
                     placeholder: "files",
                     help: .init(abstract: "The Swift files one part may hold, its dependencies included (default: 16000).")
+                )
+                Command::Command.Option(
+                    \.most,
+                    name: .long(.literal("most")),
+                    placeholder: "repositories",
+                    help: .init(abstract: "The repositories one part may test (default: 100 for macos, else no limit).")
                 )
                 Command::Command.Option(
                     \.platform,
@@ -105,6 +116,7 @@
                     : Rule::Rule.Composition.Plan(
                         nodes: try Rule.Application.Sweep.graph(graph),
                         budget: budget,
+                        most: most > 0 ? most : Self.most(for: platform),
                         tested: names.isEmpty ? nil : Swift.Set(names),
                         prefix: platform
                     )

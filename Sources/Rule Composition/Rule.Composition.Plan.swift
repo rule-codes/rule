@@ -9,7 +9,7 @@
         package struct Plan: Swift.Sendable, Swift.Equatable {
             package let parts: [Part]
 
-            package init(nodes: [Node], budget: Swift.Int, tested: Swift.Set<Swift.String>? = nil, prefix: Swift.String) {
+            package init(nodes: [Node], budget: Swift.Int, most: Swift.Int = .max, tested: Swift.Set<Swift.String>? = nil, prefix: Swift.String) {
                 let ordered = nodes.sorted { $0.name < $1.name }
                 var by: [Swift.String: Node] = [:]
                 for node in ordered { by[node.name] = node }
@@ -40,7 +40,7 @@
                         var set = closures[seed] ?? []
                         var total = weight(set)
                         let cap = Swift.max(budget, total)
-                        while !rest.isEmpty {
+                        while !rest.isEmpty, chosen.count < most {
                             var next = rest[0]
                             var cost = weight((closures[next] ?? []).subtracting(set))
                             for name in rest.dropFirst() {

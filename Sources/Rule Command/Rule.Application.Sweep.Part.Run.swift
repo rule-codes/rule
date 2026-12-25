@@ -311,10 +311,14 @@
 
             default:
                 let last = Rule::Rule.Composition.Log.plain(run.text).split(separator: "\n").last.map { Swift.String($0.prefix(400)) } ?? ""
-                let first =
+                let named =
                     Rule::Rule.Sweep.Reason(log: run.text).text
                     ?? Rule::Rule.Composition.Log.failure(in: run.text).map(Rule.Application.Sweep.Part.shortened)
-                    ?? "swift test ended with \(run.status): \(last)"
+                if named == nil {
+                    let tail = Rule::Rule.Composition.Log.plain(run.text).split(separator: "\n").suffix(60)
+                    print("\(name): the run names no failure; the end of its log:\n\(tail.joined(separator: "\n"))")
+                }
+                let first = named ?? "swift test ended with \(run.status): \(last)"
                 say(name, .red, "a test fails: \(first)", tests: count, seconds: seconds, unstable: unstable)
             }
         }
