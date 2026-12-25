@@ -24,22 +24,31 @@
                 in: root,
                 environment: environment
             )
-            guard result.status == 0 else { throw .unreadableSubject(root: root) }
+            guard result.status == 0 else {
+                let said = Swift.String(decoding: result.error, as: Swift.UTF8.self)
+                throw .unreadableSubject(root: root, reason: "git ls-files ended with \(result.status): \(said)")
+            }
             if result.output.isEmpty { return [] }
             var paths: [Git.Path] = []
             for record in result.output.split(separator: 0, omittingEmptySubsequences: false).dropLast() {
-                guard let tab = record.firstIndex(of: 9) else { throw .unreadableSubject(root: root) }
+                guard let tab = record.firstIndex(of: 9) else { throw .unreadableSubject(root: root, reason: Self.unread(record)) }
                 let header = record[..<tab].split(separator: 32)
                 let path = Swift.String(
                     decoding: record[record.index(after: tab)...],
                     as: Swift.UTF8.self
                 )
                 guard header.count == 3, header[2].elementsEqual([48]), let path = Git.Path(rawValue: path)
-                else { throw .unreadableSubject(root: root) }
+                else { throw .unreadableSubject(root: root, reason: Self.unread(record)) }
                 paths.append(path)
             }
-            guard result.output.last == 0 else { throw .unreadableSubject(root: root) }
+            guard result.output.last == 0 else {
+                throw .unreadableSubject(root: root, reason: "git ls-files gave a list that does not end")
+            }
             return paths
+        }
+
+        private static func unread(_ record: [UInt8].SubSequence) -> String {
+            "git ls-files gave a record that cannot be read: \(Swift.String(decoding: record, as: Swift.UTF8.self))"
         }
 
         static func retryingTransientWindowsFailures<T, Failure: Swift.Error>(
@@ -76,7 +85,7 @@
             in root: String,
             environment: [String: String] = Environment.Snapshot.current().values
         ) throws(Rule::Rule.CI.Validation.Defect) -> (
-            status: Int32, output: [UInt8]
+            status: Int32, output: [UInt8], error: [UInt8]
         ) {
             let executable: String
             do throws(Process.Error) {
@@ -99,12 +108,12 @@
                     )
                 }
             } catch {
-                throw .unreadableSubject(root: root)
+                throw .unreadableSubject(root: root, reason: "git did not start: \(error)")
             }
             guard case .exited(let code) = output.status else {
-                throw .unreadableSubject(root: root)
+                throw .unreadableSubject(root: root, reason: "git was ended: \(output.status)")
             }
-            return (code, output.stdout ?? [])
+            return (code, output.stdout ?? [], output.stderr ?? [])
         }
 
         private static var gitName: String {

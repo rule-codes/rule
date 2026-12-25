@@ -2,6 +2,7 @@
     import Foundation
     import Process
     import Rule
+    import Testing
 
     import struct Swift.String
 
@@ -19,7 +20,9 @@
                     atPath: root,
                     withIntermediateDirectories: true
                 )
-            } catch {}
+            } catch {
+                Issue.record(error, "the scratch folder was not made")
+            }
         }
 
         var subject: Rule.CI.Validation.Subject {
@@ -38,7 +41,9 @@
                 try Rule.CI.Validation.Index.retryingTransientWindowsFailures {
                     try Data(contents.utf8).write(to: URL(fileURLWithPath: path))
                 }
-            } catch {}
+            } catch {
+                Issue.record(error, "\(relative) was not written")
+            }
         }
 
         func path(_ relative: String) -> String { root + "/" + relative }
@@ -71,7 +76,9 @@
         deinit {
             do {
                 try FileManager.default.removeItem(atPath: root)
-            } catch {}
+            } catch {
+                Issue.record(error, "the scratch folder was not removed")
+            }
         }
     }
 #endif

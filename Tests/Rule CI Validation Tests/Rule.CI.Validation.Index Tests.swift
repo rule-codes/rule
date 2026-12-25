@@ -14,6 +14,16 @@
                 return repository
             }
 
+            @Test func `a folder that is no repository gives Git's own message`() throws {
+                let folder = Scratch()
+                do throws(Rule.CI.Validation.Defect) {
+                    _ = try Rule.CI.Validation.Index.paths(in: folder.root)
+                    Issue.record("the folder was read as a repository")
+                } catch {
+                    #expect(error.message.contains("fatal: not a git repository"))
+                }
+            }
+
             @Test func `a force added ignored path is a tracked path`() throws {
                 let repository = try Self.repository()
                 repository.write("/*\n", to: ".gitignore")
