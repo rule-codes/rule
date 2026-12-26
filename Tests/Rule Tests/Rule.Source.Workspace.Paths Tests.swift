@@ -54,7 +54,7 @@
             ("Package.swift", "// swift-tools-version: 6.4\n"),
             ("Package@swift-6.4.swift", "// swift-tools-version: 6.4\n"),
             ("Sources/Owned.swift", "public enum Owned {}\n"),
-            ("Tests/Package.swift", "// swift-tools-version: 6.4\nimport PackageDescription\nlet package = Package(name: \"testing\")\n"),
+            ("Tests/Package.swift", "// swift-tools-version: 6.4\nimport PackageDescription\nlet package = Package(name: \"testing\", targets: [.testTarget(name: \"Nested\", path: \"Nested\")])\n"),
             ("Tests/Nested/Nested.swift", "public enum Nested {}\n"),
             ("TestsSibling/Owned.swift", "public enum Sibling {}\n"),
         ] {
@@ -120,5 +120,89 @@
                 "Tests/Fixtures/plain/Package.swift",
             ]
         )
+    }
+
+    private func subject(_ files: [(path: Swift.String, contents: Swift.String)], of identity: Swift.String) throws -> Rule.Source.Subject {
+        let root = Fixture.temporaryPath(Fixture.uniqueName())
+        defer { try? Fixture.remove(root) }
+        for (path, contents) in files {
+            let file = Fixture.join(root, path)
+            try Fixture.createDirectory(Swift.String(file[..<file.lastIndex(of: "/")!]))
+            try Fixture.write(bytes: Array(contents.utf8), to: file)
+        }
+        return try Rule.Source.Workspace.subject(
+            identity: identity,
+            root: File.Directory(try File.Path(root)),
+            paths: files.map(\.path)
+        )
+    }
+
+    private let manifest = "// swift-tools-version: 6.4\nimport PackageDescription\n"
+
+    @Test
+    func `A manifest in Tests takes away only the files of its own targets, and a declared control stays the outer package's`() throws {
+        let controls = [
+            "Double Consume Output", "Escape Borrowed Output", "Mutate Backing With Live Output",
+            "Mutate Cursor With Live Output", "Valid Borrowed Replay", "Valid Owned Replay",
+        ].map { "Tests/Cursor Tests/Fixtures/\($0).swift" }
+        let outer = manifest + "let package = Package(name: \"cursor\", targets: [.testTarget(name: \"Cursor Tests\")])\n"
+        let nested =
+            manifest
+            + "let package = Package(name: \"testing\", targets: [\n"
+            + ".testTarget(name: \"Cursor Integration Tests\", path: \"Cursor Integration Tests\")])\n"
+        let subject = try subject(
+            [
+                ("Package.swift", outer),
+                ("Tests/Package.swift", nested),
+                ("Tests/Allocations/Cursor/Cursor Allocations Tests.swift", "enum Counted {}\n"),
+                ("Tests/Cursor Integration Tests/Member Tests.swift", "enum Member {}\n"),
+                ("Tests/Cursor Tests/Cursor Tests.swift", "enum Outer {}\n"),
+            ] + controls.map { ($0, "enum Control {}\n") },
+            of: "rule-codes/cursor"
+        )
+
+        #expect(
+            subject.governed.paths(of: .swift) == [
+                "Package.swift",
+                "Tests/Allocations/Cursor/Cursor Allocations Tests.swift",
+                "Tests/Cursor Tests/Cursor Tests.swift",
+            ]
+        )
+        #expect(subject.artifacts.count == 3 + controls.count)
+    }
+
+    @Test
+    func `A fixture package keeps the files of its targets in their standard folders`() throws {
+        let nested =
+            manifest
+            + "let package = Package(name: \"fixture\", targets: [.target(name: \"Alone\"), .testTarget(name: \"Alone Tests\")])\n"
+        let subject = try subject(
+            [
+                ("Package.swift", manifest),
+                ("Tests/Outer Tests/Fixtures/Alone/Package.swift", nested),
+                ("Tests/Outer Tests/Fixtures/Alone/Sources/Alone.swift", "enum Alone {}\n"),
+                ("Tests/Outer Tests/Fixtures/Alone/Tests/Alone Tests/Alone Tests.swift", "enum Alone {}\n"),
+                ("Tests/Outer Tests/Outer Tests.swift", "enum Outer {}\n"),
+            ],
+            of: "rule-codes/example"
+        )
+
+        #expect(subject.paths(of: .swift) == ["Package.swift", "Tests/Outer Tests/Outer Tests.swift"])
+    }
+
+    @Test
+    func `A leaf beside the package's own folders keeps every file in its folder`() throws {
+        let leaf = manifest + "let package = Package(name: \"example-app\", targets: [.target(name: \"Example App\")])\n"
+        let subject = try subject(
+            [
+                ("Package.swift", manifest),
+                ("Sources/Example.swift", "enum Example {}\n"),
+                ("example-app/Package.swift", leaf),
+                ("example-app/App/Main.swift", "enum Main {}\n"),
+            ],
+            of: "rule-works/example"
+        )
+
+        #expect(subject.paths(of: .swift) == ["Package.swift", "Sources/Example.swift"])
     }
 #endif

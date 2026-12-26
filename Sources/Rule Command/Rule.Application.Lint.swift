@@ -44,6 +44,7 @@
                 discussion: """
                     Run it in a package directory of a Git checkout. It lints the working tree and leaves out \
                     every package nested in the folder: a product's root and each leaf get a run of their own. \
+                    Of a package nested under Sources or Tests it leaves out only the manifest and the files of its targets. \
                     Each finding is one line: \
                     location, severity, rule and message; errors come last, then every rule over \
                     the repository's limit, then the outcome. The exit status is the one a strict \

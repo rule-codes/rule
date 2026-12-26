@@ -290,6 +290,7 @@ let package = Package(
             name: "Rule Source Workspace",
             dependencies: [
                 .target(name: "Rule"),
+                .target(name: "Rule Manifest"),
                 .target(name: "Rule Source Policy"),
                 .product(name: "Byte", package: "byte", condition: .when(traits: ["Command"])),
                 .product(name: "File System", package: "file-system", condition: .when(traits: ["Command"])),
@@ -298,6 +299,7 @@ let package = Package(
                 .product(name: "Git Client", package: "git", condition: .when(traits: ["Command"])),
                 .target(name: "Source Measurement"),
                 .product(name: "Package Manager Model", package: "package-manager", condition: .when(traits: ["Command"])),
+                .product(name: "SwiftParser", package: "swift-syntax", condition: .when(traits: ["Command"])),
             ]
         ),
         .target(

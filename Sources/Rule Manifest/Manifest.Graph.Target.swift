@@ -1,4 +1,5 @@
 #if Manifest
+    package import File_System
     package import Path
     package import SwiftSyntax
 
@@ -10,6 +11,12 @@
             package let position: AbsolutePosition
             package var edges: [Edge]
             package var c: Swift::Bool = false
+        }
+    }
+
+    extension Manifest.Graph.Target {
+        package var directory: File.Directory? {
+            (path ?? Path::Path(checking: (kind == .test ? "Tests/" : "Sources/") + name)).map { File.Directory($0) }
         }
     }
 #endif

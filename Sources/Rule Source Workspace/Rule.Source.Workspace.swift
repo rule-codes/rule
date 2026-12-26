@@ -98,22 +98,24 @@
             } catch { throw .filesystem("cannot canonicalize source root \(rootPath): \(error)") }
 
             var sources: [Git.Path] = []
-            var packages: [[Swift.Substring]] = []
             for path in paths where path.hasSuffix(".swift") {
                 guard let tracked = Git.Path(rawValue: path) else {
                     throw .configuration("invalid source artifact path \(path)")
                 }
                 sources.append(tracked)
-                if path != "Package.swift", path.hasSuffix("/Package.swift"),
-                    try Package.Manifest.recognizes(bytes(of: tracked, under: root))
-                {
-                    packages.append(Array(path.split(separator: "/").dropLast()))
-                }
+            }
+            var packages: [Nested] = []
+            for path in sources where path.description.hasSuffix("/Package.swift") {
+                let manifest = try bytes(of: path, under: root)
+                guard Package.Manifest.recognizes(manifest),
+                    let folder = Git.Path(rawValue: path.components.dropLast().joined(separator: "/"))
+                else { continue }
+                packages.append(.init(folder: folder, manifest: manifest, among: sources))
             }
             var candidates: Swift.Set<Git.Path> = ["Package.swift"]
             let upstream = repository(of: identity).map { "\($0.owner)" == Rule::Rule.forks } ?? false
             for path in sources
-            where !packages.contains(where: { path.components.starts(with: $0) })
+            where !packages.contains(where: { $0.holds(path) })
                 && !(upstream && path.isWithin("Tests"))
             {
                 candidates.insert(path)

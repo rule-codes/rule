@@ -60,6 +60,7 @@
                         outcome = try Lint.Run.run(
                             paths: [rootPath],
                             capturing: .all,
+                            owning: Swift.Set(subject.paths(of: .swift).compactMap { Path::Path(checking: $0.description) }),
                             configuration: Lint.Configuration { selected },
                             including: { listed.contains($0.portable) }
                         )
