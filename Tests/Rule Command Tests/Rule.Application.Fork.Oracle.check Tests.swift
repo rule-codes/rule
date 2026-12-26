@@ -84,7 +84,7 @@
 
                 @Test
                 func `tests that hang only beside each other are no gap where the original's do too, and one where they do not`() async throws {
-                    let tests = ["M.Tests/B.swift": Self.meeting]
+                    let tests = ["M.Tests/B.swift": Self.meeting, "N.Tests/N.swift": "import Testing\n@Test func other() {}\n"]
                     let both = try await Self.check(original: "true", fork: "true", tests: tests, silence: 20)
                     #expect(!both.failed)
                     #expect(both.gaps.isEmpty)
@@ -96,14 +96,11 @@
             #endif
 
             @Test
-            func `with several test targets the hung tests are named and run serially, and a test that hangs alone stays a gap`() async throws {
-                let other = "import Testing\n@Test func other() {}\n"
-                let meeting = try await Self.check(original: "true", fork: "true", tests: ["M.Tests/B.swift": Self.meeting, "N.Tests/N.swift": other], silence: 15)
-                #expect(!meeting.failed)
-                #expect(meeting.gaps.isEmpty)
-                let alone = try await Self.check(original: "false", fork: "true", tests: ["M.Tests/B.swift": Self.meeting, "N.Tests/H.swift": Self.endless], silence: 15)
-                #expect(alone.failed)
-                #expect(alone.gaps.contains { $0.message.contains("time limit") && $0.message.contains("endless()") })
+            func `with several test targets a test that hangs alone beside others that hang only together stays a gap`() async throws {
+                let tests = ["M.Tests/B.swift": Self.meeting, "N.Tests/H.swift": Self.endless]
+                let found = try await Self.check(original: "false", fork: "true", tests: tests, silence: 15)
+                #expect(found.failed)
+                #expect(found.gaps.contains { $0.message.contains("time limit") && $0.message.contains("endless()") })
             }
 
             #if os(Linux)
@@ -187,13 +184,21 @@
                 import Testing
                 import M
 
-                nonisolated(unsafe) var present = 0
+                actor Present {
+                    var count = 0
+                    func add(_ more: Int) -> Int {
+                        count += more
+                        return count
+                    }
+                }
+
+                let present = Present()
 
                 func meet() async throws {
-                    present += 1
+                    _ = await present.add(1)
                     try await Task.sleep(nanoseconds: 2_000_000_000)
-                    if M.shared, present > 1 { try await Task.sleep(nanoseconds: 100_000_000_000_000) }
-                    present -= 1
+                    if M.shared, await present.add(0) > 1 { try await Task.sleep(nanoseconds: 100_000_000_000_000) }
+                    _ = await present.add(-1)
                 }
 
                 @Test func first() async throws { try await meet() }
