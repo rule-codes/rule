@@ -4,7 +4,7 @@
     extension Rule.Sweep.Method {
         package var revision: Swift.Int {
             switch self {
-            case .tests: 2
+            case .tests: 3
             case .package: 2
             case .allocations: 3
             case .validate: 1
