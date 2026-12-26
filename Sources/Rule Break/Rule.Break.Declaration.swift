@@ -40,10 +40,10 @@
             node.tokens(viewMode: .sourceAccurate).map(\.text).joined(separator: " ")
         }
 
-        static func isAside(around node: some SyntaxProtocol, in uses: Rule.Break.Uses) -> Swift.Bool {
+        static func isAside(around node: some SyntaxProtocol, in uses: Rule.Break.Uses, own: Rule.Break.Uses) -> Swift.Bool {
             var current: Syntax? = Syntax(node)
             while let node = current {
-                if let variable = node.as(VariableDeclSyntax.self), isAside(variable, in: uses) { return true }
+                if let variable = node.as(VariableDeclSyntax.self), isAside(variable, in: isPrivate(variable) ? own : uses) { return true }
                 current = node.parent
             }
             return false
@@ -54,13 +54,19 @@
         }
 
         private static func isAside(_ variable: VariableDeclSyntax, in uses: Rule.Break.Uses) -> Swift.Bool {
-            guard variable.bindings.count == 1, let name = variable.bindings.first?.pattern.as(IdentifierPatternSyntax.self)?.identifier.text else {
-                return false
-            }
+            guard let name = name(of: variable) else { return false }
             if let block = variable.parent?.parent?.as(CodeBlockItemListSyntax.self), block.parent?.is(SourceFileSyntax.self) != true {
                 return Rule.Break.Uses(in: Syntax(block)).isAside(name)
             }
             return !isShared(variable) && uses.isAside(name)
+        }
+
+        static func name(of variable: VariableDeclSyntax) -> Swift.String? {
+            variable.bindings.count == 1 ? variable.bindings.first?.pattern.as(IdentifierPatternSyntax.self)?.identifier.text : nil
+        }
+
+        static func isPrivate(_ declared: some SyntaxProtocol) -> Swift.Bool {
+            modifiers(of: Syntax(declared))?.contains { $0.detail == nil && $0.name.tokenKind == .keyword(.private) } == true
         }
 
         static func isShared(_ declared: some SyntaxProtocol) -> Swift.Bool {

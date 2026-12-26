@@ -10,6 +10,7 @@
             var hashers: Swift.Set<Swift.String> = []
             var shared: Swift.Set<Swift.String> = []
             var callers: [Swift.String: Swift.Set<Caller>] = [:]
+            var edge = Rule.Break.Edge()
         }
     }
 
@@ -23,11 +24,12 @@
                 hashers.formUnion(own.hashers)
                 shared.formUnion(own.shared)
                 callers.merge(own.callers) { $0.union($1) }
+                edge.merge(own.edge)
             }
         }
 
         init(in node: Syntax) {
-            let visitor = Visitor()
+            let visitor = Visitor(asides: Names.asides(in: node))
             visitor.walk(node)
             self = visitor.uses
         }

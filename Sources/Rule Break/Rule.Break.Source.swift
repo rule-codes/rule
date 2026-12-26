@@ -14,7 +14,8 @@
                 bytes = Swift.Array(text.utf8)
                 let tree = OperatorTable.standardOperators.foldAll(Parser.parse(source: text)) { _ in }
                 let converter = SourceLocationConverter(fileName: file.rawValue, tree: tree)
-                let visitor = Visitor(file: file, converter: converter, uses: uses ?? .init([text]), platform: platform)
+                let own = Rule.Break.Uses([text])
+                let visitor = Visitor(file: file, converter: converter, uses: uses ?? own, own: own, platform: platform)
                 visitor.walk(tree)
                 breaks = visitor.breaks
             }

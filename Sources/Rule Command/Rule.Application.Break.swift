@@ -49,12 +49,14 @@
                     counts as unnoticed. Each break that no test notices is printed as unnoticed, \
                     with its file, line and change. Not broken are default arguments, macros, code inside a closure's \
                     return, a value whose type has no plain default, assert (a release build has none), reserveCapacity with the values that only feed it (they change \
-                    only the speed), a value that is read only for the debugDescription of an error, and an underestimatedCount that would become 0, which is a right estimate of any \
+                    only the speed), a value that is read only for the debugDescription of an error, also through a private function that puts it there, a bound in a \
+                    precondition whose next condition reads an array or a span one past its end and traps, and an underestimatedCount that would become 0, which is a right estimate of any \
                     sequence.
 
                     Two ways narrow what is broken: --since breaks only on the lines that differ from where the checkout \
                     left the given commit (origin/main for what a push brings), and --public only inside public and open \
-                    declarations. An unnoticed break is printed with a digest of the exact code of its declaration. A \
+                    declarations. With --since, standard output has one line for each unnoticed break, with its file, line and \
+                    change, and at the end their number; the rest goes to standard error, and --json is as without it. An unnoticed break is printed with a digest of the exact code of its declaration. A \
                     reason with the claim unnoticeable records why no test can or should notice it; the break is printed \
                     as reasoned once that reason counts.
 

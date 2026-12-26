@@ -302,6 +302,15 @@
     }
 
     extension Rule.Application.Break.Trial {
+        static func pushed(_ unnoticed: [Rule::Rule.Break]) -> [Swift.String] {
+            unnoticed.map { "\($0.file):\($0.position.line): \($0.change)" }
+                + ["\(unnoticed.count) \(unnoticed.count == 1 ? "change" : "changes") on changed lines that no test notices"]
+        }
+
+        private func tell(_ line: Swift.String) {
+            if changes == nil { print(line) } else { Console.Output.error("\(line)\n") }
+        }
+
         func show(_ regions: Regions, json: Swift.Bool) {
             let shown = Rule::Rule.Coverage.Region.outermost(regions.unrun)
             for region in shown {
@@ -316,7 +325,7 @@
                     )
                 } else {
                     let place = "\(region.file):\(region.start.line):\(region.start.column)-\(region.end.line):\(region.end.column)"
-                    print("unrun\t\(place)\t\(text.prefix(80))")
+                    tell("unrun\t\(place)\t\(text.prefix(80))")
                 }
             }
             if json {
@@ -327,7 +336,7 @@
                     ]).serialize()
                 )
             } else {
-                print(
+                tell(
                     "\(regions.unrun.count) of \(regions.all.count) stretches never ran, \(shown.count) of them not inside another; the build and run with coverage used \(Rule::Rule.Limits.spelled(regions.processor)) of processor time"
                 )
             }
@@ -345,7 +354,7 @@
                             ]).serialize()
                         )
                     } else {
-                        print("\(state)\t\(found.file):\(found.position.line)\t\(found.change)\t\(found.place.name)\t\(found.place.digest)\t\(outcome.judged.said(at: found.place))")
+                        tell("\(state)\t\(found.file):\(found.position.line)\t\(found.change)\t\(found.place.name)\t\(found.place.digest)\t\(outcome.judged.said(at: found.place))")
                     }
                 }
             }
@@ -358,7 +367,7 @@
                         ]).serialize()
                     )
                 } else {
-                    print("reasoned\t\(found.file):\(found.position.line)\t\(found.change)\t\(reason)")
+                    tell("reasoned\t\(found.file):\(found.position.line)\t\(found.change)\t\(reason)")
                 }
             }
             for (test, configuration) in outcome.unsteady {
@@ -369,10 +378,10 @@
                         ]).serialize()
                     )
                 } else {
-                    print("unsteady test\t\(test.name)\tfails now and then in the \(configuration.rawValue) build with nothing broken; it was left out")
+                    tell("unsteady test\t\(test.name)\tfails now and then in the \(configuration.rawValue) build with nothing broken; it was left out")
                 }
             }
-            for line in Rule.Application.Reasons.lines(outcome.judged, json: json) { print(line) }
+            for line in Rule.Application.Reasons.lines(outcome.judged, json: json) { if json { print(line) } else { tell(line) } }
             let tried = outcome.unnoticed.count + outcome.reasoned.count + outcome.noticed + outcome.stopped
             if json {
                 print(
@@ -388,9 +397,10 @@
                     ]).serialize()
                 )
             } else {
-                print(
+                tell(
                     "\(tried + outcome.refused.count) breaks: \(outcome.refused.count) refused by the compiler, \(outcome.noticed) noticed, \(outcome.stopped) stopped by a limit, \(outcome.unnoticed.count) unnoticed, \(outcome.reasoned.count) with a reason that counts; \(outcome.builds) builds used \(Rule::Rule.Limits.spelled(outcome.building)) of processor time, the runs \(Rule::Rule.Limits.spelled(outcome.running)); \(outcome.debug.noticed) were noticed only in a debug build, which used \(Rule::Rule.Limits.spelled(outcome.debug.building + outcome.debug.running))"
                 )
+                if changes != nil { for line in Self.pushed(outcome.unnoticed) { print(line) } }
             }
         }
     }

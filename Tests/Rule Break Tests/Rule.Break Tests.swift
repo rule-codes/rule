@@ -351,6 +351,83 @@
             #expect(Rule.Break.Platform(system: "Windows").compiles("#if os(Windows)\n    let a = 1\n#endif\n"))
         }
 
+        @Test func `a private value that only feeds reserveCapacity and otherwise reads only itself is not broken, and one read elsewhere or not private is`() {
+            func text(_ modifier: Swift.String, _ more: Swift.String = "") -> Swift.String {
+                """
+                struct Node {
+                    func all() { list.reserveCapacity(leaves) }
+                    \(modifier)var leaves: Int { nodes.reduce(0) { $0 + $1.leaves } }
+                    \(more)
+                }
+                """
+            }
+            #expect(Self.lines(Self.breaks(text("private "))) == [])
+            #expect(Self.lines(Self.breaks(text(""))) == [3])
+            #expect(Self.lines(Self.breaks(text("private ", "func isBig() -> Bool { leaves == 9 }"))) == [3, 4])
+        }
+
+        @Test func `a private value read only for a text that a private function puts in a debugDescription is not broken, and the nearest others are`() {
+            func text(_ body: Swift.String, _ modifier: Swift.String = "private ") -> Swift.String {
+                """
+                extension Decoder {
+                    \(modifier)func context(_ text: String, _ path: Path) -> Context { \(body) }
+                    private var found: String { value == nil ? "nothing" : "a value" }
+                    func fail() -> Failure { .init(context("found \\(found)", path)) }
+                }
+                """
+            }
+            let told = ".init(codingPath: path, debugDescription: \"\\(text) here\")"
+            #expect(Self.lines(Self.breaks(text(told))) == [])
+            #expect(Self.lines(Self.breaks(text(told, ""))) == [3])
+            #expect(Self.lines(Self.breaks(text(".init(codingPath: [text], debugDescription: text)"))) == [3])
+            #expect(Self.lines(Self.breaks(text(told) + "\nfunc place(_ context: (String, Path) -> Int) {}")) == [3])
+            let elsewhere = "struct Other { func isFound() -> Bool { found == \"x\" }; let found: String }"
+            #expect(Self.lines(Rule.Break.Source(text(told), file: "Side.swift", uses: .init([text(told), elsewhere])).breaks) == [])
+        }
+
+        static let ledger = """
+            struct Ledger {
+                let end: Int
+                var marks: Swift::Span<Int> {
+                    get {
+                        let span = unsafe Swift::Span(_unsafeStart: base, count: end)
+                        return unsafe _overrideLifetime(span, borrowing: self)
+                    }
+                }
+                let names: [String]
+                let raw: UnsafePointer<Int>
+                func isTaken(_ place: Int) -> Bool { marks[place] & 1 == 1 }
+                func isRaw(_ place: Int) -> Bool { raw[place] == 1 }
+                func isLate(_ place: Int) -> Bool { place > 3 && marks[place] == 1 }
+            """
+
+        static func shifts(_ line: Swift.String) -> Swift.Int {
+            breaks("\(ledger)\n    func a(_ i: Int) { \(line) }\n}").count { found in
+                found.kind == .comparison && found.position.line == 14 && ["end", "limit", "count"].contains { found.change.contains($0) }
+            }
+        }
+
+        @Test func `a bound in a precondition is not shifted where the next condition reads past the end and traps`() {
+            for line in [
+                "precondition(i < end && isTaken(i))", "precondition(end > i && !isTaken(i))", "precondition(i < end && isBig && marks[i] > 1)",
+                "Swift::precondition((i < end) && isTaken(i))", "precondition(i < names.count && names[i] == name)",
+            ] {
+                #expect(Self.shifts(line) == 0, "\(line)")
+            }
+        }
+
+        @Test func `a bound is shifted where the next condition may not trap, reads another place, or is not reached, and where false is an answer`() {
+            for line in [
+                "precondition(i < end && isRaw(i))", "precondition(i < end && isLate(i))", "precondition(i < end && isTaken(j))",
+                "precondition(isTaken(i) && i < end)", "precondition(i < end || isTaken(i))", "precondition(i < limit && isTaken(i))",
+                "guard i < end && isTaken(i) else { return }",
+            ] {
+                #expect(Self.shifts(line) == 1, "\(line)")
+            }
+            let two = "\(Self.ledger)\n    func a(_ i: Int) { precondition(i < end && isTaken(i)) }\n}\nstruct Other { let end = 2 }"
+            #expect(Self.breaks(two).contains { $0.kind == .comparison && $0.position.line == 14 })
+        }
+
         @Test func `the copy does not turn warnings into errors`() {
             #expect(Rule.Break.Switch.manifest("[.a, .treatAllWarnings(as: .error),]") == "[.a, ]")
         }
