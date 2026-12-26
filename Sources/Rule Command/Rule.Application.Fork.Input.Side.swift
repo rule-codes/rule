@@ -56,7 +56,10 @@
             try await Rule.Application.Conformances.copy(folder, to: "\(directory)/Sources", build: ".build", following: true)
             for platform in ["linux", "macos", "windows"] { Rule.Application.Sweep.remove("\(directory)/Sources/original-\(platform).patch") }
             try Rule.Application.Compose.write(Program.source + "\n", at: "\(directory)/Sources/\(Program.support)")
-            let traits = member.manifest.traits.filter { "\($0.name)" == "default" }.flatMap { $0.enabledTraits.map { "\($0)" } }.sorted()
+            let defaults = member.manifest.traits.filter { "\($0.name)" == "default" }.flatMap { $0.enabledTraits.map { "\($0)" } }.sorted()
+            let stated = Rule.CI.Command.text(atPath: "\(folder)/\(Rule::Rule.Fork.Input.traits)").map(Rule::Rule.Fork.Input.traits(stated:))
+            Rule.Application.Sweep.remove("\(directory)/Sources/\(Rule::Rule.Fork.Input.traits)")
+            let traits = stated ?? (defaults.isEmpty ? nil : defaults)
             try Rule.Application.Compose.write(
                 Program.manifest(of: package, named: identity, products: products.map { "\($0.name)" }, traits: traits),
                 at: "\(directory)/Package.swift"

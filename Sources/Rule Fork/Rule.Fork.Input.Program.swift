@@ -14,10 +14,10 @@
             of package: Swift.String,
             named identity: Swift.String,
             products: [Swift.String],
-            traits: [Swift.String] = []
+            traits: [Swift.String]? = nil
         ) -> Swift.String {
-            let asked = traits.isEmpty ? "" : ", traits: [\(traits.map(\.debugDescription).joined(separator: ", "))]"
-            let (tools, mode) = traits.isEmpty ? ("5.9", "") : ("6.1", ",\n    swiftLanguageModes: [.v5]")
+            let asked = traits.map { ", traits: [\($0.map(\.debugDescription).joined(separator: ", "))]" } ?? ""
+            let (tools, mode) = traits == nil ? ("5.9", "") : ("6.1", ",\n    swiftLanguageModes: [.v5]")
             let taken = products.map { ".product(name: \($0.debugDescription), package: \(identity.debugDescription))" }.joined(separator: ", ")
             return """
                 // swift-tools-version: \(tools)

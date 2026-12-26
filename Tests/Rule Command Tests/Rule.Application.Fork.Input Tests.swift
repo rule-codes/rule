@@ -144,6 +144,62 @@
             #expect(Rule.CI.Command.text(atPath: "\(work)/elsewhere/deeper/same/Sources/Shared.swift") == "let shared = 1\n")
         }
 
+        @Test func `the traits the folder states build both sides in place of the default traits`() async throws {
+            let work = try Rule.Application.Fork.work("", tool: "input-traits-test", for: "a/Box")
+            defer { Rule.Application.Sweep.remove(work) }
+            try Rule.Application.Compose.make("\(work)/folder")
+            try Rule.Application.Compose.write(
+                """
+                import Box
+
+                Same(
+                    make: { random in random.number(0...99) },
+                    show: { "\\($0)" },
+                    causes: [],
+                    operations: [("lid", { _ in lid() })]
+                ).run()
+                """,
+                at: "\(work)/folder/main.swift"
+            )
+            try Rule.Application.Compose.write("Lid\n", at: "\(work)/folder/traits")
+            var built: [Side] = []
+            for (name, answer) in [("original", "open"), ("fork", "shut")] {
+                let package = "\(work)/\(name)/Box"
+                try Rule.Application.Compose.make("\(package)/Sources/Box")
+                try Rule.Application.Compose.write(
+                    """
+                    public func lid() -> String {
+                        #if Lid
+                            "\(answer)"
+                        #else
+                            "none"
+                        #endif
+                    }
+                    """,
+                    at: "\(package)/Sources/Box/Box.swift"
+                )
+                try Rule.Application.Compose.write(
+                    """
+                    // swift-tools-version: 6.1
+                    import PackageDescription
+                    let package = Package(
+                        name: "Box",
+                        products: [.library(name: "Box", targets: ["Box"])],
+                        traits: ["Lid"],
+                        targets: [.target(name: "Box")]
+                    )
+                    """,
+                    at: "\(package)/Package.swift"
+                )
+                try await Side.lay(package, with: "\(work)/folder", into: "\(work)/\(name)/same")
+                #expect(Rule.CI.Command.text(atPath: "\(work)/\(name)/same/Sources/traits") == nil)
+                built.append(try await Side(built: "\(work)/\(name)/same", seed: 1, until: Swift.ContinuousClock.now.advanced(by: .seconds(600))))
+            }
+            let gaps = try await Input.gaps((built[0], built[1]), from: 0, count: 2)
+            #expect(gaps.count == 2)
+            #expect(gaps.allSatisfy { $0.message.contains("lid: the original gives open; the fork gives shut") })
+        }
+
         @Test func `two answers are shown from shortly before their first difference`() {
             let lead = Swift.String(repeating: "a", count: 100)
             let shown = Input.differing(lead + "b", lead + "c")

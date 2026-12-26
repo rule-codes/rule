@@ -15,5 +15,13 @@
         static let separator = " | "
 
         package static let checked = 10_000
+
+        package static let traits = "traits"
+
+        package static func traits(stated text: Swift.String) -> [Swift.String] {
+            text.split(whereSeparator: \.isNewline)
+                .map { Swift.String($0.drop(while: \.isWhitespace).reversed().drop(while: \.isWhitespace).reversed()) }
+                .filter { !$0.isEmpty }
+        }
     }
 #endif

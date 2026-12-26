@@ -95,5 +95,12 @@
             #expect(manifest.contains(#".package(path: "/work/Box", traits: ["Lid"])"#))
             #expect(manifest.contains("swiftLanguageModes: [.v5]"))
         }
+
+        @Test func `the stated traits are one name on each line, and an empty list asks for none`() {
+            #expect(Input.traits(stated: "Lid\n\n  default \r\nHinge\n") == ["Lid", "default", "Hinge"])
+            #expect(Input.traits(stated: "\n").isEmpty)
+            let manifest = Input.Program.manifest(of: "/work/Box", named: "Box", products: ["Box"], traits: [])
+            #expect(manifest.contains(#".package(path: "/work/Box", traits: [])"#))
+        }
     }
 #endif

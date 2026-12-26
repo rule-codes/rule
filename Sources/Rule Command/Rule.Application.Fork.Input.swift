@@ -57,6 +57,11 @@
                     `original-macos.patch`, `original-windows.patch`), which `git apply` puts on the original there before the \
                     build. It changes only what the compiler needs, and nothing the original does.
 
+                    Both sides are built with the default traits of the fork's manifest. To compare code behind another trait, the \
+                    folder holds a file `traits`, one trait name on each line. It is the whole list both sides are built with, in place \
+                    of the defaults, so name each default that is wanted too, or the line `default` for all of them; an empty file \
+                    builds both without any trait. Each name must be a trait of the original and of the fork.
+
                     How it compares. Input number n is the same on both sides and on each system. A difference is another text, a \
                     refusal on one side alone, or an end of the process, also by an input that takes longer than 20 seconds. The \
                     rest of the inputs still runs.
