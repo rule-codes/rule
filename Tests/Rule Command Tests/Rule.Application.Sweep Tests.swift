@@ -174,7 +174,7 @@
                         .command(arguments: ["fetch"], termination: .exited(code: 128), stdout: [], stderr: Swift.Array(message.utf8))
                     )
                     #expect(error == "git fetch: \(message)")
-                    #expect(Rule.Application.Sweep.unfetched(error).isEmpty)
+                    #expect(Rule.Application.Sweep.unfetched(error).map(\.kind) == [.failed])
                 }
                 let lost = Rule.Application.Sweep.unfetched("fatal: unable to access 'https://github.com/a/b/': Could not resolve host: github.com")
                 #expect(lost.map(\.kind) == Swift.Array(repeating: .network, count: Rule.Application.Sweep.tries))

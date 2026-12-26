@@ -35,7 +35,7 @@
                     that is a text is looked for in the line's detail and in the logs under logs/, composed/logs/, \
                     checklogs/, reportlogs/ and lintlogs/ (for interface, in the log census interface wrote of its package). With --measured it reads every results-*.jsonl of the sweep's work and plan.json: the sweep \
                     measured when a result is green or red, or nothing planned was left unmeasured (every result is \
-                    excepted, offplatform, notbuilt or empty). The reason it did not measure is written to \
+                    excepted, offplatform, notbuilt or empty, or needs a repository the runner cannot read). The reason it did not measure is written to \
                     GITHUB_OUTPUT as reason=. The exit status is 0 when it measured, 1 when it did not, 2 when the \
                     check is not named.
                     """

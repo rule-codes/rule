@@ -99,7 +99,9 @@
         static let tries = 4
 
         static func unfetched(_ error: Swift.String) -> [Sweep::Sweep.Attempt] {
-            guard !Rule::Rule.Sweep.Outage.refused(in: error) else { return [] }
+            guard !Rule::Rule.Sweep.Outage.refused(in: error) else {
+                return [.init(kind: .failed, detail: "its checkout is \(Rule::Rule.Sweep.Outage.unreadable)")]
+            }
             return Swift.Array(repeating: Sweep::Sweep.Attempt(kind: .network, detail: "its checkout could not be fetched"), count: tries)
         }
 

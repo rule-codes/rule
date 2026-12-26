@@ -74,6 +74,14 @@
             #expect(steadiness.outage(among: []) == nil)
         }
 
+        @Test func `a repository the runner may no longer read ends the count of outages`() {
+            var steadiness = Rule.Sweep.Steadiness()
+            _ = steadiness.settle(Self.result(.notrun, [Self.network, Self.network, Self.network]))
+            #expect(steadiness.outage(among: []) != nil)
+            _ = steadiness.settle(Self.result(.notrun, [.init(kind: .failed, detail: "its checkout is \(Rule.Sweep.Outage.unreadable)")]))
+            #expect(steadiness.outage(among: []) == nil)
+        }
+
         @Test func `two lines of one repository, kept from two sweeps at once, are read as one`() {
             var one = Rule.Sweep.Steadiness()
             _ = one.settle(Self.result(.red, [Self.failed]))
