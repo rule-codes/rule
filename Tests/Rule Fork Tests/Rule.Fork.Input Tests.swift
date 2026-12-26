@@ -43,6 +43,21 @@
             #expect(answers.progress(of: 9) == "5 of 9 inputs answered, ends of the process: 1 with exit code 134, 2 with exit code 142")
         }
 
+        @Test func `the kept texts stand for the hashes, and an end of the process stays`() {
+            var answers = Self.answers(["4\tgives\ta1\t"])
+            _ = answers.end(at: (4, 1), of: 3, "133")
+            _ = answers.take("4\tgives\tc3\t")
+            let kept = Self.answers(["4\tgives\tone\t", "4\tgives\tthree\t"])
+            #expect(answers.whole(4, from: kept).map(\.said) == ["gives one", "ends 133", "gives three"])
+        }
+
+        @Test func `two answers are shown from shortly before their first difference`() {
+            let lead = Swift.String(repeating: "a", count: 100)
+            let shown = Input.Answer.differing(lead + "b", lead + "c")
+            #expect(shown.0 == "…" + Swift.String(repeating: "a", count: 60) + "b")
+            #expect(shown.1.hasSuffix("ac"))
+        }
+
         @Test func `two sides that refuse with other words differ by another message only`() {
             let theirs = Self.answers(["0\trefuses\tab\t1", "1\trefuses\tab\t1", "2\tgives\tab\t", "3\tgives\tab\t"])
             let ours = Self.answers(["0\trefuses\tab\t2", "1\trefuses\tcd\t1", "2\trefuses\t\t1", "3\tgives\tab\t"])

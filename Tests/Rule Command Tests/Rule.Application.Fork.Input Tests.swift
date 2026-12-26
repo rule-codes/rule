@@ -84,6 +84,30 @@
             #expect(again == gaps)
         }
 
+        @Test func `a difference that does not come back gets no cause, and shows what both sides gave then`() async throws {
+            let work = try Rule.Application.Fork.work("", tool: "input-once-test", for: "a/Box")
+            defer { Rule.Application.Sweep.remove(work) }
+            let once = "mkdir(\"\(work)/once\", 0o700) == 0"
+            let sides = try await Self.sides(
+                work,
+                original: Self.box("number * 2", "String(number / 2)"),
+                fork: "import Foundation\n"
+                    + Self.box("number % 10 == 0 ? 0 : number == 33 ? 67 : number == 44 && \(once) ? 1 : number * 2", "String(number / 2)")
+            )
+            let gaps = try await Input.gaps(sides, from: 0, count: 400)
+            let gone = gaps.filter { $0.message.contains("did not come back") }
+            #expect(gone.count == 1 && gone.allSatisfy { $0.cause.isEmpty })
+            #expect(
+                gone.first?.message.hasSuffix(
+                    "(1 did not come back, 0 of them next to another), double: the original gives 88; the fork gives 1; the input: 44"
+                ) == true
+            )
+            let cause = gaps.filter { !$0.cause.isEmpty }
+            #expect(cause.map(\.cause) == ["a multiple of ten"])
+            #expect(!Swift.Set(cause.flatMap(\.numbers)).isSuperset(of: gone.flatMap(\.numbers)))
+            #expect(gaps.contains { $0.message.hasSuffix("the fork gives 67; the input: 33") })
+        }
+
         @Test func `a program that imports Testing finds its library and answers`() async throws {
             let work = try Rule.Application.Fork.work("", tool: "input-testing-test", for: "a/Box")
             defer { Rule.Application.Sweep.remove(work) }
@@ -198,13 +222,6 @@
             let gaps = try await Input.gaps((built[0], built[1]), from: 0, count: 2)
             #expect(gaps.count == 2)
             #expect(gaps.allSatisfy { $0.message.contains("lid: the original gives open; the fork gives shut") })
-        }
-
-        @Test func `two answers are shown from shortly before their first difference`() {
-            let lead = Swift.String(repeating: "a", count: 100)
-            let shown = Input.differing(lead + "b", lead + "c")
-            #expect(shown.0 == "…" + Swift.String(repeating: "a", count: 60) + "b")
-            #expect(shown.1.hasSuffix("ac"))
         }
     }
 #endif

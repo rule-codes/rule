@@ -66,6 +66,11 @@
                     refusal on one side alone, or an end of the process, also by an input that takes longer than 20 seconds. The \
                     rest of the inputs still runs.
 
+                    Before any cause is tried, each input that differs runs again as it is on both sides. One that then agrees gets no \
+                    cause: its difference did not come back, which a race in the fork can do, so it stays a gap of its own. Its message \
+                    shows what both sides gave in the first pass, whose full texts the command keeps in the work directory, and says how \
+                    many of these inputs lie next to another of them.
+
                     An accepted difference is known by its cause, never by its place. A cause has a name and a function that takes it \
                     out of an input and leaves the rest. The command runs each input that differs again without a cause: only when \
                     both sides then agree in every operation did that cause make the difference. When several are needed, all of them \
@@ -154,6 +159,7 @@
     }
 
     extension Rule.Application.Fork.Input {
+        typealias Answer = Rule::Rule.Fork.Input.Answer
         typealias Answers = Rule::Rule.Fork.Input.Answers
         typealias Gap = Rule::Rule.Fork.Input.Gap
 
@@ -220,7 +226,15 @@
         static func gaps(_ sides: (original: Side, fork: Side), from first: Swift.Int, count: Swift.Int) async throws(Rule::Rule.Error) -> [Gap] {
             let theirs = try await sides.original.answers(from: first, count: count).get()
             let ours = try await sides.fork.answers(from: first, count: count).get()
-            let differing = theirs.differing(from: ours)
+            var differing = theirs.differing(from: ours)
+            let again = try await both(sides, differing.map { ($0, []) })
+            let gone = differing.filter { again.original.cases[$0] == again.fork.cases[$0] }
+            differing.removeAll(where: Swift.Set(gone).contains)
+            let kept: Kept = { numbers in
+                let original = sides.original.texts(of: numbers, from: first, count: count)
+                let fork = sides.fork.texts(of: numbers, from: first, count: count)
+                return { (theirs.whole($0, from: original), ours.whole($0, from: fork)) }
+            }
             var causes: [Swift.String: Swift.Set<Swift.Int>] = [:]
             var left = differing.filter { !Self.explained($0, by: [], (theirs, ours), into: &causes) }
             let all = Swift.Array(sides.fork.causes.indices)
@@ -240,7 +254,28 @@
                 let numbers = numbers.sorted()
                 let named = numbers.prefix(3).map(Swift.String.init).joined(separator: ", ")
                 return Gap(cause: cause, numbers: numbers, message: "\(cause): \(numbers.count) inputs, such as \(named)")
-            } + (try await Self.unexplained(sides, left))
+            } + (try await Self.vanished(sides, gone, kept)) + (try await Self.unexplained(sides, left, kept))
+        }
+
+        private typealias Kept = (Swift.Set<Swift.Int>) -> (Swift.Int) -> (original: [Answer], fork: [Answer])
+
+        private static func vanished(_ sides: (original: Side, fork: Side), _ numbers: [Swift.Int], _ kept: Kept) async throws(Rule::Rule.Error) -> [Gap] {
+            let first = Swift.Array(numbers.prefix(Self.shown))
+            let inputs = try await sides.fork.answers(first.map { ($0, []) }, showing: true).get().inputs
+            let texts = kept(Swift.Set(first))
+            let known = Swift.Set(numbers)
+            let near = numbers.count { known.contains($0 - 1) || known.contains($0 + 1) }
+            let shown = Swift.Set(first)
+            return numbers.map { number in
+                var message = "input \(number) did not come back (\(numbers.count) did not come back, \(near) of them next to another)"
+                if shown.contains(number) {
+                    let answers = texts(number)
+                    if let told = Answer.told(answers.original, answers.fork, of: sides.fork.operations) {
+                        message += ", \(told); the input: \(Answer.cut(inputs[number] ?? ""))"
+                    }
+                }
+                return Gap(cause: "", numbers: [number], message: message)
+            }
         }
 
         private static func explained(
@@ -279,30 +314,28 @@
 
         static let shown = 20
 
-        private static func unexplained(_ sides: (original: Side, fork: Side), _ numbers: [Swift.Int]) async throws(Rule::Rule.Error) -> [Gap] {
+        private static func unexplained(_ sides: (original: Side, fork: Side), _ numbers: [Swift.Int], _ kept: Kept) async throws(Rule::Rule.Error) -> [Gap] {
             let all = Swift.Array(sides.fork.causes.indices)
-            let answers = try await both(sides, numbers.prefix(Self.shown).map { ($0, all) }, showing: true)
+            let first = Swift.Array(numbers.prefix(Self.shown))
+            let answers = try await both(sides, first.map { ($0, all) }, showing: true)
+            let texts = kept(Swift.Set(first))
+            let shown = Swift.Set(first)
             return numbers.map { number in
-                let (theirs, ours) = (answers.original.cases[number] ?? [], answers.fork.cases[number] ?? [])
-                guard let index = zip(theirs, ours).enumerated().first(where: { $1.0 != $1.1 && !($1.0.kind == .refuses && $1.1.kind == .refuses) })?.offset
-                else { return Gap(cause: "", numbers: [number], message: "input \(number) differs") }
-                let (before, after) = Self.differing(theirs[index].said, ours[index].said)
-                return Gap(
-                    cause: "",
-                    numbers: [number],
-                    message: "input \(number) without any cause, \(sides.fork.operations[index]): the original \(before); the fork \(after); the input: "
-                        + Self.cut(answers.fork.inputs[number] ?? "")
-                )
+                var message = "input \(number) differs"
+                if shown.contains(number) {
+                    let input = Answer.cut(answers.fork.inputs[number] ?? "")
+                    let without = Answer.told(answers.original.cases[number] ?? [], answers.fork.cases[number] ?? [], of: sides.fork.operations)
+                    if let without {
+                        message = "input \(number) without any cause, \(without); the input: \(input)"
+                    } else {
+                        let before = texts(number)
+                        if let told = Answer.told(before.original, before.fork, of: sides.fork.operations) {
+                            message += " with its causes, \(told)"
+                        }
+                    }
+                }
+                return Gap(cause: "", numbers: [number], message: message)
             }
         }
-
-        static func differing(_ first: Swift.String, _ last: Swift.String) -> (Swift.String, Swift.String) {
-            let same = zip(first, last).prefix { $0 == $1 }.count
-            let start = Swift.max(0, same - 60)
-            let lead = start > 0 ? "…" : ""
-            return (lead + Self.cut(Swift.String(first.dropFirst(start))), lead + Self.cut(Swift.String(last.dropFirst(start))))
-        }
-
-        private static func cut(_ text: Swift.String) -> Swift.String { text.count > 240 ? "\(text.prefix(240))…" : text }
     }
 #endif

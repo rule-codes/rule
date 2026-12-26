@@ -113,11 +113,18 @@
                             let words = part.split(separator: ":").map { $0.split(separator: ".").compactMap { Int($0) } }
                             numbers.append((words[0][0], words.count > 1 ? words[1] : []))
                         }
-                        answer(numbers, skipping: number("skip"), seed: seed, showing: arguments.contains("--show"))
+                        answer(numbers, skipping: number("skip"), seed: seed, showing: arguments.contains("--show"), kept: value("keep").map(Self.appending))
                     }
                 }
 
-                private func answer(_ numbers: [(number: Int, without: [Int])], skipping: Int, seed: UInt64, showing: Bool) {
+                private static func appending(_ path: String) -> FileHandle {
+                    if !FileManager.default.fileExists(atPath: path) { _ = FileManager.default.createFile(atPath: path, contents: nil) }
+                    let file = FileHandle(forWritingAtPath: path)!
+                    file.seekToEndOfFile()
+                    return file
+                }
+
+                private func answer(_ numbers: [(number: Int, without: [Int])], skipping: Int, seed: UInt64, showing: Bool, kept: FileHandle?) {
                     var skipped = skipping
                     for (number, without) in numbers {
                         var input = input(number, seed: seed)
@@ -126,12 +133,20 @@
                         for operation in operations.dropFirst(skipped) {
                             alarm(20)
                             let written = showing ? Self.escaped : Self.hashed
+                            func answered(_ kind: String, _ given: [String], _ error: (any Error)?) {
+                                let message = error.map { "\($0)" }
+                                func line(_ text: (String) -> String) -> String {
+                                    "\(number)\t\(kind)\t\(given.map(text).joined(separator: " | "))\t\(message.map(text) ?? "")"
+                                }
+                                kept?.write(Data((line(Self.escaped) + "\n").utf8))
+                                say(line(written))
+                            }
                             do {
-                                say("\(number)\tgives\t\(written(try operation.run(input)))\t")
+                                answered("gives", [try operation.run(input)], nil)
                             } catch let refusal as Refusal {
-                                say("\(number)\trefuses\t\(refusal.given.map(written).joined(separator: " | "))\t\(written("\(refusal.error)"))")
+                                answered("refuses", refusal.given, refusal.error)
                             } catch {
-                                say("\(number)\trefuses\t\t\(written("\(error)"))")
+                                answered("refuses", [], error)
                             }
                         }
                         skipped = 0

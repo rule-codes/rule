@@ -10,6 +10,7 @@
     extension Rule.Application.Fork.Input {
         struct Side: Sendable {
             let program: Swift.String
+            let kept: Swift.String
             let seed: Swift.Int
             let operations: [Swift.String]
             let causes: [Swift.String]
@@ -83,14 +84,27 @@
             guard !operations.isEmpty else {
                 throw .process("the program names no operation and ended \(named.code): \((named.out + named.err).prefix(400))")
             }
-            self.init(program: program, seed: seed, operations: operations, causes: Program.names("cause", in: named.out), frameworks: frameworks, end: end)
+            self.init(program: program, kept: "\(directory)/kept", seed: seed, operations: operations, causes: Program.names("cause", in: named.out), frameworks: frameworks, end: end)
         }
 
         func answers(from first: Swift.Int, count: Swift.Int) async -> Swift.Result<Answers, Rule::Rule.Error> {
             let parts = stride(from: first, to: first + count, by: Self.part).map { ($0, Swift.min($0 + Self.part, first + count)) }
-            return await merged(parts, of: count) { place, last in
-                ["--from", "\(place)", "--count", "\(last - place)"]
+            Rule.Application.Sweep.remove(kept)
+            do throws(Rule::Rule.Error) { try Rule.Application.Compose.make(kept) } catch { return .failure(error) }
+            return await merged(parts, of: count) { [kept] place, last in
+                ["--from", "\(place)", "--count", "\(last - place)", "--keep", "\(kept)/\(last)"]
             }
+        }
+
+        func texts(of numbers: Swift.Set<Swift.Int>, from first: Swift.Int, count: Swift.Int) -> Answers {
+            let lasts = Swift.Set(numbers.map { Swift.min(first + (($0 - first) / Self.part + 1) * Self.part, first + count) })
+            var texts = Answers()
+            for last in lasts.sorted() {
+                let lines = (Rule.CI.Command.text(atPath: "\(kept)/\(last)") ?? "").split(separator: "\n")
+                let asked = lines.filter { line in line.split(separator: "\t").first.flatMap { Swift.Int($0) }.map(numbers.contains) ?? false }
+                _ = texts.take(asked.joined(separator: "\n"))
+            }
+            return texts
         }
 
         func answers(_ cases: [(number: Swift.Int, without: [Swift.Int])], showing: Swift.Bool = false) async -> Swift.Result<Answers, Rule::Rule.Error> {

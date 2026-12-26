@@ -47,6 +47,11 @@
             cases.keys.filter { cases[$0] != other.cases[$0] }.sorted()
         }
 
+        package func whole(_ number: Swift.Int, from kept: Self) -> [Rule.Fork.Input.Answer] {
+            var texts = (kept.cases[number] ?? [])[...]
+            return (cases[number] ?? []).map { $0.kind == .ends ? $0 : texts.popFirst() ?? $0 }
+        }
+
         package func refused(beside other: Self, on number: Swift.Int, isLast: Swift.Bool = false) -> Swift.Set<Swift.String>? {
             let (ours, theirs) = (cases[number] ?? [], other.cases[number] ?? [])
             guard ours.count == theirs.count else { return nil }
