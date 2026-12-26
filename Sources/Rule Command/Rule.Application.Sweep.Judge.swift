@@ -94,7 +94,9 @@
             for name in try Rule.Application.Sweep.Graph.entries(of: work).sorted() where name.hasPrefix("results-") && name.hasSuffix(".jsonl") {
                 results += try Rule.Application.Sweep.lines("\(work)/\(name)")
             }
-            let planned = !(try Rule.Application.Sweep.read("\(work)/plan.json")["parts"].array ?? []).isEmpty
+            let plan = Rule::Rule.Composition.Plan(json: try Rule.Application.Sweep.read("\(work)/plan.json"))
+            let planned = !plan.parts.isEmpty
+            results += Rule::Rule.Sweep.Notrun.lost(by: plan, results: results)
             let summary = Rule::Rule.Sweep.Notrun(results: results).summary(of: check, among: results.count)
             print(summary, terminator: "")
             if let file = Environment.read("GITHUB_STEP_SUMMARY"), !file.isEmpty {

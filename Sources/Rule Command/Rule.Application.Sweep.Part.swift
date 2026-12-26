@@ -87,7 +87,7 @@
                     gave no result for it). A test that failed in one and passed in the other makes the repository red \
                     and is named in unstable. A build the machine or the network failed runs again, up to three times, \
                     and so does one in which the compiler crashed, once. A build that is killed or stalls is divided: \
-                    each half of the repositories it tests is built on its own, on what is compiled already, until each has a \
+                    each half of the repositories it tests is built on its own, the lighter first, on what is compiled already, until each has a \
                     result or fails by itself. A fork that cannot stand in one graph with the packages beside it is left out and built after them. A repository whose platforms in \
                     graph.json, from its row in rule.codes' inventory, leave out this platform (linux, or apple elsewhere) is built \
                     and its tests are left out, and so are those of each repository --without-tests names. It writes \
@@ -98,7 +98,8 @@
                     ends at --deadline seconds after its start. A build, listing or test run that writes no output for \
                     --silence seconds is stopped; a repository whose tests hang this way is red, and its detail names \
                     the last test that started. With --container, the part runs in that Docker image (with libsqlite3-dev) at the same paths, with --image the image's \
-                    digest unless given, and what it writes belongs to the user that runs the command. The exit status is 0 when the \
+                    digest unless given, with five sixths of the machine's memory and its swap, so that a build that needs more is killed and divided \
+                    before the machine is lost, and what it writes belongs to the user that runs the command. The exit status is 0 when the \
                     results are written, 2 when the work directory could not be read.
                     """
             )
@@ -159,8 +160,9 @@
 
         package mutating func run() async throws(Rule::Rule.Error) {
             if !container.isEmpty {
-                let container = Rule.Application.Sweep.Container(image: container, seccomp: seccomp)
+                var container = Rule.Application.Sweep.Container(image: container, seccomp: seccomp)
                 do throws(Rule::Rule.Error) {
+                    container.room = .init(meminfo: try Rule::Rule.Composition.text(at: try Rule.Application.Compose.path("/proc/meminfo")))
                     Process.Exit.normal(try await container.run(CommandLine.arguments))
                 } catch {
                     Console.Output.error("rule codes sweep part: \(error)\n")

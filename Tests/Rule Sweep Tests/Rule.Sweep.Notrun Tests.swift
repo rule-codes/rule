@@ -1,6 +1,7 @@
 #if Command
     import JSON
     import Rule
+    import Rule_Composition
     import Rule_Sweep
     import Testing
 
@@ -19,6 +20,20 @@
                 let summary = notrun.summary(of: "linux", among: 4)
                 #expect(summary.hasPrefix("3 of the 4 packages of the linux sweep did not run.\n"))
                 #expect(summary.contains("| 2 | the build was killed | b, c |\n| 1 | the build wrote no output for 900 s | d |\n"))
+            }
+
+            @Test
+            func `a part whose machine was lost is named with the packages it took with it`() throws {
+                let plan = Rule.Composition.Plan(
+                    json: try JSON.parse(#"{"parts":[{"id":"linux-1","tested":["a"]},{"id":"linux-2","tested":["c","b"]},{"id":"linux-3","tested":["d"]}]}"#)
+                )
+                let results = try [#"{"name":"a","state":"green","part":"linux-1"}"#, #"{"name":"d","state":"red","part":"linux-3"}"#].map { try JSON.parse($0) }
+                let lost = Rule.Sweep.Notrun.lost(by: plan, results: results)
+                #expect(Rule.Sweep.Notrun(results: lost).causes == ["its part (linux-2) ended without a result": ["b", "c"]])
+                let summary = Rule.Sweep.Notrun(results: results + lost).summary(of: "linux", among: 4)
+                #expect(summary.hasPrefix("2 of the 4 packages of the linux sweep did not run.\n"))
+                #expect(summary.contains("| 2 | its part (linux-2) ended without a result | b, c |\n"))
+                #expect(!Rule.Sweep.Fixture.measured(results: lost, planned: true))
             }
 
             @Test

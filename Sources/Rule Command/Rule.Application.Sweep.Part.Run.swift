@@ -6,6 +6,7 @@
     import Package_Manager_Model
     import Process
     package import Rule
+    import Rule_Break
     import Rule_Composition
     import Rule_Sweep
     import Sweep
@@ -127,8 +128,10 @@
                 found += Swift.Set(lines.map { Self.key(listed: $0, among: named) }).subtracting(named).sorted()
                 if found.contains(suite) { forwarded[name] = try Self.forwarded(by: suite, of: "\(fleet)/\(name)") }
                 guard !found.isEmpty else {
-                    let declares = try Self.declares(test: "\(fleet)/\(name)")
-                    say(name, .green, "it builds; no test of it was found", proof: declares ? nil : .undeclared)
+                    let root = "\(fleet)/\(name)"
+                    let proof: Rule::Rule.Sweep.Proof? =
+                        if try !Self.declares(test: root) { .undeclared } else { try Self.isElsewhere(root, on: platform) ? .elsewhere : nil }
+                    say(name, .green, "it builds; no test of it was found", proof: proof)
                     continue
                 }
                 let keys = Swift.Set(found)
@@ -586,6 +589,25 @@
             return false
         }
 
+        static func isElsewhere(_ root: Swift.String, on platform: Swift.String) throws(Rule::Rule.Error) -> Swift.Bool {
+            guard platform.hasPrefix("linux") || platform.hasPrefix("macos") else { return false }
+            guard try !Rule::Rule.Composition.text(at: try Rule.Application.Compose.path("\(root)/Package.swift")).contains("path:") else { return false }
+            let path = try Rule.Application.Compose.path("\(root)/Tests")
+            guard File(path).stat.isDirectory else { return false }
+            let system = Rule::Rule.Break.Platform(system: platform.hasPrefix("linux") ? "Linux" : "macOS")
+            var files: [File.Path] = []
+            do {
+                try File.Directory(path).walk.files { file in
+                    if "\(file.path)".hasSuffix(".swift") { files.append(file.path) }
+                    return .continue
+                }
+            } catch {
+                return false
+            }
+            for file in files where system.compiles(try Rule::Rule.Composition.text(at: file)) { return false }
+            return !files.isEmpty
+        }
+
         static func silent(_ text: Swift.String) -> Swift.Bool {
             text.contains(Rule.Application.Compose.silent)
         }
@@ -795,7 +817,7 @@
             let built = try await build(fleet: fleet, logs: logs)
             guard built.lost == nil else {
                 let reason = built.lost ?? ""
-                let halves = remaining > Self.least ? division.halves(of: plan, without: done) : []
+                let halves = remaining > Self.least ? division.halves(of: plan, without: done).sorted { $0.files < $1.files } : []
                 if halves.isEmpty { notrun(reason) } else { print("the part is divided: \(reason)") }
                 try measured()
                 return halves

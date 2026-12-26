@@ -72,6 +72,20 @@
                 )
                 #expect(results.mapValues(\.detail) == ["alpha": "a", "beta": "its sources do not compile: beta"])
             }
+
+            @Test
+            func `a package whose every test file is for another platform has that as its reason`() throws {
+                let root = "/tmp/rule-sweep-elsewhere-\(Swift.Int.random(in: 0..<1_000_000_000))"
+                defer { Rule.Application.Sweep.remove(root) }
+                try Rule.Application.Compose.make("\(root)/Tests/Box Tests")
+                try Rule.Application.Compose.write(#".testTarget(name: "Box Tests")"#, at: "\(root)/Package.swift")
+                #expect(try !Rule.Application.Sweep.Part.Run.isElsewhere(root, on: "linux"))
+                try Rule.Application.Compose.write("#if os(Windows)\n    import Testing\n#endif\n", at: "\(root)/Tests/Box Tests/Box Tests.swift")
+                #expect(try Rule.Application.Sweep.Part.Run.isElsewhere(root, on: "linux"))
+                #expect(try !Rule.Application.Sweep.Part.Run.isElsewhere(root, on: "windows"))
+                try Rule.Application.Compose.write("import Testing\n", at: "\(root)/Tests/Box Tests/Lid Tests.swift")
+                #expect(try !Rule.Application.Sweep.Part.Run.isElsewhere(root, on: "linux"))
+            }
         }
     }
 #endif

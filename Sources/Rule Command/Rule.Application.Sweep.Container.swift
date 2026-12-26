@@ -14,6 +14,7 @@
             package var environment: [Swift.String] = []
             package var network: Swift.Bool = true
             package var mounts: [Swift.String] = []
+            package var room: Room?
         }
     }
 
@@ -75,6 +76,7 @@
             var command = ["docker", "run", "--rm"]
             if !seccomp.isEmpty { command += ["--security-opt", "seccomp=\(seccomp)"] }
             if network, environment.contains(where: Self.database.contains) { command += ["--network", "host"] }
+            if let room { command += ["--memory", "\(room.memory)k", "--memory-swap", "\(room.total)k"] }
             command += environment.flatMap { ["-e", $0] }
             command += ["-v", "\(folder):\(folder)", "-w", folder]
             for mount in mounts { command += ["-v", mount.hasPrefix("/") ? mount : "\(folder)/\(mount)"] }

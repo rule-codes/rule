@@ -1,5 +1,7 @@
 #if Command
     internal import Rule
+    internal import SwiftOperators
+    internal import SwiftParser
     internal import SwiftSyntax
 
     extension Rule.Break {
@@ -21,7 +23,9 @@
             private static let machine = "x86_64"
         #endif
 
-        package init() { self.init(system: "Linux", architecture: Self.machine) }
+        package init() { self.init(system: "Linux") }
+
+        package init(system: Swift.String) { self.init(system: system, architecture: Self.machine) }
 
         private static let libraries = [
             "Darwin": "macOS", "Glibc": "Linux", "Musl": "Linux", "Android": "Android", "Bionic": "Android", "WinSDK": "Windows", "ucrt": "Windows",
@@ -38,6 +42,22 @@
                 if known == true { break }
             }
             return compiled
+        }
+
+        package func compiles(_ text: Swift.String) -> Swift.Bool {
+            let tree = OperatorTable.standardOperators.foldAll(Parser.parse(source: text)) { _ in }
+            guard let file = tree.as(SourceFileSyntax.self) else { return true }
+            return holds(file.statements)
+        }
+
+        private func holds(_ items: CodeBlockItemListSyntax) -> Swift.Bool {
+            items.contains { item in
+                guard let conditional = item.item.as(IfConfigDeclSyntax.self) else { return true }
+                return compiled(conditional).contains { clause in
+                    guard let elements = clause.elements else { return false }
+                    return elements.as(CodeBlockItemListSyntax.self).map(holds) ?? true
+                }
+            }
         }
 
         private func holds(_ condition: ExprSyntax) -> Swift.Bool? {

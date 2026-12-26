@@ -1,6 +1,7 @@
 #if Command
     package import JSON
-    internal import Rule
+    package import Rule
+    package import Rule_Composition
 
     extension Rule.Sweep {
         package struct Notrun: Swift.Sendable, Swift.Equatable {
@@ -21,6 +22,18 @@
                 if let range = text.firstRange(of: mark) { text = text[..<range.lowerBound] }
             }
             return Swift.String(text)
+        }
+
+        package static func lost(by plan: Rule.Composition.Plan, results: [JSON]) -> [JSON] {
+            let given = Swift.Set(results.map { Swift.String($0["name"]) })
+            return plan.parts.flatMap { part in
+                part.tested.filter { !given.contains($0) }.map { name in
+                    .object([
+                        ("name", .string(name)), ("state", .string("notrun")), ("part", .string(part.id)),
+                        ("detail", .string("its part (\(part.id)) ended without a result")),
+                    ])
+                }
+            }
         }
 
         package func summary(of check: Swift.String, among count: Swift.Int) -> Swift.String {

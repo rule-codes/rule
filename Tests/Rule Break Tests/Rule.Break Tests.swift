@@ -338,6 +338,19 @@
             )
         }
 
+        @Test func `a file whose every statement stands behind another platform compiles to nothing`() {
+            let linux = Rule.Break.Platform()
+            for condition in ["os(Windows)", "Glob && os(Windows)", "canImport(WinSDK)", "os(Windows) || os(macOS)"] {
+                #expect(!linux.compiles("// a note\n#if \(condition)\n    import Testing\n#endif\n"), "\(condition)")
+            }
+            for condition in ["Glob", "os(Linux)", "!os(Windows)", "os(Windows) || Glob"] {
+                #expect(linux.compiles("#if \(condition)\n    import Testing\n#endif\n"), "\(condition)")
+            }
+            #expect(linux.compiles("import Testing\n#if os(Windows)\n    let a = 1\n#endif\n"))
+            #expect(linux.compiles("#if os(Windows)\n    let a = 1\n#else\n    let a = 2\n#endif\n"))
+            #expect(Rule.Break.Platform(system: "Windows").compiles("#if os(Windows)\n    let a = 1\n#endif\n"))
+        }
+
         @Test func `the copy does not turn warnings into errors`() {
             #expect(Rule.Break.Switch.manifest("[.a, .treatAllWarnings(as: .error),]") == "[.a, ]")
         }

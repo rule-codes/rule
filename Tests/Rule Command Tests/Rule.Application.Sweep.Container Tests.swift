@@ -44,6 +44,16 @@
             }
 
             @Test
+            func `a part's container leaves the machine a sixth of its memory, so that a build that needs more is killed and not the machine`() throws {
+                let room = try #require(Rule.Application.Sweep.Container.Room(meminfo: "MemTotal:       16000002 kB\nMemFree: 1 kB\nSwapTotal:      18000000 kB\n"))
+                #expect(room == .init(memory: 13_333_335, total: 31_333_335))
+                let command = Rule.Application.Sweep.Container(image: "swift:6.4", room: room).docker(folder: "/w", program: "/w/rule", owner: "0:0", arguments: [])
+                #expect(command[3..<7] == ["--memory", "13333335k", "--memory-swap", "31333335k"])
+                #expect(Rule.Application.Sweep.Container.Room(meminfo: "MemTotal: 6 kB")?.total == 5)
+                #expect(Rule.Application.Sweep.Container.Room(meminfo: "") == nil)
+            }
+
+            @Test
             func `the container mounts the folder and the program at their own paths and gives the files back`() {
                 let container = Rule.Application.Sweep.Container(image: "swift:6.4", seccomp: ".github/docker/seccomp.json")
                 let command = container.docker(folder: "/w", program: "/t/rule", owner: "1001:118", arguments: ["codes", "sweep"])
