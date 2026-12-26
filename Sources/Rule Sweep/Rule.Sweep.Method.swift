@@ -23,7 +23,7 @@
             let command = "Sources/Rule Command/Rule.Application."
             let keying = [
                 "Rule Sweep/Rule.Sweep.Method", "Rule Sweep/Rule.Sweep.Subject", "Rule Sweep/Rule.Sweep.Lint.Identity", "Rule Command/Rule.Application.Sweep.Measuring",
-                "Rule Command/Rule.Application.Sweep.Form", "Rule Command/Rule.Application.Sweep.Pinned", "Rule Command/Rule.Application.Tag.Release",
+                "Rule Command/Rule.Application.Sweep.Form", "Rule Command/Rule.Application.Sweep.Pinned",
             ].map {
                 "Sources/\($0).swift"
             }

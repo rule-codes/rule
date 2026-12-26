@@ -3,7 +3,10 @@
     import Git
     import Rule
     import Rule_Composition
+    import Rule_Sweep
+    import Sweep
     import Testing
+    import Version
 
     @testable import Rule_Command
 
@@ -14,10 +17,13 @@
             static let json = "3333333333333333333333333333333333333333"
             static let testing = "4444444444444444444444444444444444444444"
 
+            static let first = Version.Semantic(major: 0, minor: 1, patch: 0)
+            static let repair = Version.Semantic(major: 0, minor: 1, patch: 1)
+
             static let snapshot: [Rule.Application.Tag.Pin] = [
-                .init(name: "either", sha: either),
-                .init(name: "pair", sha: pair),
-                .init(name: "json", sha: json),
+                .init(name: "either", sha: either, version: first),
+                .init(name: "pair", sha: pair, version: first),
+                .init(name: "json", sha: json, version: first),
                 .init(name: "testing", sha: testing, role: .outside),
             ]
 
@@ -60,7 +66,6 @@
                 manifests: [Swift.String: [Swift.String]] = [:]
             ) -> Rule.Application.Tag.Table {
                 .init(
-                    version: "0.1.0",
                     snapshot: snapshot,
                     takes: takes,
                     reasons: Rule.Application.Tag.Table.reasons(of: snapshot, results: results, readiness: readiness, manifests: manifests)
@@ -74,11 +79,11 @@
                 #expect(table.rows.filter(\.may).map(\.pin.sha) == [Self.either, Self.pair])
                 #expect(
                     table.lines == [
-                        "either \(Self.either) closed, may be tagged",
-                        "json \(Self.json) open, may not be tagged: it takes testing, not tagged 0.1.0 and not closed",
-                        "pair \(Self.pair) closed, may be tagged",
-                        "testing \(Self.testing) has no tag 0.1.0 and is not in the set",
-                        "2 of 3 rows are closed; 2 may be tagged 0.1.0; 1 more have no tag and are not in the set",
+                        "either \(Self.either) closed, may be tagged 0.1.0",
+                        "json \(Self.json) open, may not be tagged 0.1.0: it takes testing, not released and not closed",
+                        "pair \(Self.pair) closed, may be tagged 0.1.0",
+                        "testing \(Self.testing) was never released and is not in the set",
+                        "2 of 3 rows are closed; 2 may be tagged; 1 more were never released and are not in the set",
                     ]
                 )
             }
@@ -86,8 +91,8 @@
             @Test
             func `an untagged dependency two levels down keeps a row open, and the table names each repository between them`() throws {
                 let snapshot: [Rule.Application.Tag.Pin] = [
-                    .init(name: "either", sha: Self.either),
-                    .init(name: "json", sha: Self.json),
+                    .init(name: "either", sha: Self.either, version: Self.first),
+                    .init(name: "json", sha: Self.json, version: Self.first),
                     .init(name: "pair", sha: Self.pair, role: .outside),
                     .init(name: "testing", sha: Self.testing, role: .outside),
                 ]
@@ -96,24 +101,26 @@
                 #expect(closure.closed == ["either"])
                 #expect(closure.reach(of: "json") == ["pair", "either", "testing"])
                 #expect(closure.open(of: "json") == ["pair", "testing"])
-                let table = Rule.Application.Tag.Table(version: "0.1.0", snapshot: snapshot, takes: takes, reasons: [:])
+                let table = Rule.Application.Tag.Table(snapshot: snapshot, takes: takes, reasons: [:])
                 #expect(table.rows.filter(\.may).map(\.pin.name) == ["either"])
-                #expect(table.rows[1].line("0.1.0") == "json \(Self.json) open, may not be tagged: it takes pair, testing, not tagged 0.1.0 and not closed")
+                #expect(table.rows[1].line == "json \(Self.json) open, may not be tagged 0.1.0: it takes pair, testing, not released and not closed")
 
                 var released = snapshot
                 released[3].role = .released
+                released[3].version = Self.first
                 let half = Rule.Application.Tag.Closure(snapshot: released, takes: takes)
                 #expect(half.open(of: "json") == ["pair"])
                 released[2].role = .released
-                let whole = Rule.Application.Tag.Table(version: "0.1.0", snapshot: released, takes: takes, reasons: [:])
+                released[2].version = Self.first
+                let whole = Rule.Application.Tag.Table(snapshot: released, takes: takes, reasons: [:])
                 #expect(whole.rows.filter(\.may).map(\.pin.name) == ["either", "json"])
-                #expect(whole.rows[2].line("0.1.0") == "pair \(Self.pair) has the tag 0.1.0")
-                #expect(whole.summary == "2 of 2 rows are closed; 2 may be tagged 0.1.0; 2 more have the tag already")
+                #expect(whole.rows[2].line == "pair \(Self.pair) has the tag 0.1.0")
+                #expect(whole.summary == "2 of 2 rows are closed; 2 may be tagged; 2 more have the tag already")
             }
 
             @Test
             func `a row that may not be tagged stops the rows that take it and no other row`() throws {
-                let snapshot = Self.snapshot.map { Rule.Application.Tag.Pin(name: $0.name, sha: $0.sha, role: $0.name == "testing" ? .released : .row) }
+                let snapshot = Self.snapshot.map { Rule.Application.Tag.Pin(name: $0.name, sha: $0.sha, role: $0.name == "testing" ? .released : .row, version: Self.first) }
                 let red = Self.table(
                     snapshot: snapshot,
                     readiness: try Self.readiness(
@@ -122,9 +129,9 @@
                 )
                 #expect(red.rows.filter(\.may).map(\.pin.name) == ["either"])
                 #expect(red.rows.map(\.closed) == [true, true, true, false])
-                #expect(red.rows[2].line("0.1.0") == "pair \(Self.pair) closed, may not be tagged: census: allocations: red")
-                #expect(red.rows[1].line("0.1.0") == "json \(Self.json) closed, may not be tagged: it takes pair, not to be tagged in this run")
-                #expect(red.summary == "3 of 3 rows are closed; 1 may be tagged 0.1.0; 1 more have the tag already")
+                #expect(red.rows[2].line == "pair \(Self.pair) closed, may not be tagged 0.1.0: census: allocations: red")
+                #expect(red.rows[1].line == "json \(Self.json) closed, may not be tagged 0.1.0: it takes pair, not to be tagged in this run")
+                #expect(red.summary == "3 of 3 rows are closed; 1 may be tagged; 1 more have the tag already")
 
                 let moved = Self.table(
                     snapshot: snapshot,
@@ -156,10 +163,9 @@
                 let snapshot: [Rule.Application.Tag.Pin] = [
                     .init(name: "either", sha: Self.either),
                     .init(name: "pair", sha: Self.pair),
-                    .init(name: "testing", sha: Self.testing, role: .released),
+                    .init(name: "testing", sha: Self.testing, role: .released, version: Self.first),
                 ]
                 let table = Rule.Application.Tag.Table(
-                    version: "0.1.0",
                     snapshot: snapshot,
                     takes: ["either": ["pair", "testing"], "pair": ["either"], "testing": []],
                     reasons: ["testing": ["the composition: notbuilt: its detail"]]
@@ -167,7 +173,7 @@
                 #expect(table.rows.filter(\.may).map(\.pin.name) == [])
                 #expect(table.rows[0].open == ["pair"])
                 #expect(table.rows[1].open == ["either"])
-                #expect(table.rows[2].line("0.1.0") == "testing \(Self.testing) has the tag 0.1.0, and it fails: the composition: notbuilt: its detail")
+                #expect(table.rows[2].line == "testing \(Self.testing) has the tag 0.1.0, and it fails: the composition: notbuilt: its detail")
             }
 
             @Test
@@ -190,7 +196,12 @@
                         targets: [.target(name: "Pair", dependencies: [.product(name: "Either", package: "either")])]
                     )
                     """
-                let early = try Rule.Application.Tag.Release("0.1.0").manifest(main)
+                func form(_ version: Version.Semantic) -> Sweep::Sweep.Release {
+                    Rule.Application.Tag.Release.form(
+                        of: ["either", "text", "standard-library-extensions"].map { .init(name: $0, sha: Self.either, version: version) }
+                    )
+                }
+                let early = try form(Self.first).manifest(main)
                 #expect(
                     early == """
                         let package = Package(
@@ -212,11 +223,11 @@
                         """
                 )
                 #expect(!early.contains(#"rule-codes/either", branch"#))
-                let later = try Rule.Application.Tag.Release("1.2.0").manifest(main)
+                let later = try form(.init(major: 1, minor: 2, patch: 0)).manifest(main)
                 #expect(later.contains(#".package(url: "https://github.com/rule-codes/either", from: "1.2.0"),"#))
-                #expect(try Rule.Application.Tag.Release("0.1.0").manifest(early) == early)
-                #expect(throws: Rule.Error.self) { try Rule.Application.Tag.Release("v1") }
-                #expect(throws: Rule.Error.self) { try Rule.Application.Tag.Release("1.0") }
+                #expect(try form(Self.first).manifest(early) == early)
+                #expect(throws: Rule.Error.self) { try Rule.Application.Tag.Release(["either"], version: "v1") }
+                #expect(throws: Rule.Error.self) { try Rule.Application.Tag.Release(["either"], version: "1.0") }
             }
 
             @Test
@@ -239,11 +250,11 @@
                 #expect(swept.reasons("json", at: Self.json) == ["allocations: it read 5555555, not this commit"])
                 #expect(swept.reasons("testing", at: Self.testing) == ["no linux sweep built it", "allocations: no check"])
 
-                let snapshot = Self.snapshot.map { Rule.Application.Tag.Pin(name: $0.name, sha: $0.sha) }
+                let snapshot = Self.snapshot.map { Rule.Application.Tag.Pin(name: $0.name, sha: $0.sha, version: Self.first) }
                 let reasons = Swift.Dictionary(uniqueKeysWithValues: snapshot.map { ($0.name, swept.reasons($0.name, at: $0.sha)) })
-                let table = Rule.Application.Tag.Table(version: "0.1.0", snapshot: snapshot, takes: Self.takes, reasons: reasons)
+                let table = Rule.Application.Tag.Table(snapshot: snapshot, takes: Self.takes, reasons: reasons)
                 #expect(table.rows.filter(\.may).map(\.pin.name) == ["either"])
-                #expect(table.rows[2].line("0.1.0") == "pair \(Self.pair) closed, may not be tagged: allocations: red: 3 over")
+                #expect(table.rows[2].line == "pair \(Self.pair) closed, may not be tagged 0.1.0: allocations: red: 3 over")
 
                 let command = try Command.parse(
                     Rule.Application.Tag.self,
@@ -265,11 +276,90 @@
                 #expect(command.repositories == ["either", "pair"])
                 #expect(command.ready == "ready.json")
                 #expect(command.closed)
-                #expect(try Rule.Application.Tag.reference("0.1.0").description == "refs/tags/0.1.0")
-                #expect(throws: Rule.Error.self) { try Rule.Application.Tag.reference("") }
-                #expect(throws: Rule.Error.self) { try Rule.Application.Tag.reference("a b") }
+                #expect(throws: Rule.Error.self) { try Rule.Application.Tag.Release(["either"]) }
+                #expect(throws: Rule.Error.self) { try Rule.Application.Tag.Release(["either"], version: "a b") }
+                #expect(throws: Rule.Error.self) { try Rule.Application.Tag.Release(["either@"], version: "0.1.0") }
                 #expect(throws: Rule.Error.self) { try Rule.Application.Tag.names(["either", "either"]) }
                 #expect(throws: Rule.Error.self) { try Rule.Application.Tag.names(["rule-codes/either"]) }
+            }
+
+            static func listing(_ main: Swift.String, _ tags: (name: Swift.String, sha: Swift.String)...) throws -> Rule.Application.Tag.Listing {
+                let lines = ["\(main)\trefs/heads/main"] + tags.map { "\($0.sha)\trefs/tags/\($0.name)" }
+                return try #require(Rule.Application.Tag.Listing(lines.joined(separator: "\n")))
+            }
+
+            @Test
+            func `a release of one package takes every other package at its newest released version`() throws {
+                let command = try Command.parse(Rule.Application.Tag.self, from: ["pair@0.1.1", "--closed"], initial: .init())
+                let release = try Rule.Application.Tag.Release(command.repositories, version: command.version)
+                #expect(release.names == ["pair"])
+                let snapshot = [
+                    try release.pin("pair", in: Self.listing(Self.pair, ("0.1.0", Self.json))),
+                    try release.pin("either", in: Self.listing(Self.testing, ("0.1.0", Self.testing), ("0.1.3", Self.either))),
+                ]
+                #expect(
+                    snapshot == [
+                        .init(name: "pair", sha: Self.pair, version: Self.repair, earlier: Self.first),
+                        .init(name: "either", sha: Self.either, role: .released, version: .init(major: 0, minor: 1, patch: 3)),
+                    ]
+                )
+                let form = Rule.Application.Tag.Release.form(of: snapshot)
+                #expect(
+                    try form.manifest(#".package(url: "https://github.com/rule-codes/either", branch: "main")"#)
+                        == #".package(url: "https://github.com/rule-codes/either", .upToNextMinor(from: "0.1.3"))"#
+                )
+                #expect(throws: Sweep::Sweep.Release.Error.missing("rule-codes/json")) {
+                    try form.manifest(#".package(url: "https://github.com/rule-codes/json", branch: "main")"#)
+                }
+                #expect(Rule.Application.Tag.Takers.breaking(in: snapshot).isEmpty)
+                let table = Rule.Application.Tag.Table(snapshot: snapshot, takes: ["pair": ["either"], "either": []], reasons: [:])
+                #expect(
+                    table.lines == [
+                        "either \(Self.either) has the tag 0.1.3",
+                        "pair \(Self.pair) closed, may be tagged 0.1.1",
+                        "1 of 1 rows are closed; 1 may be tagged; 1 more have the tag already",
+                    ]
+                )
+            }
+
+            @Test
+            func `a breaking version names every package that takes it and is not in the release, and waits for its own organization alone`() throws {
+                let takers = try Rule.Application.Tag.Takers(
+                    #"{"entries":[{"repository":"rule-codes/either","taken":["rule-codes/pair","rule-codes/json","rule-interfaces/stripe-api"]}]}"#
+                )
+                func snapshot(_ arguments: [Swift.String]) throws -> [Rule.Application.Tag.Pin] {
+                    let release = try Rule.Application.Tag.Release(arguments)
+                    let heads = ["either": Self.either, "pair": Self.pair, "json": Self.json]
+                    return try release.names.map { try release.pin($0, in: Self.listing(#require(heads[$0]), ("0.1.0", Self.testing))) }
+                }
+                let half = try snapshot(["either@0.2.0", "pair@0.1.1"])
+                #expect(takers.reasons(of: half) == ["either": ["0.2.0 breaks 0.1.0, and these take it and are not in the release: json"]])
+                #expect(takers.notes(on: half) == ["either: 0.2.0 breaks 0.1.0; outside rule-codes, these take it: rule-interfaces/stripe-api"])
+                let table = Rule.Application.Tag.Table(snapshot: half, takes: ["either": [], "pair": ["either"]], reasons: takers.reasons(of: half))
+                let isAnyTagged = table.rows.contains { $0.may }
+                #expect(!isAnyTagged)
+                #expect(takers.reasons(of: try snapshot(["either@0.2.0", "pair@0.1.1", "json@0.1.1"])).isEmpty)
+                #expect(takers.reasons(of: try snapshot(["either@0.1.1"])).isEmpty)
+                #expect(takers.reasons(of: try snapshot(["json@0.2.0"])) == ["json": ["0.2.0 breaks 0.1.0, and census's catalogue does not say what takes it"]])
+            }
+
+            @Test
+            func `a tag that exists is kept, an older version is refused, and a package never released is no guess`() throws {
+                let tagged = try Self.listing(Self.pair, ("0.1.0", Self.either), ("0.2.0", Self.json))
+                #expect(
+                    try Rule.Application.Tag.Release(["pair"], version: "0.1.0").pin("pair", in: tagged)
+                        == .init(name: "pair", sha: Self.either, role: .released, version: Self.first)
+                )
+                #expect(throws: Rule.Error.self) { try Rule.Application.Tag.Release(["pair@0.1.1"]).pin("pair", in: tagged) }
+                let bare = try Self.listing(Self.testing)
+                let one = try Rule.Application.Tag.Release(["pair@0.1.1"])
+                #expect(try one.pin("testing", in: bare) == .init(name: "testing", sha: Self.testing, role: .outside))
+                #expect(throws: Rule.Error.self) { try one.pin("testing", in: bare, beneath: .row) }
+                #expect(
+                    try Rule.Application.Tag.Release(["pair"], version: "0.1.0").pin("testing", in: bare, beneath: .row, built: Self.json)
+                        == .init(name: "testing", sha: Self.json, version: Self.first)
+                )
+                #expect(Rule.Application.Tag.Listing("\(Self.either)\trefs/tags/0.1.0") == nil)
             }
 
             @Test

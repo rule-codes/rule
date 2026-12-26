@@ -5,14 +5,13 @@
     import Rule
     import Rule_Composition
     import Sweep
+    import Version
 
     extension Rule.Application.Sweep {
         enum Form {}
     }
 
     extension Rule.Application.Sweep.Form {
-        static let version = Sweep::Sweep.Release.measured.version
-
         static func content(of commit: Git.Object.ID, in root: Swift.String) throws(Rule::Rule.Error) -> Swift.String {
             let path = try Rule.Application.Compose.path(root)
             let names = try manifests(in: root)
@@ -28,18 +27,33 @@
             } catch {
                 throw .repository("cannot read the content of \(root) at \(commit): \(error)")
             }
-            return Sweep::Sweep.Release.measured.content(tree: tree, manifests: texts)
+            do throws(Sweep::Sweep.Release.Error) {
+                return try Sweep::Sweep.Release.measured.content(tree: tree, manifests: texts)
+            } catch {
+                throw .configuration("\(root) has no release form: \(error)")
+            }
         }
 
         @discardableResult
         static func apply(to root: Swift.String) throws(Rule::Rule.Error) -> Git.Object.ID {
             let path = try Rule.Application.Compose.path(root)
-            let release = try Rule.Application.Tag.Release(version)
+            let release = Sweep::Sweep.Release.measured
+            let version: Swift.String
             var changed: [Swift.String] = []
+            do throws(Sweep::Sweep.Release.Error) {
+                version = try release.version(of: Swift.String(root.split(separator: "/").last ?? "")).description
+            } catch {
+                throw .configuration("\(root) has no release form: \(error)")
+            }
             for name in try manifests(in: root) {
                 let file = "\(root)/\(name)"
                 let text = try Rule::Rule.Composition.text(at: try Rule.Application.Compose.path(file))
-                let released = release.manifest(text)
+                let released: Swift.String
+                do throws(Sweep::Sweep.Release.Error) {
+                    released = try release.manifest(text)
+                } catch {
+                    throw .configuration("\(root) has no release form: \(error)")
+                }
                 guard released != text else { continue }
                 try Rule.Application.Compose.write(released, at: file)
                 changed.append(name)

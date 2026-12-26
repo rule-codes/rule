@@ -1080,6 +1080,7 @@ let package = Package(
                 .product(name: "Compiler", package: "compiler", condition: .when(traits: ["Command"])),
                 .product(name: "Compiler Symbol Graph", package: "compiler-symbol-graph", condition: .when(traits: ["Command"])),
                 .product(name: "Sweep", package: "sweep", condition: .when(traits: ["Command"])),
+                .product(name: "Version", package: "version", condition: .when(traits: ["Command"])),
             ],
             resources: [.process("Repository/Fixtures")]
         ),

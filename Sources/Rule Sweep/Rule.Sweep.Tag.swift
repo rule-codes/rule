@@ -3,7 +3,7 @@
     import JSON
     import Product_Macro
     package import Rule
-    import Version
+    package import Version
 
     extension Rule.Sweep {
         @Memberwise
@@ -14,7 +14,9 @@
     }
 
     extension Rule.Sweep.Tag {
-        package static func latest(in listing: Swift.String) -> Rule.Sweep.Tag? {
+        package var version: Version.Semantic? { .init(parsing: name) }
+
+        package static func tags(in listing: Swift.String) -> [Rule.Sweep.Tag] {
             let prefix = "refs/tags/"
             let peeled = "^{}"
             var commits: [Swift.String: Git.Object.ID] = [:]
@@ -28,9 +30,13 @@
                     commits[name] = commit
                 }
             }
-            let versions = commits.compactMap { name, head -> (version: Version.Semantic, tag: Self)? in
-                guard let version = Version.Semantic(parsing: name), version.prerelease.isEmpty else { return nil }
-                return (version, .init(name: name, head: head))
+            return commits.map { .init(name: $0.key, head: $0.value) }.sorted { $0.name < $1.name }
+        }
+
+        package static func latest(in listing: Swift.String) -> Rule.Sweep.Tag? {
+            let versions = tags(in: listing).compactMap { tag -> (version: Version.Semantic, tag: Self)? in
+                guard let version = tag.version, version.prerelease.isEmpty else { return nil }
+                return (version, tag)
             }
             return versions.max { ($0.version, $0.tag.name) < ($1.version, $1.tag.name) }?.tag
         }

@@ -3,9 +3,6 @@
     package import Command
     import Console
     import File_System
-    import Git
-    import Git_Client
-    import JSON
     import Process
     import Process_Current
     import Product_Macro
@@ -23,6 +20,7 @@
             package var timeout: Swift.Int?
             package var sweep: Swift.Bool = false
             package var checks: Swift.String = ""
+            package var catalogue: Swift.String = ""
         }
     }
 
@@ -32,19 +30,28 @@
                 name: "tag",
                 abstract: "Pin the heads of a set of repositories, check them together once, and say which closed rows may be tagged.",
                 discussion: """
-                    Each argument is the name of a repository in rule-codes; together they are the set, and each is a \
-                    row. A package gets the tag <version> only when everything it takes from rule-codes has that tag, \
-                    and its manifest at the tag names those versions. The command reads each row's head of main, and \
-                    the tag's commit where the repository has the tag already. A repository of rule-codes that a row \
-                    takes from its address, at any depth, and that the set does not name is pinned too: at its tag \
-                    when it has one, else at its head. The snapshot, one commit for each repository, goes to \
-                    <directory>/snapshot.json ([{"name", "sha", "role"}], the role being row, released or outside). \
-                    A row is closed when every repository of rule-codes it takes, at any depth, has the tag already \
+                    Each argument is the name of a repository in rule-codes, alone or with its version \
+                    (pair@0.1.1); one without a version gets --version. Together they are the set, the packages of \
+                    this release, and each is a row. A package gets its tag only when everything it takes from \
+                    rule-codes is released, and its manifest at the tag names, for each of them, the version it has \
+                    in this release, and otherwise its newest released version. The command reads each row's head of \
+                    main, and the tag's commit where the repository has the tag already; a version before the \
+                    newest released one is refused. A repository of rule-codes that a row takes from its address, at \
+                    any depth, and that the set does not name is pinned too: at the tag of its newest released \
+                    version when it has one, else at its head. The snapshot, one commit for each repository, goes to \
+                    <directory>/snapshot.json ([{"name", "sha", "role", "version"}], the role being row, released or \
+                    outside; one outside has no version). A version that breaks the newest released one (another \
+                    middle number below 1.0.0, another first number after) is released together with everything that \
+                    takes the package: a row may not be tagged while a package of rule-codes that takes it, by \
+                    census's catalogue, is not in the set, and the command names each; a package of another \
+                    organization that takes it is named on a line of its own and holds nothing. \
+                    A row is closed when every repository of rule-codes it takes, at any depth, is released \
                     or is a closed row of this run; the command prints the closed rows, and for each open row every \
                     repository that keeps it open. For each row it writes the manifests its tag gets to \
                     <directory>/manifests/<name>: in each .package(…) that names a repository of rule-codes, \
-                    branch: "…" becomes the version (.upToNextMinor(from:) below 1.0.0, from: after), and SwiftPM \
-                    must read the result with no branch or revision left for rule-codes. With --closed the command \
+                    branch: "…" becomes its version (.upToNextMinor(from:) below 1.0.0, from: after), and SwiftPM \
+                    must read the result with no branch or revision left for rule-codes; a dependency without any version \
+                    is named and holds the row. With --closed the command \
                     stops there. Otherwise it fetches the snapshot's commits into <directory>/fleet and checks them \
                     together once: one composition, in <directory>/composition, is built and each row's tests run, \
                     as rule codes compose --test does; a repository that is no row is built without its tests. Each \
@@ -60,7 +67,7 @@
                     work. With --sweep the command judges a repository's first tag by snapshot: it takes one \
                     repository, and the set is that package and every package of rule-codes it depends on, at any \
                     depth, each a row at the commit of main that its latest linux sweep built, read from census's \
-                    checks (\(Swept.location), or --checks). Nothing is built: a row may be tagged when that sweep \
+                    checks (\(Swept.location), or --checks), and one that was never released gets --version. Nothing is built: a row may be tagged when that sweep \
                     was green, its allocation check is green or excepted at that same commit, its manifests take the \
                     versions, and every row it takes may be tagged too. It prints the snapshot and the verdicts.
                     """
@@ -73,7 +80,7 @@
                     \.version,
                     name: .long(.literal("version")),
                     placeholder: "version",
-                    help: .init(abstract: "The tag's name, such as 0.1.0.")
+                    help: .init(abstract: "The version of each repository that states none, such as 0.1.0.")
                 )
                 Command::Command.Option(
                     \.into,
@@ -104,6 +111,12 @@
                     help: .init(abstract: "A local copy of census's checks, for --sweep (default: fetched from \(Swept.location)).")
                 )
                 Command::Command.Option(
+                    \.catalogue,
+                    name: .long(.literal("catalogue")),
+                    placeholder: "file",
+                    help: .init(abstract: "A local copy of census's catalogue, for a breaking version (default: fetched from \(Rule.Inventory.catalogue)).")
+                )
+                Command::Command.Option(
                     \.timeout,
                     name: .long(.literal("test-timeout")),
                     placeholder: "seconds",
@@ -114,7 +127,7 @@
                     name: "repositories",
                     placeholder: "repository",
                     arity: .atLeast(1),
-                    help: .init(abstract: "The name of a repository in rule-codes.")
+                    help: .init(abstract: "The name of a repository in rule-codes, alone or as name@version.")
                 )
             }
         }
@@ -131,42 +144,11 @@
         }
 
         private func tag() async throws(Rule::Rule.Error) -> Swift.Int32 {
-            let reference = try Self.reference(version)
-            let release = try Release(version)
-            let names = try Self.names(repositories)
+            let release = try Release(repositories, version: version)
             let root = try Self.root(into)
-            let fleet = "\(root)/fleet"
-            Rule.Application.Sweep.remove(fleet)
-            try Rule.Application.Compose.make(fleet)
-
-            var snapshot = zip(names, try await Self.heads(of: names, tag: reference)).map {
-                Pin(name: $0, sha: $1.sha, role: $1.released ? .released : .row)
-            }
-            var members = try await Self.members(snapshot, in: fleet)
-            while true {
-                let absent = Rule::Rule.Composition.absences(among: members, organization: Rule.organization).map(\.name)
-                guard !absent.isEmpty else { break }
-                let pins = zip(absent, try await Self.heads(of: absent, tag: reference)).map {
-                    Pin(name: $0, sha: $1.sha, role: $1.released ? .released : .outside)
-                }
-                snapshot += pins
-                members += try await Self.members(pins, in: fleet)
-            }
-            try Rule.Application.Compose.write(
-                JSON.array(snapshot.map(\.json)).serialize() + "\n",
-                at: "\(root)/snapshot.json"
-            )
-            print("snapshot: \(snapshot.count) commits, \(names.count) of the set, in \(root)/snapshot.json")
-
-            let takes = Swift.Dictionary(
-                members.map { ("\($0.name)", $0.remotes(in: Rule.organization)) },
-                uniquingKeysWith: { first, _ in first }
-            )
-            let rowNames = Swift.Set(snapshot.filter { $0.role == .row }.map(\.name))
-            let rows = members.filter { rowNames.contains("\($0.name)") }
-            let manifests = try await release.check(rows, in: fleet, into: "\(root)/manifests")
+            let read = try await read(release, beneath: .outside, in: root)
             guard !closed else {
-                let table = Table(version: version, snapshot: snapshot, takes: takes, reasons: manifests)
+                let table = Table(snapshot: read.snapshot, takes: read.takes, reasons: read.reasons)
                 for line in table.lines { print(line) }
                 return table.wanted.allSatisfy(\.closed) ? 0 : 1
             }
@@ -174,17 +156,16 @@
             let directory = "\(root)/composition"
             try Rule.Application.Compose.make(directory)
             let compose = Rule.Application.Compose(into: directory, test: true, timeout: timeout)
-            let results = try await compose.test(members, in: File.Directory(try Rule.Application.Compose.path(directory)))
+            let results = try await compose.test(read.members, in: File.Directory(try Rule.Application.Compose.path(directory)))
             try Rule.Application.Compose.record(results, in: File.Directory(try Rule.Application.Compose.path(directory))) { _ in false }
 
             let readiness = try Readiness(
                 try await Rule.Inventory.text(ready, from: Readiness.location, as: "census's readiness", option: "--ready")
             )
             let table = Table(
-                version: version,
-                snapshot: snapshot,
-                takes: takes,
-                reasons: Table.reasons(of: snapshot, results: results, readiness: readiness, manifests: manifests)
+                snapshot: read.snapshot,
+                takes: read.takes,
+                reasons: Table.reasons(of: read.snapshot, results: results, readiness: readiness, manifests: read.reasons)
             )
             for line in table.lines { print(line) }
             print("no tag was made")
@@ -193,13 +174,6 @@
     }
 
     extension Rule.Application.Tag {
-        static func reference(_ version: Swift.String) throws(Rule::Rule.Error) -> Git.Ref.Name {
-            guard !version.isEmpty, !version.contains("/"), let reference = Git.Ref.Name(rawValue: "refs/tags/\(version)") else {
-                throw .configuration("--version names the tag, such as 0.1.0; \"\(version)\" cannot be a tag's name")
-            }
-            return reference
-        }
-
         static func names(_ repositories: [Swift.String]) throws(Rule::Rule.Error) -> [Swift.String] {
             var names: [Swift.String] = []
             for repository in repositories {
@@ -219,47 +193,6 @@
                 return "\(try File.System.Canonical.resolve(stated))"
             } catch {
                 throw .filesystem("cannot resolve \(text): \(error)")
-            }
-        }
-
-        static func heads(
-            of names: [Swift.String],
-            tag: Git.Ref.Name
-        ) async throws(Rule::Rule.Error) -> [(sha: Swift.String, released: Swift.Bool)] {
-            let read: [Swift.Result<(sha: Swift.String, released: Swift.Bool), Rule::Rule.Error>] = await Async.Fanout(jobs: 16).map(names) { name in
-                do throws(Rule::Rule.Error) {
-                    return .success(
-                        try await Rule.Application.Compose.blocking { () throws(Rule::Rule.Error) in try head(of: name, tag: tag) }
-                    )
-                } catch {
-                    return .failure(error)
-                }
-            }
-            var heads: [(sha: Swift.String, released: Swift.Bool)] = []
-            for result in read {
-                switch result {
-                case .success(let head): heads.append(head)
-                case .failure(let error): throw error
-                }
-            }
-            return heads
-        }
-
-        private static func head(
-            of name: Swift.String,
-            tag: Git.Ref.Name
-        ) throws(Rule::Rule.Error) -> (sha: Swift.String, released: Swift.Bool) {
-            let address = "https://github.com/\(Rule.organization)/\(name)"
-            let client = Git.Client()
-            do throws(Git.Client.Error) {
-                do throws(Git.Client.Error) {
-                    return (try client.probe(address, ref: tag).object.description, true)
-                } catch {
-                    guard case .missing = error else { throw error }
-                }
-                return (try client.probe(address, ref: try Rule.Application.Sweep.reference("refs/heads/main")).object.description, false)
-            } catch {
-                throw .repository("cannot read the tag and the head of main of \(address): \(error)")
             }
         }
 

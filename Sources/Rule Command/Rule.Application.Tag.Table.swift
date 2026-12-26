@@ -4,14 +4,12 @@
 
     extension Rule.Application.Tag {
         struct Table: Swift.Sendable, Swift.Equatable {
-            var version: Swift.String
             var rows: [Row]
         }
     }
 
     extension Rule.Application.Tag.Table {
         init(
-            version: Swift.String,
             snapshot: [Rule.Application.Tag.Pin],
             takes: [Swift.String: Swift.Set<Swift.String>],
             reasons: [Swift.String: [Swift.String]]
@@ -30,7 +28,7 @@
                 }
                 rows.append(row)
             }
-            self.init(version: version, rows: rows)
+            self.init(rows: rows)
         }
 
         static func reasons(
@@ -61,14 +59,14 @@
 
         var summary: Swift.String {
             let wanted = wanted
-            var text = "\(wanted.filter(\.closed).count) of \(wanted.count) rows are closed; \(wanted.filter(\.may).count) may be tagged \(version)"
+            var text = "\(wanted.filter(\.closed).count) of \(wanted.count) rows are closed; \(wanted.filter(\.may).count) may be tagged"
             let released = rows.filter { $0.pin.role == .released }.count
             let outside = rows.filter { $0.pin.role == .outside }.count
             if released > 0 { text += "; \(released) more have the tag already" }
-            if outside > 0 { text += "; \(outside) more have no tag and are not in the set" }
+            if outside > 0 { text += "; \(outside) more were never released and are not in the set" }
             return text
         }
 
-        var lines: [Swift.String] { rows.map { $0.line(version) } + [summary] }
+        var lines: [Swift.String] { rows.map(\.line) + [summary] }
     }
 #endif

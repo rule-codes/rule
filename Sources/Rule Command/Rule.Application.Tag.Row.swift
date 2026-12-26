@@ -22,22 +22,23 @@
 
         var may: Swift.Bool { closed && waits.isEmpty && reasons.isEmpty }
 
-        func line(_ version: Swift.String) -> Swift.String {
+        var line: Swift.String {
+            let version = pin.version.map { " \($0)" } ?? ""
             let failing = reasons.isEmpty ? "" : ", and it fails: " + reasons.joined(separator: "; ")
             let verdict: Swift.String
             switch pin.role {
             case .released:
-                verdict = "has the tag \(version)" + failing
+                verdict = "has the tag\(version)" + failing
 
             case .outside:
-                verdict = "has no tag \(version) and is not in the set" + failing
+                verdict = "was never released and is not in the set" + failing
 
             case .row:
                 var parts: [Swift.String] = []
-                if !open.isEmpty { parts.append("it takes \(open.joined(separator: ", ")), not tagged \(version) and not closed") }
+                if !open.isEmpty { parts.append("it takes \(open.joined(separator: ", ")), not released and not closed") }
                 if !waits.isEmpty { parts.append("it takes \(waits.joined(separator: ", ")), not to be tagged in this run") }
                 parts += reasons
-                verdict = (closed ? "closed" : "open") + (may ? ", may be tagged" : ", may not be tagged: " + parts.joined(separator: "; "))
+                verdict = (closed ? "closed" : "open") + (may ? ", may be tagged\(version)" : ", may not be tagged\(version): " + parts.joined(separator: "; "))
             }
             return "\(pin.name) \(pin.sha) \(verdict)"
         }
