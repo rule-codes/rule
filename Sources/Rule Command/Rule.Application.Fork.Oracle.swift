@@ -61,7 +61,9 @@
                     The output has the error lines of every failed test. When tests fail alone too, it reads \
                     from census the tests that failed in the untouched original on this platform, at the baseline census states for the version the fork matches; a test on that \
                     list is named in the output and is no gap. Where census has no such list, or one cut short by a crash or a compiler's error, it runs the upstream's tests at its tag \
-                    the same way, in a fresh clone, whose manifest gets the fork's test targets where the upstream's declares none, with the fork's file in the place of one that does not compile there; a test that fails there too is no gap. A gap is a test target of the upstream that the \
+                    the same way, in a fresh clone, whose manifest gets the fork's test targets where the upstream's declares none, with the fork's file in the place of one that does not compile there; a test that fails there too is no gap. \
+                    Where the original does not build with the versions its Package.resolved pins, it is laid and built once more without that file, \
+                    and the output says so with the first error. A gap is a test target of the upstream that the \
                     fork's manifest does not declare, a compiler's error in a test file, a test case that fails, or a run that does \
                     not end. A file set aside in one round can break the files that use it, so a gap of a later round \
                     may follow from an earlier one; each gap says its round. The gaps are written as JSON Lines to \

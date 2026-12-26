@@ -28,17 +28,7 @@
                 options: Self.optimized,
                 log: "\(work)/fork-tests"
             )
-            _ = try await Rule.Application.Compose.blocking { () throws(Rule::Rule.Error) in
-                try Rule.Application.Fork.Oracle.lay(subject.upstream, at: subject.matches, to: clone, without: compiled.aside.map(\.file))
-            }
-            _ = try await Rule.Application.Fork.Oracle.compile(
-                File.Directory(try Rule.Application.Compose.path(clone)),
-                at: clone,
-                roots: [clone: ""],
-                tests: laid.folders,
-                options: Self.optimized,
-                log: "\(work)/original-tests"
-            )
+            try await build(subject, at: clone, without: compiled.aside.map(\.file), tests: laid.folders)
             let before = try await Runner(package: clone, side: "original", counter)
             let after = try await Runner(package: package, side: "fork", counter)
             let modules = Swift.Set(laid.theirs.map { Package::Package.Module(of: $0).name })
@@ -53,6 +43,39 @@
                     )
                 }
             )
+        }
+
+        func build(
+            _ subject: Rule::Rule.Fork.Oracle.Subject,
+            at clone: Swift.String,
+            without aside: [Swift.String],
+            tests: Swift.Set<Swift.String>
+        ) async throws(Rule::Rule.Error) {
+            func compile(log: Swift.String) async throws(Rule::Rule.Error) {
+                _ = try await Rule.Application.Fork.Oracle.compile(
+                    File.Directory(try Rule.Application.Compose.path(clone)),
+                    at: clone,
+                    roots: [clone: ""],
+                    tests: tests,
+                    options: Self.optimized,
+                    log: log
+                )
+            }
+            func lay() async throws(Rule::Rule.Error) {
+                _ = try await Rule.Application.Compose.blocking { () throws(Rule::Rule.Error) in
+                    try Rule.Application.Fork.Oracle.lay(subject.upstream, at: subject.matches, to: clone, without: aside)
+                }
+            }
+            try await lay()
+            var pins = try Rule.Application.Fork.Pins(of: clone)
+            do throws(Rule::Rule.Error) {
+                try await compile(log: "\(work)/original-tests")
+            } catch {
+                guard pins == .kept else { throw error }
+                try await lay()
+                pins.remove(from: clone, after: "\(error)")
+                try await compile(log: "\(work)/original-unpinned-tests")
+            }
         }
 
         private static func floors(

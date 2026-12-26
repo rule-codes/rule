@@ -16,6 +16,7 @@
             let directory: Swift.String
             let logs: Swift.String
             var isLaid: Swift.Bool = false
+            var pins: Rule.Application.Fork.Pins = .absent
             var isStopped: Swift.Bool = false
             var aside: [Swift.String]? = nil
             var wholes: [Whole] = []
@@ -32,12 +33,28 @@
                 try Oracle.lay(upstream, at: version, to: directory).isEmpty
             }
             if isBare { try await Oracle.adopt(targets, of: checkout, into: directory) }
+            if pins == .removed {
+                Rule.Application.Sweep.remove("\(directory)/\(Rule.Application.Fork.Pins.file)")
+            } else {
+                pins = try .init(of: directory)
+            }
             isLaid = true
+        }
+
+        private mutating func unpin(after failure: Swift.String) async throws(Rule::Rule.Error) {
+            pins.remove(from: directory, after: failure)
+            isLaid = false
+            try await lay()
         }
 
         mutating func uncompiled() async throws(Rule::Rule.Error) -> Swift.String? {
             try await lay()
-            let reason = try await Rule.Application.Fork.uncompiled(directory, log: "\(logs)/original.log")
+            var failure = try await Rule.Application.Fork.failure(of: directory, log: "\(logs)/original.log")
+            if let first = failure, pins == .kept {
+                try await unpin(after: Rule::Rule.Fork.Surface.cause(in: first))
+                failure = try await Rule.Application.Fork.failure(of: directory, log: "\(logs)/original-unpinned.log")
+            }
+            let reason = failure.flatMap { Rule::Rule.Fork.Oracle.Original.uncompiled(in: $0, under: directory) }
             if reason != nil { isStopped = true }
             return reason
         }
@@ -47,19 +64,28 @@
             if let aside { return aside }
             do throws(Rule::Rule.Error) {
                 try await lay()
-                let built = try await Oracle.compile(
-                    File.Directory(try Rule.Application.Compose.path(directory)),
-                    at: directory,
-                    roots: [directory: ""],
-                    tests: folders,
-                    replacements: checkout,
-                    log: "\(logs)/original-build"
-                )
-                aside = built.aside.map(\.file)
+                do throws(Rule::Rule.Error) {
+                    aside = try await compiled(log: "\(logs)/original-build")
+                } catch {
+                    guard pins == .kept else { throw error }
+                    try await unpin(after: "\(error)")
+                    aside = try await compiled(log: "\(logs)/original-unpinned-build")
+                }
             } catch {
                 stop(error)
             }
             return aside
+        }
+
+        private func compiled(log: Swift.String) async throws(Rule::Rule.Error) -> [Swift.String] {
+            try await Oracle.compile(
+                File.Directory(try Rule.Application.Compose.path(directory)),
+                at: directory,
+                roots: [directory: ""],
+                tests: folders,
+                replacements: checkout,
+                log: log
+            ).aside.map(\.file)
         }
 
         mutating func failing() async -> Swift.Set<Swift.String> {

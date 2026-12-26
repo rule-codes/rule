@@ -55,7 +55,9 @@
                     declaration the fork lacks, declares otherwise or without a relationship is a gap of its own \
                     kind (spi), named with its SPI group, read from the `@_spi` attribute in the source; SPI is API \
                     that the upstream's other packages use. The version that introduces a symbol, `@diagnose` and \
-                    an attribute the graph does not print are not compared. The gaps are \
+                    an attribute the graph does not print are not compared. Where the original \
+                    does not build with the versions its Package.resolved pins, that file is removed from the clone, the \
+                    build is tried once more, and the output says so with the first error. The gaps are \
                     written as JSON Lines to --output (default: surface.jsonl in the first fork's work directory), \
                     each with the version the fork matches and the tag it was compared with. \
                     Each fork gets one line: its counts, or why it was not compared, with the first compiler error \
@@ -177,7 +179,7 @@
             }
             let theirs: [Compiler.Symbol.Graph]
             do throws(Rule::Rule.Error) {
-                theirs = try await graphs(of: clone, named: "upstream", side: sides.upstream, logs: logs)
+                theirs = try await original(at: clone, side: sides.upstream, logs: logs)
             } catch {
                 guard !(await Rule.Application.Fork.compiles(subject.repository.description, matching: subject.matches, comparison: "")),
                     let uncompiled = try await Rule.Application.Fork.uncompiled(clone, log: "\(logs)/original.log")
@@ -337,6 +339,23 @@
                     .map { "\(intermediates)/\(generated)/\($0)" }
             }
             return maps.flatMap { ["-Xcc", "-fmodule-map-file=\($0)"] } + includes.flatMap { ["-Xcc", "-I\($0)"] }
+        }
+
+        private func original(
+            at clone: Swift.String,
+            side: Rule::Rule.Fork.Surface.Side,
+            logs: Swift.String
+        ) async throws(Rule::Rule.Error) -> [Compiler.Symbol.Graph] {
+            var pins = try Rule.Application.Fork.Pins(of: clone)
+            do throws(Rule::Rule.Error) {
+                return try await graphs(of: clone, named: "upstream", side: side, logs: logs)
+            } catch {
+                guard pins == .kept else { throw error }
+                pins.remove(from: clone, after: "\(error)")
+                let logs = "\(logs)/unpinned"
+                try Rule.Application.Compose.make(logs)
+                return try await graphs(of: clone, named: "upstream", side: side, logs: logs)
+            }
         }
 
         private func graphs(
