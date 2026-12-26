@@ -651,7 +651,8 @@
 
                 default:
                     let failure =
-                        Rule::Rule.Sweep.Reason(log: run.text).text ?? Rule::Rule.Composition.Log.failure(in: run.text) ?? "swift test ended with \(run.status)"
+                        Rule::Rule.Sweep.Reason(log: run.text).text ?? Rule::Rule.Composition.Log.failure(in: run.text)
+                        ?? "swift test ended with \(run.status): \(Rule::Rule.Composition.Log.unexplained(in: run.text))"
                     say(member, .red, "a test fails: \(failure)", tests: count)
                 }
             }

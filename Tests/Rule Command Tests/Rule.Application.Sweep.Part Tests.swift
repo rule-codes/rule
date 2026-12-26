@@ -120,6 +120,15 @@
             }
 
             @Test
+            func `a run that ended with 1 and names no failure says what stopped it, or that nothing was found`() {
+                let log = "✔ Test run with 84 tests in 1 suite passed after 0.003 seconds.\n"
+                #expect(Run.attempt((.exited(code: 1), log), reports: [], seconds: 1, limit: 100).detail == "exited(code: 1): no reason was found in its log")
+                let unread = Run.attempt((.exited(code: 1), "error: Line 18: xmlParseEntityRef: no name\n" + log), reports: [], seconds: 1, limit: 100)
+                #expect(unread.kind == .failed)
+                #expect(unread.detail == "exited(code: 1): a report file could not be read: error: Line 18: xmlParseEntityRef: no name")
+            }
+
+            @Test
             func `a run whose test runner never started is no failing test`() {
                 let log = "error: posix_spawn error: Argument list too long (7)\n"
                 let attempt = Run.attempt((.exited(code: 1), log), reports: [], seconds: 1, limit: 100)

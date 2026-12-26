@@ -18,7 +18,7 @@
                     var current: Swift.String?
                     Self.elements(in: report) { element, _ in
                         if element.hasPrefix("<testcase") {
-                            let module = key(Self.attribute("classname", in: element))
+                            let module = key(Self.plain(Self.attribute("classname", in: element))[...])
                             var entry = modules[module] ?? .init()
                             entry.tests += 1
                             if let time = Swift.Double(Self.attribute("time", in: element)) {

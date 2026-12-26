@@ -81,7 +81,7 @@
                     The work directory holds plan.json, heads.json and graph.json. The part's members are fetched at \
                     their heads into <work>/fleet (a checkout there is kept), built with rule codes compose --build \
                     into <work>/composed, and the tests of the repositories it tests run in chunks of --chunk \
-                    repositories, each read per test module from its xUnit report; a repository whose tests failed \
+                    repositories, each read per test module from its event stream; a repository whose tests failed \
                     there, or gave no result, runs again alone. Each run is kept in attempts, with its kind: passed, \
                     failed, limit, memory, crashed (the compiler), machine, network, or shared (a run with others that \
                     gave no result for it). A test that failed in one and passed in the other makes the repository red \
