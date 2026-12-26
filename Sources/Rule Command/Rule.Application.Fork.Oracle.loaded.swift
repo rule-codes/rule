@@ -36,16 +36,40 @@
                 ours.take(reports: whole.reports, spread: whole.spread, isLossFailure: true)
                 texts.append(whole.text)
             }
-            for test in ours.pending.tests + ours.failed.tests {
+            var shared: Swift.Set<Swift.String> = []
+            var rounds: Swift.Int = 0
+            let group = Rule::Rule.Fork.Oracle.Listing(tests: run.alone.tests.filter { !measured.contains($0) })
+            if theirs.runs > 0, !ours.failed.tests.isEmpty, group.tests.count > 1 {
+                let counted = try await Self.together(
+                    ours.failed,
+                    among: group,
+                    in: package,
+                    against: untouched.directory,
+                    logs: logs,
+                    silence: silence
+                )
+                rounds = counted.original.rounds
+                for test in ours.failed.tests where counted.original.failures(of: test) > 0 {
+                    shared.insert(test)
+                    print(
+                        "test fails beside the other failed tests in the original too, each in its own process, so it is no gap: "
+                            + "\(test): the original failed \(counted.original.failures(of: test)) of \(rounds) rounds together, "
+                            + "the fork \(counted.fork.failures(of: test)) of \(counted.fork.rounds)"
+                    )
+                }
+            }
+            for test in ours.pending.tests + ours.failed.tests where !shared.contains(test) {
                 let isGap = ours.failed.tests.contains(test)
+                let alongside = isGap && rounds > 0 ? ", and 0 of \(rounds) rounds beside the other failed tests" : ""
                 print(
                     (isGap ? "test fails beside the other tests again, so it is a gap though it passes alone: " : "test failed beside the other tests once, and never again: ")
                         + "\(test): the fork failed \(isGap ? 2 : 1) of \(1 + ours.results(of: test)) runs, "
-                        + "the original 0 of \(theirs.results(of: test))"
+                        + "the original 0 of \(theirs.results(of: test))\(alongside)"
                 )
             }
-            for failure in ours.failures { Self.say(failure, in: texts) }
-            return ours.failed
+            let gaps = Rule::Rule.Fork.Oracle.Listing(tests: ours.failed.tests.filter { !shared.contains($0) })
+            for failure in ours.failures where !gaps.failed([failure]).tests.isEmpty { Self.say(failure, in: texts) }
+            return gaps
         }
 
         static func say(_ failure: Rule::Rule.Sweep.XUnit.Failure, in texts: [Swift.String]) {

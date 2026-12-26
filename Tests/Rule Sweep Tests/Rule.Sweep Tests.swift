@@ -226,6 +226,16 @@
             #expect(xunit.modules["ATests"] == .init(tests: 2, failed: 1, longest: 2))
             #expect(xunit.modules["BTests"] == .init(tests: 1, failed: 0, longest: 0))
         }
+
+        @Test func `a test case with several failed expectations is counted once among the failed`() {
+            let report = """
+                <testsuites><testsuite name="All">
+                <testcase classname="A.S" name="one"><failure message="a"></failure><failure message="b"></failure><error message="c"></error></testcase>
+                <testcase classname="A.S" name="two"></testcase>
+                </testsuite></testsuites>
+                """
+            #expect(Rule.Sweep.XUnit(reports: [report]).modules["A"] == .init(tests: 2, failed: 1, longest: 0))
+        }
     }
 
     extension `Rule.Sweep Tests` {

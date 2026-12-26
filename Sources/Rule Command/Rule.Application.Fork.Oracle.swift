@@ -58,7 +58,9 @@
                     One that passes alone is judged under the same load: the original's whole suite runs the same way, up to 3 times, \
                     and where the test fails there too it is named and is no gap. Where it never does, or the original does not run here, the fork's \
                     whole suite runs up to 3 times more: a test that fails again, or gives no result, is a gap, and one that does not is named with the counts of both \
-                    sides and is no gap. A performance test that failed for the spread of its times alone runs alone up to 3 times instead, and must pass once. \
+                    sides and is no gap. Where the original runs, a test the fork fails again first runs together with the other tests that failed beside it, \
+                    each in its own process, up to 10 rounds on the original and then as many on the fork: where the original fails it there too, it is named \
+                    with both counts and is no gap. A performance test that failed for the spread of its times alone runs alone up to 3 times instead, and must pass once. \
                     The output has the error lines of every failed test. When tests fail alone too, it reads \
                     from census the tests that failed in the untouched original on this platform, at the baseline census states for the version the fork matches; a test on that \
                     list is named in the output and is no gap. Where census has no such list, or one cut short by a crash or a compiler's error, it runs the upstream's tests at its tag \

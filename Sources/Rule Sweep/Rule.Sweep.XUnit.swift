@@ -16,8 +16,10 @@
                 var modules: [Swift.String: Module] = [:]
                 for report in reports {
                     var current: Swift.String?
+                    var isFailed = false
                     Self.elements(in: report) { element, _ in
                         if element.hasPrefix("<testcase") {
+                            isFailed = false
                             let module = key(Self.plain(Self.attribute("classname", in: element))[...])
                             var entry = modules[module] ?? .init()
                             entry.tests += 1
@@ -26,7 +28,8 @@
                             }
                             modules[module] = entry
                             current = module
-                        } else if element.hasPrefix("<failure") || element.hasPrefix("<error"), let module = current {
+                        } else if element.hasPrefix("<failure") || element.hasPrefix("<error"), let module = current, !isFailed {
+                            isFailed = true
                             modules[module]?.failed += 1
                         } else if element.hasPrefix("<skipped"), let module = current {
                             modules[module]?.skipped += 1

@@ -21,6 +21,19 @@
             }
 
             @Test
+            func `two tests that disturb each other as processes are no gap, and a pair that only the fork fails under load stays a gap`() async throws {
+                for (check, isShared) in [("true", true), ("M.shared", false)] {
+                    let folder = "/tmp/rule-fork-disturbing-\(Swift.Int.random(in: 0..<1_000_000_000))"
+                    defer { Rule.Application.Sweep.remove(folder) }
+                    try Rule.Application.Compose.make(folder)
+                    let source = Self.disturbing.replacing("FOLDER", with: folder).replacing("CHECK", with: check)
+                    let found = try await Self.check(original: "false", fork: "true", tests: ["M.Tests/D.swift": source])
+                    #expect(found.failed != isShared)
+                    #expect(Swift.Set(found.gaps.map(\.symbol)) == (isShared ? [] : ["M_Tests.first()", "M_Tests.second()"]))
+                }
+            }
+
+            @Test
             func `a test file that does not compile in the original either is taken from the fork, and one that compiles there is a gap`() async throws {
                 let broken = "import Testing\n@Test func old() { let one: Int = \"1\" }\n"
                 let mended = "import Testing\n@Test func old() { #expect(1 == 1) }\n"
@@ -187,6 +200,35 @@
                     @Test func first() { isTouched = true }
                     @Test func second() { #expect(!(M.shared && isTouched)) }
                 }
+
+                """
+
+            static let disturbing = """
+                import Foundation
+                import Testing
+                import M
+
+                let lock = NSLock()
+
+                func meet(_ own: String, _ other: String) {
+                    if !M.shared { lock.lock() }
+                    defer { if !M.shared { lock.unlock() } }
+                    let path = "FOLDER/"
+                    _ = FileManager.default.createFile(atPath: path + own, contents: nil)
+                    defer { try? FileManager.default.removeItem(atPath: path + own) }
+                    guard CHECK else { return Thread.sleep(forTimeInterval: 1) }
+                    let end = Date().addingTimeInterval(5)
+                    var isMet = false
+                    while !isMet, Date() < end {
+                        isMet = FileManager.default.fileExists(atPath: path + other)
+                        if !isMet { Thread.sleep(forTimeInterval: 0.05) }
+                    }
+                    #expect(!isMet)
+                    if isMet { Thread.sleep(forTimeInterval: 1) }
+                }
+
+                @Test func first() { meet("first", "second") }
+                @Test func second() { meet("second", "first") }
 
                 """
 
