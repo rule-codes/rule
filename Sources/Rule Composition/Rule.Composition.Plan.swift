@@ -13,24 +13,15 @@
                 let ordered = nodes.sorted { $0.name < $1.name }
                 var by: [Swift.String: Node] = [:]
                 for node in ordered { by[node.name] = node }
+                let division = Division(nodes: by)
                 var closures: [Swift.String: Swift.Set<Swift.String>] = [:]
-                for node in ordered {
-                    var seen: Swift.Set<Swift.String> = [node.name]
-                    var queue = [node.name]
-                    while let next = queue.popLast() {
-                        for dependency in by[next]?.dependencies ?? [] where by[dependency] != nil && !seen.contains(dependency) {
-                            seen.insert(dependency)
-                            queue.append(dependency)
-                        }
-                    }
-                    closures[node.name] = seen
-                }
-                func weight(_ names: some Swift.Sequence<Swift.String>) -> Swift.Int {
-                    names.reduce(0) { $0 + (by[$1]?.files ?? 0) + 5 }
-                }
+                for node in ordered { closures[node.name] = division.closure(of: node.name) }
+                func weight(_ names: Swift.Set<Swift.String>) -> Swift.Int { division.weight(of: names) }
                 var parts: [Part] = []
-                let grouped = Dictionary(grouping: ordered.filter { tested?.contains($0.name) ?? true }) { Self.group(of: $0.kind) }
-                for group in 0..<3 {
+                let grouped = Dictionary(grouping: ordered.filter { tested?.contains($0.name) ?? true }) { node in
+                    division.outside(closures[node.name] ?? []).isEmpty ? Self.group(of: node.kind) : 3
+                }
+                for group in 0..<4 {
                     var rest = (grouped[group] ?? []).map(\.name)
                     while !rest.isEmpty {
                         var seed = rest[0]
@@ -40,10 +31,11 @@
                         var set = closures[seed] ?? []
                         var total = weight(set)
                         let cap = Swift.max(budget, total)
-                        while !rest.isEmpty, chosen.count < most {
-                            var next = rest[0]
+                        while chosen.count < most {
+                            let fitting = group == 3 ? rest.filter { !division.clash(closures[$0] ?? [], set) } : rest
+                            guard var next = fitting.first else { break }
                             var cost = weight((closures[next] ?? []).subtracting(set))
-                            for name in rest.dropFirst() {
+                            for name in fitting.dropFirst() {
                                 let added = weight((closures[name] ?? []).subtracting(set))
                                 if added < cost { (next, cost) = (name, added) }
                             }

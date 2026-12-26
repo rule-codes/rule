@@ -10,9 +10,10 @@
 
     extension Rule.Application.Sweep.Part.Run {
         struct Built {
-            var complete: Swift.Bool
             var seconds: Swift.Int
             var rounds: Swift.Int
+            var lost: Swift.String? = nil
+            var apart: [Swift.String] = []
         }
 
         mutating func build(fleet: Swift.String, logs: Swift.String) async throws(Rule::Rule.Error) -> Built {
@@ -23,7 +24,7 @@
                 arguments.append("\(fleet)/\(name)")
                 if !plan.tested.contains(name) || offplatform.contains(name) { arguments += ["--without-tests", name.lowercased()] }
             }
-            for name in command.untested where members.contains(name) { arguments += ["--without-tests", name.lowercased()] }
+            for name in command.untested + untested.sorted() where members.contains(name) { arguments += ["--without-tests", name.lowercased()] }
             for name in command.untraited where members.contains(name) { arguments += ["--without-traits", name.lowercased()] }
             if command.defaults { arguments.append("--default-traits") }
             let rule = command.rule.isEmpty ? (CommandLine.arguments.first ?? "rule") : command.rule
@@ -31,6 +32,7 @@
             let log = "\(logs)/compose.log"
             var run: (status: Process.Status, text: Swift.String)
             var outages: [Sweep::Sweep.Attempt] = []
+            for file in ["results", "crashes", "compile"] { Rule.Application.Sweep.remove("\(composed)/\(file).jsonl") }
             while true {
                 run = try await tool.run(
                     [rule, "codes", "compose"] + arguments
@@ -45,7 +47,8 @@
                 )
                 guard let outage = Self.outage(run, verdicts: try Rule.Application.Sweep.lines("\(composed)/results.jsonl")) else { break }
                 outages.append(outage)
-                guard outages.count < Rule::Rule.Sweep.Outage.most, remaining > 300 else { break }
+                guard outages.count < Rule::Rule.Sweep.Outage.most, remaining > Self.least else { break }
+                if outage.detail.contains(Rule::Rule.Sweep.Outage.memory), plan.tested.count(where: { !done.contains($0) }) > 1 { break }
                 print("the build failed by the \(outage.kind), not by a package; it runs again: \(outage.detail)")
                 Rule.Application.Sweep.remove("\(composed)/results.jsonl")
             }
@@ -69,20 +72,20 @@
             let seconds = Swift.Int((Swift.ContinuousClock.now - started).components.seconds)
             let last = run.text.split(separator: "\n").last.map { Swift.String($0.prefix(400)) } ?? ""
             if case .signaled = run.status, Self.silent(run.text) {
-                notrun("the build wrote no output for \(command.silence) s: \(Self.lastBuildLine(in: "\(composed)/logs") ?? last)")
-                return .init(complete: false, seconds: seconds, rounds: rounds)
+                let line = Self.lastBuildLine(in: "\(composed)/logs") ?? last
+                return .init(seconds: seconds, rounds: rounds, lost: "the build wrote no output for \(command.silence) s: \(line)")
             }
             if case .signaled = run.status {
-                notrun("the build did not end before the part's deadline: \(last)")
-                return .init(complete: false, seconds: seconds, rounds: rounds)
+                return .init(seconds: seconds, rounds: rounds, lost: "the build did not end before the part's deadline: \(last)")
             }
             let verdicts = try Rule.Application.Sweep.lines("\(composed)/results.jsonl")
             if case .exited(let code) = run.status, code > 1 || verdicts.isEmpty {
                 let first = run.text.split(separator: "\n").first.map(Swift.String.init) ?? ""
-                notrun("rule codes compose failed: \(first)")
-                return .init(complete: false, seconds: seconds, rounds: rounds)
+                return .init(seconds: seconds, rounds: rounds, lost: "rule codes compose failed: \(first)")
             }
-            var complete = true
+            let ended = verdicts.contains { Swift.String($0["state"]) == "green" }
+            var lost: Swift.String?
+            var apart: [Swift.String] = []
             for verdict in verdicts {
                 let name = Self.repository(of: Swift.String(verdict["name"]), among: plan.members)
                 guard let state = Sweep::Sweep.State(rawValue: Swift.String(verdict["state"])) else {
@@ -97,23 +100,28 @@
                     if detail.hasPrefix("its tests do not ") { untested.insert(name) } else { removed.insert(name) }
                     say(name, .red, detail)
 
-                case .notrun:
-                    if detail.contains(Rule.Application.Compose.Reading.unreadable) {
-                        removed.insert(name)
-                    } else {
-                        complete = false
-                    }
+                case .notrun where detail.hasPrefix(Rule.Application.Compose.apart):
+                    apart.append(name)
+
+                case .notrun where ended || Self.isOwn(detail):
+                    removed.insert(name)
                     say(name, .notrun, detail)
+
+                case .notrun:
+                    lost = lost ?? detail
 
                 default:
                     removed.insert(name)
                     say(name, state, detail)
                 }
             }
-            print("build: \(complete ? "yes" : "no") after \(rounds) builds, \(seconds) s")
-            if complete { try weigh(composed) }
-            if !complete { notrun("the build did not end") }
-            return .init(complete: complete, seconds: seconds, rounds: rounds)
+            print("build: \(lost == nil ? "yes" : "no") after \(rounds) builds, \(seconds) s")
+            if lost == nil { try weigh(composed) }
+            return .init(seconds: seconds, rounds: rounds, lost: lost, apart: apart)
+        }
+
+        static func isOwn(_ detail: Swift.String) -> Swift.Bool {
+            [Rule.Application.Compose.Reading.unreadable, Rule.Application.Compose.refused].contains(where: detail.contains)
         }
 
         static func jobs(after outages: [Sweep::Sweep.Attempt]) -> Swift.Int? {
@@ -140,11 +148,12 @@
             return .init(kind: kind, detail: Swift.String((line ?? "").prefix(300)))
         }
 
-        private func weigh(_ composed: Swift.String) throws(Rule::Rule.Error) {
+        private mutating func weigh(_ composed: Swift.String) throws(Rule::Rule.Error) {
             let file = "\(composed)/compile.jsonl"
             guard File.System.Stat.exists(at: try Rule.Application.Compose.path(file)) else { return }
             let lines = try Self.measures(try Rule.Application.Sweep.lines(file), of: Swift.Set(plan.tested), at: heads)
-            try Rule.Application.Compose.write(lines.map { $0.json.serialize() + "\n" }.joined(), at: "\(work)/measures-\(plan.id).jsonl")
+            measures += lines.map { $0.json.serialize() + "\n" }.joined()
+            try Rule.Application.Compose.write(measures, at: "\(work)/measures-\(plan.id).jsonl")
         }
 
         static func repository(of member: Swift.String, among repositories: some Swift.Sequence<Swift.String>) -> Swift.String {

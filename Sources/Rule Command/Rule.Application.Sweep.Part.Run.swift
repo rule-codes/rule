@@ -18,7 +18,8 @@
             let platform: Swift.String
             let started: Swift.ContinuousClock.Instant
             let end: Swift.ContinuousClock.Instant
-            let plan: Rule::Rule.Composition.Plan.Part
+            let whole: [Swift.String]
+            var plan: Rule::Rule.Composition.Plan.Part
             let heads: [Swift.String: Rule.Application.Sweep.Head]
             let graph: [Swift.String: Rule::Rule.Composition.Plan.Node]
             let offplatform: Swift.Set<Swift.String>
@@ -30,6 +31,10 @@
             var measuring: Rule.Application.Sweep.Measuring? = nil
             var attempts: [Swift.String: [Sweep::Sweep.Attempt]] = [:]
             var unpassed: [Swift.String: [Sweep::Sweep.Unpassed]] = [:]
+            var builds = 0
+            var timing: Sweep::Sweep.Timing? = nil
+            var measures = ""
+            var lines: [Swift.String] = []
 
             init(_ command: Rule.Application.Sweep.Part) throws(Rule::Rule.Error) {
                 self.command = command
@@ -43,6 +48,7 @@
                     throw .configuration("plan.json has no part \(command.part)")
                 }
                 self.plan = part
+                self.whole = part.tested
                 self.heads = try Rule.Application.Sweep.heads("\(work)/heads.json")
                 var graph: [Swift.String: Rule::Rule.Composition.Plan.Node] = [:]
                 for node in try Rule.Application.Sweep.graph("\(work)/graph.json") { graph[node.name] = node }
@@ -684,7 +690,7 @@
             seconds: Swift.Int? = nil,
             unstable: [Swift.String] = []
         ) {
-            guard !done.contains(name), plan.tested.contains(name) else { return }
+            guard !done.contains(name), whole.contains(name) else { return }
             done.insert(name)
             if attempts[name]?.last.map({ $0.kind == .crashed || $0.kind.isOutside }) != false {
                 if state == .green {
@@ -732,7 +738,11 @@
         }
 
         mutating func notrun(_ reason: Swift.String) {
-            for name in plan.tested { say(name, .notrun, reason) }
+            notrun(reason, of: plan.tested)
+        }
+
+        mutating func notrun(_ reason: Swift.String, of names: [Swift.String]) {
+            for name in names { say(name, .notrun, reason) }
         }
 
         mutating func go() async throws(Rule::Rule.Error) {
@@ -766,32 +776,84 @@
             try Rule.Application.Compose.write(mirrors, at: "\(work)/mirrors.json")
             tool.mirrors = try Rule.Application.Compose.path("\(work)/mirrors.json")
             do throws(Rule::Rule.Error) {
-                let built = try await build(fleet: fleet, logs: logs)
-                if built.complete {
-                    let tests = Swift.ContinuousClock.now
-                    try await test(fleet: fleet, logs: logs)
-                    let seconds = Swift.Int((Swift.ContinuousClock.now - tests).components.seconds)
-                    print("tests: \(seconds) s")
-                    notrun("the part ended before this repository's tests ran")
-                    let timing = Sweep::Sweep.Timing(
-                        part: plan.id,
-                        build: Cardinal(UInt(clamping: built.seconds)),
-                        rounds: Cardinal(UInt(clamping: built.rounds)),
-                        test: Cardinal(UInt(clamping: seconds))
-                    )
-                    let text = timing.json.serialize() + "\n"
-                    try Rule.Application.Compose.write(text, at: "\(work)/timing.json")
-                    try Rule.Application.Compose.write(text, at: "\(work)/timing-\(plan.id).json")
-                }
+                try await divide(fleet: fleet, logs: logs)
             } catch {
-                notrun("the part stopped: \(error)")
+                notrun("the part stopped: \(error)", of: whole)
                 try record()
                 throw error
             }
             try record()
         }
 
-        func record() throws(Rule::Rule.Error) {
+        mutating func divide(fleet: Swift.String, logs: Swift.String) async throws(Rule::Rule.Error) {
+            var parts = [plan]
+            while !parts.isEmpty {
+                plan = parts.removeFirst()
+                parts = try await measure(fleet: fleet, logs: logs) + parts
+            }
+        }
+
+        private mutating func measure(fleet: Swift.String, logs: Swift.String) async throws(Rule::Rule.Error) -> [Rule::Rule.Composition.Plan.Part] {
+            builds += 1
+            let logs = builds == 1 ? logs : "\(logs)/\(builds)"
+            if builds > 1 {
+                try Rule.Application.Compose.make(logs)
+                try Self.move("\(work)/composed/logs", to: "\(logs)/before")
+                print("build \(builds) of the part: \(plan.tested.count) repositories tested, \(plan.members.count) members")
+            }
+            let division = Rule::Rule.Composition.Plan.Division(nodes: graph)
+            let built = try await build(fleet: fleet, logs: logs)
+            guard built.lost == nil else {
+                let reason = built.lost ?? ""
+                let halves = remaining > Self.least ? division.halves(of: plan, without: done) : []
+                if halves.isEmpty { notrun(reason) } else { print("the part is divided: \(reason)") }
+                try measured()
+                return halves
+            }
+            let apart = built.apart.filter { !done.contains($0) }
+            plan.tested.removeAll(where: apart.contains)
+            let tests = Swift.ContinuousClock.now
+            try await test(fleet: fleet, logs: logs)
+            let seconds = Swift.Int((Swift.ContinuousClock.now - tests).components.seconds)
+            print("tests: \(seconds) s")
+            notrun("the part ended before this repository's tests ran")
+            try time(built, tests: seconds)
+            guard !apart.isEmpty, remaining > Self.least else {
+                notrun("\(Rule.Application.Compose.apart), and the part's time ran out before it was built apart", of: apart)
+                try measured()
+                return []
+            }
+            try measured()
+            return [division.part(plan.id, testing: apart)]
+        }
+
+        static let least = 300
+
+        static func move(_ folder: Swift.String, to place: Swift.String) throws(Rule::Rule.Error) {
+            let from = try Rule.Application.Compose.path(folder)
+            guard File(from).stat.isDirectory else { return }
+            let target = try Rule.Application.Compose.path(place)
+            do throws(File.System.Move.Error) {
+                try File.System.Move.move(from: from, to: target)
+            } catch {
+                throw .filesystem("cannot move \(folder) to \(place): \(error)")
+            }
+        }
+
+        private mutating func time(_ built: Built, tests: Swift.Int) throws(Rule::Rule.Error) {
+            let next = Sweep::Sweep.Timing(
+                part: plan.id,
+                build: Cardinal(UInt(clamping: built.seconds)) + (timing?.build ?? .zero),
+                rounds: Cardinal(UInt(clamping: built.rounds)) + (timing?.rounds ?? .zero),
+                test: Cardinal(UInt(clamping: tests)) + (timing?.test ?? .zero)
+            )
+            timing = next
+            let text = next.json.serialize() + "\n"
+            try Rule.Application.Compose.write(text, at: "\(work)/timing.json")
+            try Rule.Application.Compose.write(text, at: "\(work)/timing-\(plan.id).json")
+        }
+
+        private mutating func measured() throws(Rule::Rule.Error) {
             let check = Rule.Application.Sweep.Measuring.check(
                 .tests,
                 Rule.Application.Sweep.Measuring.settings(
@@ -801,7 +863,7 @@
                     untraited: command.untraited
                 )
             )
-            let lines = results.map { result in
+            for result in results.dropFirst(lines.count) {
                 var result = result
                 result.measurement = measuring?.measurement(
                     of: result.name,
@@ -809,10 +871,14 @@
                     roots: ["\(work)/composed"],
                     checkouts: "\(work)/composed/.build/checkouts"
                 )
-                return result.json.serialize() + "\n"
-            }.joined()
-            try Rule.Application.Compose.write(lines, at: "\(work)/results.jsonl")
-            try Rule.Application.Compose.write(lines, at: "\(work)/results-\(plan.id).jsonl")
+                lines.append(result.json.serialize() + "\n")
+            }
+        }
+
+        mutating func record() throws(Rule::Rule.Error) {
+            try measured()
+            try Rule.Application.Compose.write(lines.joined(), at: "\(work)/results.jsonl")
+            try Rule.Application.Compose.write(lines.joined(), at: "\(work)/results-\(plan.id).jsonl")
         }
     }
 #endif

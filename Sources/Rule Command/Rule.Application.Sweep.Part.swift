@@ -86,7 +86,9 @@
                     failed, limit, memory, crashed (the compiler), machine, network, or shared (a run with others that \
                     gave no result for it). A test that failed in one and passed in the other makes the repository red \
                     and is named in unstable. A build the machine or the network failed runs again, up to three times, \
-                    and so does one in which the compiler crashed, once. A repository whose platforms in \
+                    and so does one in which the compiler crashed, once. A build that is killed or stalls is divided: \
+                    each half of the repositories it tests is built on its own, on what is compiled already, until each has a \
+                    result or fails by itself. A fork that cannot stand in one graph with the packages beside it is left out and built after them. A repository whose platforms in \
                     graph.json, from its row in rule.codes' inventory, leave out this platform (linux, or apple elsewhere) is built \
                     and its tests are left out, and so are those of each repository --without-tests names. It writes \
                     one line for each repository the part tests to <work>/results.jsonl: name, sha, state, detail, \

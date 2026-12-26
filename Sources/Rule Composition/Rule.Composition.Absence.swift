@@ -29,7 +29,7 @@
             addresses.first { Rule.Composition.repositories(of: organizations, namedIn: "\"\($0)\"").contains(name) }
         }
 
-        private var addresses: [Swift.String] {
+        package var addresses: [Swift.String] {
             manifest.dependencies.compactMap { dependency -> Swift.String? in
                 guard case .sourceControl(_, .remote(let address), _) = dependency.source else { return nil }
                 return "\(address)"

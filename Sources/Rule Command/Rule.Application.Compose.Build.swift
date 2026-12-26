@@ -5,6 +5,7 @@
     import Process
     package import Rule
     import Rule_Composition
+    import Sweep
 
     extension Rule.Application.Compose {
         struct Build {
@@ -50,6 +51,7 @@
                 )
                 guard resolution.status == .exited(code: 0) else {
                     if build.refuse(in: resolution.text, among: composition.members) { continue }
+                    if build.part(in: resolution.text, among: composition.members) { continue }
                     let first = Self.first(error: resolution.text)
                     for member in composition.members {
                         build.say(
@@ -60,9 +62,12 @@
                     }
                     return build
                 }
-                try await Self.blocking { () throws(Rule::Rule.Error) in
+                let manifests = try await Self.blocking { () throws(Rule::Rule.Error) in
                     try Self.refuse(fetched: directory, naming: composition.members)
+                    return try Self.manifests(fetched: directory)
                 }
+                let addresses = composition.members.flatMap(\.addresses).map { "\"\($0)\"" }
+                if build.part(beside: manifests + addresses, among: composition.members) { continue }
                 let whole =
                     try await xcodebuild
                     ? self.xcode(in: directory, log: "\(logs)/build-\(round).log")
@@ -84,6 +89,7 @@
                 let failures = composition.failures(in: whole.text, root: "\(directory.path)")
                 guard !failures.isEmpty else {
                     if build.refuse(in: whole.text, among: composition.members) { continue }
+                    if build.part(in: whole.text, among: composition.members) { continue }
                     let reason: Swift.String =
                         if whole.status == .signaled(signal: 9) {
                             "the build was killed (round \(round)); it may have run out of memory"
@@ -301,6 +307,21 @@
             return found
         }
 
+        static let refused = "its manifest is refused"
+
+        static let apart = "it cannot stand in one graph with the packages beside it"
+
+        static func manifests(fetched directory: File.Directory) throws(Rule::Rule.Error) -> [Swift.String] {
+            let root = "\(directory.path)/.build/checkouts"
+            guard File(try path(root)).stat.isDirectory else { return [] }
+            var texts: [Swift.String] = []
+            for name in try Rule.Application.Sweep.Graph.entries(of: root) {
+                let file = try path("\(root)/\(name)/Package.swift")
+                if File(file).stat.isFile { texts.append(try Rule::Rule.Composition.text(at: file)) }
+            }
+            return texts
+        }
+
         static func first(error text: Swift.String) -> Swift.String? {
             Rule::Rule.Composition.Log.plain(text).split(separator: "\n").first {
                 $0.contains("error:")
@@ -328,11 +349,38 @@
                 guard let member = members.first(where: { "\($0.name)".lowercased() == named }), !removed.contains("\(member.name)") else {
                     continue
                 }
-                say(member.name, .notrun, "its manifest is refused: \(rest[quote.upperBound...])")
+                say(member.name, .notrun, "\(Rule.Application.Compose.refused): \(rest[quote.upperBound...])")
                 remove(member.name, among: members, because: "it depends on \(member.name), whose manifest is refused")
                 refused = true
             }
             return refused
+        }
+
+        mutating func part(in text: Swift.String, among members: [Rule::Rule.Composition.Member]) -> Swift.Bool {
+            let errors = Rule::Rule.Composition.Log.plain(text).split(separator: "\n").filter { $0.contains("error: ") }
+            return part(members, because: errors.first.map(Swift.String.init) ?? "") { name in errors.contains { $0.lowercased().contains("'\(name)'") } }
+        }
+
+        mutating func part(beside manifests: [Swift.String], among members: [Rule::Rule.Composition.Member]) -> Swift.Bool {
+            let named = manifests.flatMap { Sweep::Sweep.Manifests.repositories(namedIn: $0) }.map { $0.lowercased() }
+            let outside = named.filter { address in !Rule.organizations.contains { address.hasPrefix("\($0)/") } }
+            let originals = Swift.Set(outside.compactMap { $0.split(separator: "/").last.map(Swift.String.init) })
+            return part(members, because: "another package takes the original of the same name", where: originals.contains)
+        }
+
+        private mutating func part(
+            _ members: [Rule::Rule.Composition.Member],
+            because reason: Swift.String,
+            where isApart: (Swift.String) -> Swift.Bool
+        ) -> Swift.Bool {
+            let tested = members.filter(\.tested)
+            var leaving = tested.filter { $0.forked && isApart("\($0.name)".lowercased()) }
+            if leaving.count == tested.count { leaving = Swift.Array(leaving.dropFirst()) }
+            for member in leaving {
+                say(member.name, .notrun, "\(Rule.Application.Compose.apart): \(reason)")
+                remove(member.name, among: members, because: "it depends on \(member.name), which is built apart")
+            }
+            return !leaving.isEmpty
         }
 
         mutating func crashed(first failures: [Rule::Rule.Composition.Failure]) -> Swift.Bool {

@@ -1,6 +1,7 @@
 #if Command
     package import Command
     import Console
+    import Environment
     import File_System
     import JSON
     import Process
@@ -36,7 +37,8 @@
                     checklogs/, reportlogs/ and lintlogs/ (for interface, in the log census interface wrote of its package). With --measured it reads every results-*.jsonl of the sweep's work and plan.json: the sweep \
                     measured when a result is green or red, or nothing planned was left unmeasured (every result is \
                     excepted, offplatform, notbuilt or empty, or needs a repository the runner cannot read). The reason it did not measure is written to \
-                    GITHUB_OUTPUT as reason=. The exit status is 0 when it measured, 1 when it did not, 2 when the \
+                    GITHUB_OUTPUT as reason=. With --measured, how many packages did not run, for each cause, is printed and \
+                    added to the file GITHUB_STEP_SUMMARY names. The exit status is 0 when it measured, 1 when it did not, 2 when the \
                     check is not named.
                     """
             )
@@ -93,6 +95,11 @@
                 results += try Rule.Application.Sweep.lines("\(work)/\(name)")
             }
             let planned = !(try Rule.Application.Sweep.read("\(work)/plan.json")["parts"].array ?? []).isEmpty
+            let summary = Rule::Rule.Sweep.Notrun(results: results).summary(of: check, among: results.count)
+            print(summary, terminator: "")
+            if let file = Environment.read("GITHUB_STEP_SUMMARY"), !file.isEmpty {
+                try Rule.Application.Compose.write(try Self.text(at: file) + summary, at: file)
+            }
             guard Rule::Rule.Sweep.Fixture.measured(results: results, planned: planned) else {
                 return (false, "the sweep gave no green and no red: \(results.count) results")
             }

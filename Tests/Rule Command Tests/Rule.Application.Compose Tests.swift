@@ -266,5 +266,47 @@
             #expect(build.kept(members).map(\.name) == ["gamma"])
             #expect(build.verdicts.map(\.member) == ["alpha", "beta"])
         }
+
+        static func fork(_ name: Package.Name) -> Rule.Composition.Member {
+            var member = Self.member(name)
+            member.forked = true
+            return member
+        }
+
+        @Test
+        func `of two packages with one target name the fork is left out, and the others stay`() {
+            let members = [Self.fork("apple-swift-nio-http2"), Self.fork("apple-swift-nio-extras")]
+            var build = Rule.Application.Compose.Build()
+            let text = "error: multiple packages ('apple-swift-nio-http2', 'swift-nio-http2') declare targets with a conflicting name: 'NIOHTTP2’; target names need to be unique"
+            let left = build.part(in: text, among: members)
+            #expect(left)
+            #expect(build.kept(members).map(\.name) == ["apple-swift-nio-extras"])
+            #expect(build.verdicts.allSatisfy { $0.detail.hasPrefix(Rule.Application.Compose.apart) })
+        }
+
+        @Test
+        func `of two members whose versions exclude each other the fork is left out`() {
+            let members = [Self.member("product"), Self.fork("vapor-vapor")]
+            var build = Rule.Application.Compose.Build()
+            let text =
+                "error: Dependencies could not be resolved because 'product' depends on 'swift-syntax' 604.0.0..<605.0.0 and 'vapor-vapor' depends on 'swift-syntax' 602.0.0..<603.0.0."
+            let left = build.part(in: text, among: members)
+            #expect(left)
+            #expect(build.kept(members).map(\.name) == ["product"])
+        }
+
+        @Test
+        func `a fork leaves where another package takes its original, and the last tested one stays`() {
+            let members = [Self.member("json"), Self.fork("swift-log")]
+            let manifest =
+                #".package(url: "https://github.com/apple/swift-log.git", from: "1.0.0"), .package(url: "https://github.com/rule-codes/json", branch: "main")"#
+            var build = Rule.Application.Compose.Build()
+            let left = build.part(beside: [manifest], among: members)
+            #expect(left)
+            #expect(build.kept(members).map(\.name) == ["json"])
+            var alone = Rule.Application.Compose.Build()
+            let none = alone.part(beside: [manifest], among: [Self.fork("swift-log")])
+            #expect(!none)
+        }
     }
 #endif

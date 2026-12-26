@@ -38,7 +38,7 @@
                 discussion: """
                     The parts of the graph --graph holds, as rule codes compose --parts splits them: each part tests \
                     some repositories of one layer group and holds every repository they depend on, within --budget \
-                    Swift files, and at most --most repositories that it tests. A macOS part tests at most 100 when --most is not given: where a run shared by several repositories fails, each of them is tested again alone, and 100 such runs still end before the part's deadline. Each part's id is <platform>-<number>. --only tests the repositories it names only \
+                    Swift files. A repository that takes packages from outside the fleet stands in a part with no fork of one of these. A part holds at most --most repositories that it tests. A macOS part tests at most 100 when --most is not given: where a run shared by several repositories fails, each of them is tested again alone, and 100 such runs still end before the part's deadline. Each part's id is <platform>-<number>. --only tests the repositories it names only \
                     (repeat it, or give names separated by spaces); --ids prints only the parts' ids. --tested adds the names a \
                     file holds, as rule codes sweep choose --output writes them; when neither it nor --only names one, \
                     as after a push that moved rule only, there is no part. The repositories --owed names did not run for \

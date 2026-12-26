@@ -443,6 +443,36 @@
             #expect(plan.parts.map(\.tested) == [["e"], ["f"]])
             #expect(Rule.Composition.Plan(nodes: nodes, budget: 50, prefix: "p").parts.map(\.tested) == [["e", "f"]])
         }
+
+        @Test func `a fork stands in no part with a package that takes its original`() {
+            let nodes: [Rule.Composition.Plan.Node] = [
+                .init(name: "apple-swift-nio-http2", kind: nil, files: 1, dependencies: [], outside: ["apple/swift-nio"]),
+                .init(name: "client", kind: nil, files: 1, dependencies: [], outside: ["apple/swift-log", "apple/swift-nio-http2"]),
+                .init(name: "server", kind: nil, files: 1, dependencies: [], outside: ["apple/swift-log", "swiftlang/swift-syntax"]),
+                .init(name: "swift-log", kind: nil, files: 1, dependencies: ["syntax"]),
+                .init(name: "syntax", kind: nil, files: 1, dependencies: [], outside: ["swiftlang/swift-syntax"]),
+            ]
+            let plan = Rule.Composition.Plan(nodes: nodes, budget: 1000, prefix: "p")
+            #expect(plan.parts.map(\.tested) == [["swift-log", "syntax"], ["apple-swift-nio-http2", "server"], ["client"]])
+        }
+
+        @Test func `a part is halved with what is near together, and one repository is not halved`() {
+            typealias Plan = Rule.Composition.Plan
+            let nodes: [Plan.Node] = [
+                .init(name: "a", kind: nil, files: 1, dependencies: ["base"]),
+                .init(name: "b", kind: nil, files: 1, dependencies: ["heavy"]),
+                .init(name: "base", kind: nil, files: 5, dependencies: []),
+                .init(name: "c", kind: nil, files: 1, dependencies: ["base"]),
+                .init(name: "d", kind: nil, files: 1, dependencies: ["heavy"]),
+                .init(name: "heavy", kind: nil, files: 100, dependencies: []),
+            ]
+            let division = Plan.Division(nodes: Swift.Dictionary(uniqueKeysWithValues: nodes.map { ($0.name, $0) }))
+            let whole = division.part("p-1", testing: ["a", "b", "c", "d"])
+            #expect(division.halves(of: whole, without: []).map(\.tested) == [["b", "d"], ["a", "c"]])
+            #expect(division.halves(of: whole, without: []).map(\.members) == [["b", "d", "heavy"], ["a", "base", "c"]])
+            #expect(division.halves(of: whole, without: ["a", "b", "c"]).isEmpty)
+        }
+
         @Test func `a member's dynamic libraries are linked by a program of the root package, not by the tests`() throws {
             let optics = `Rule.Composition Tests`.optics()
             #expect(optics.libraries == ["Lens Interposition"])
