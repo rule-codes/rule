@@ -5,32 +5,38 @@
         struct Route: Sendable, Hashable {
             var method: Swift.String?
             var parts: [Part]
+            var isUnread = false
         }
     }
 
     extension Rule.Readme.Contract.Route {
         func path(naming parameters: [Swift.String]) -> Swift.String {
+            var base = ""
             var segments: [Swift.String] = []
+            var queries: [Swift.String] = []
             var index = 0
             for part in parts {
-                let name = index < parameters.count ? parameters[index] : "value"
+                let positional = index < parameters.count ? parameters[index] : "value"
                 switch part {
+                case .base(let text):
+                    base = text
+
                 case .literal(let text):
                     segments.append(text)
-                    continue
 
-                case .value:
-                    segments.append("{\(name)}")
+                case .value(let name, let ending):
+                    segments.append("{\(name ?? positional)}\(ending)")
+                    index += 1
 
                 case .target:
-                    return "{\(name)}"
+                    return "{\(positional)}"
 
-                case .other:
-                    break
+                case .query(let name, let value):
+                    queries.append(value.isEmpty ? name : "\(name)=\(value)")
                 }
-                index += 1
             }
-            return "/" + segments.joined(separator: "/")
+            let query = queries.isEmpty ? "" : "?" + queries.joined(separator: "&")
+            return base + "/" + segments.joined(separator: "/") + query
         }
     }
 #endif

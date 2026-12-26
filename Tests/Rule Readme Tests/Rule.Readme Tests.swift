@@ -444,6 +444,148 @@
             )
         }
 
+        static let written = """
+            extension Shop.Orders.Create: HTTP.Operation {
+                static var route: HTTP.Route<Input> {
+                    .post
+                    "v1/orders"
+                    HTTP.Query.Pair("action", "create")
+                    HTTP.Query.form(Shop.Orders.Query.self)
+                }
+            }
+
+            extension Shop.Orders.Retrieve: HTTP.Operation {
+                static var route: HTTP.Route<Input> {
+                    .get
+                    "v1"
+                    "orders"
+                    \\.id
+                    "lines/all"
+                }
+            }
+
+            extension Shop.Orders.Cancel: HTTP.Acknowledged {
+                static var route: HTTP.Route<Input> {
+                    HTTP::HTTP.Method.delete
+                    HTTP.Target.Prefix("{shop}.example.com")
+                    HTTP.Segment("orders")
+                    HTTP.Segments.Reserved<Shop.ID>(following: 1, ending: ":cancel")
+                    HTTP.Segment("")
+                }
+            }
+
+            extension Shop.Orders.Receipt: HTTP.Operation {
+                static var route: HTTP.Route<Input> {
+                    .get
+                    Shop.prefix
+                    "receipt"
+                }
+            }
+
+            extension Shop.Orders.Reorder: HTTP.Operation {
+                static var route: HTTP.Route<Input> {
+                    Shop.routed()
+                }
+            }
+
+            extension Shop.Uploads.Put: HTTP.Acknowledged {
+                static let route: HTTP.Route<Input> = Shop.upload
+            }
+            """
+
+        @Test
+        func `a route is read from key paths, later lines, reserved segments and fixed queries`() {
+            let operations = Rule.Readme.contracts(in: [Self.shop, Self.written])[0].operations
+            #expect(
+                operations == [
+                    .init(name: "create(_:key:)", method: "POST", path: "/v1/orders?action=create"),
+                    .init(name: "retrieve(id:expand:)", method: "GET", path: "/v1/orders/{id}/lines/all"),
+                    .init(name: "cancel(id:)", method: "DELETE", path: "//{shop}.example.com/orders/{id}:cancel/"),
+                    .init(name: "receipt(id:)", method: "GET", isUnread: true),
+                    .init(name: "reorder(id:)", isUnread: true),
+                ]
+            )
+        }
+
+        @Test
+        func `an overload has the route of the type its labels name`() {
+            let source = """
+                extension Shop {
+                    @Interface
+                    struct Items {
+                        protocol Interface {
+                            func get() async throws
+                            func get(itemName: String) async throws
+                            func callAsFunction(_ query: Shop.Query) async throws
+                        }
+                    }
+                }
+
+                extension Shop.Items.Get: HTTP.Operation {
+                    static var route: HTTP.Route<Input> {
+                        .get
+                        "items"
+                    }
+                }
+
+                extension Shop.Items.GetItemName: HTTP.Operation {
+                    static var route: HTTP.Route<Input> {
+                        .get
+                        "items"
+                        \\.itemName
+                    }
+                }
+
+                extension Shop.Items.Run: HTTP.Operation {
+                    static var route: HTTP.Route<Input> {
+                        .post
+                        "items/search"
+                    }
+                }
+                """
+            #expect(
+                Rule.Readme.contracts(in: [source])[0].operations == [
+                    .init(name: "get()", method: "GET", path: "/items"),
+                    .init(name: "get(itemName:)", method: "GET", path: "/items/{itemName}"),
+                    .init(name: "callAsFunction(_:)", method: "POST", path: "/items/search"),
+                ]
+            )
+        }
+
+        @Test
+        func `a route that cannot be read is named as such and never written as the root`() {
+            let readme = Rule.Readme.render(
+                repository: .init(owner: "rule-codes", name: "shop"),
+                row: nil,
+                manifest: .init(),
+                interface: nil,
+                contracts: Rule.Readme.contracts(in: [Self.shop, Self.written]),
+                laws: .init()
+            )
+            #expect(
+                readme == """
+                    # shop
+
+                    Licence: AGPL 3.0 only, or the [commercial licence](https://rule.codes/licence).
+
+                    ## Operations
+
+                    ### `Shop.Orders`
+
+                    - `create(_:key:)`: `POST /v1/orders?action=create`
+                    - `retrieve(id:expand:)`: `GET /v1/orders/{id}/lines/all`
+                    - `cancel(id:)`: `DELETE //{shop}.example.com/orders/{id}:cancel/`
+                    - `receipt(id:)`: `GET`, route not read
+                    - `reorder(id:)`: route not read
+
+                    ### `Shop.Uploads`
+
+                    - `put(to:_:)`: route not read
+
+                    """
+            )
+        }
+
         @Test
         func `a renamed requirement or a changed route changes the list`() {
             let renamed = Self.shop.replacing("func receipt(id:", with: "func invoice(id:")

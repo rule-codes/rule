@@ -36,7 +36,8 @@
                         return Contract.Operation(
                             name: requirement.name,
                             method: route?.method,
-                            path: route.map { .init($0.path(naming: requirement.parameters)) }
+                            path: route.flatMap { $0.isUnread ? nil : .init($0.path(naming: requirement.parameters)) },
+                            isUnread: route?.isUnread ?? false
                         )
                     }
                 )

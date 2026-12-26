@@ -3,10 +3,11 @@
 
     extension Rule.Readme.Contract.Route {
         enum Part: Sendable, Hashable {
+            case base(Swift.String)
             case literal(Swift.String)
-            case value
+            case value(Swift.String?, ending: Swift.String)
             case target
-            case other
+            case query(Swift.String, Swift.String)
         }
     }
 #endif

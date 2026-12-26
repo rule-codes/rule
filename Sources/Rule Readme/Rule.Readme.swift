@@ -60,7 +60,9 @@
                     lines += ["### \(code(contract.name))", ""]
                     for operation in contract.operations {
                         let route = [operation.method, operation.path?.text].compactMap(\.self).joined(separator: " ")
-                        lines.append(route.isEmpty ? "- \(code(operation.name))" : "- \(code(operation.name)): \(code(route))")
+                        let written = [route.isEmpty ? nil : code(route), operation.isUnread ? "route not read" : nil].compactMap(\.self)
+                        let stated = written.isEmpty ? "" : ": " + written.joined(separator: ", ")
+                        lines.append("- \(code(operation.name))\(stated)")
                     }
                     lines.append("")
                 }
