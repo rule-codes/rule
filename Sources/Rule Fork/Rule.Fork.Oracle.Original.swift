@@ -15,7 +15,8 @@
             package init?(comparison: JSON, on platform: Swift.String) {
                 let build = Self.build(in: comparison, on: platform)
                 guard let build, let unpassed = build["before"]["unpassed"].array, ["green", "red"].contains(Swift.String(build["before"]["state"])),
-                    !["compile", "crash"].contains(Swift.String(build["before"]["reason"]))
+                    !["compile", "crash"].contains(Swift.String(build["before"]["reason"])),
+                    Swift.String(build["before"]["untested"] as JSON?) == nil
                 else { return nil }
                 let failed = unpassed.filter { Swift.String($0["outcome"]) == "failed" }
                 self.init(failing: Swift.Set(failed.map { Swift.String($0["test"]).replacing("/", with: ".") }))

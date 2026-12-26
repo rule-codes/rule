@@ -67,6 +67,23 @@
             #expect(listing.tally(of: ["BTests"], reports: [report], ended: ended, failures: ended, alone: .init(tests: [])) == "1 listed, 1 ran, 0 passed, 0 failed, 1 skipped, 0 not measured")
         }
 
+        @Test func `a test in Objective-C has no module in its name, and is listed and counted by its class`() {
+            let listing = Oracle.Listing(output: "ATests.Old/testA\nVALBoxTests/test_box\nSources/Kit\n/a/testB\nBuilding for debugging...")
+            #expect(listing.tests == ["ATests.Old/testA", "VALBoxTests/test_box"])
+            let classes = Oracle.Listing.classes(inObjectiveC: "@interface VALBoxTests : XCTestCase\n@end\n\n@implementation VALBoxTests\n@end\n@implementation NSString(Box)")
+            #expect(classes == ["VALBoxTests", "NSString"])
+            let report = """
+                <testcase classname="ATests.Old" name="testA"/><testcase classname="VALBoxTests" name="test_box"/>\
+                <testcase classname="ForkTests.Own" name="testC"/>
+                """
+            #expect(listing.missing(in: [report]).tests.isEmpty)
+            let count = Oracle.Count(reports: [report], upstream: ["ATests"] + classes)
+            #expect(count.upstream == 2)
+            #expect(count.own == 1)
+            let tally = listing.tally(of: ["ATests"] + classes, reports: [report], ended: [], failures: [], alone: .init(tests: []))
+            #expect(tally == "2 listed, 2 ran, 2 passed, 0 failed, 0 skipped, 0 not measured")
+        }
+
         @Test func `a failure that is left out, for the spread of its times alone, is not measured and is no pass`() {
             let report = "<testcase classname=\"ATests.Old\" name=\"testA\"><failure message=\"failure\"></failure></testcase>"
             let tally = Oracle.Listing(tests: ["ATests.Old/testA"]).tally(of: ["ATests"], reports: [report], ended: [], failures: [], alone: .init(tests: []))

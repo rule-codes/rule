@@ -78,10 +78,25 @@
         }
 
         static func names(test line: Swift.String) -> Swift.Bool {
+            if isObjectiveC(line) { return true }
             let extended = line.hasPrefix("(extension in ")
             guard extended || line.first.map({ $0.isLetter || $0 == "_" }) == true, let dot = line.firstIndex(of: ".") else { return false }
             guard extended || !line[..<dot].contains(where: { " :/".contains($0) }) else { return false }
             return line.hasSuffix(")") || (line.contains("/") && !line.contains(" "))
+        }
+
+        private static func isObjectiveC(_ line: Swift.String) -> Swift.Bool {
+            let parts = line.split(separator: "/", omittingEmptySubsequences: false)
+            guard parts.count == 2, parts[0].first?.isNumber == false, parts[1].hasPrefix("test") else { return false }
+            return parts.allSatisfy { $0.allSatisfy { $0.isLetter || $0.isNumber || $0 == "_" } }
+        }
+
+        package static func classes(inObjectiveC text: Swift.String) -> [Swift.String] {
+            text.split(whereSeparator: \.isNewline).compactMap { line in
+                let words = line.split { $0 == " " || $0 == "\t" }
+                guard words.count > 1, words[0] == "@implementation" else { return nil }
+                return Swift.String(words[1].prefix { $0.isLetter || $0.isNumber || $0 == "_" })
+            }
         }
 
         static func module(of test: Swift.String) -> Swift.String {

@@ -236,6 +236,19 @@
             #expect(!Oracle.Original.compiles(in: json, on: "ios"))
         }
 
+        @Test func `an original that census built without running a test has no list, so its tests run`() throws {
+            let json = try JSON.parse(
+                #"""
+                {"builds":[
+                {"platform":"macos","before":{"state":"green","reason":null,"untested":"its manifest declares no test target","unpassed":[]}},
+                {"platform":"linux","before":{"state":"green","reason":null,"untested":null,"unpassed":[]}}]}
+                """#
+            )
+            #expect(Oracle.Original(comparison: json, on: "macos") == nil)
+            #expect(Oracle.Original.compiles(in: json, on: "macos"))
+            #expect(Oracle.Original(comparison: json, on: "linux") == .init(failing: []))
+        }
+
         @Test func `the original does not compile where the compiler's error is in its own sources`() {
             let output = """
                 /work/upstream/.build/checkouts/a/Sources/A/A.swift:1:1: error: no such module 'B'

@@ -245,8 +245,13 @@
             }
             let readme = Rule.Application.Fork.lines(accepted, stale: review.stale, of: subject)
             let unfinished = try await Rule.Application.Fork.unfinished(accepted, of: subject, inventory: inventory, tool: "oracle")
-            let count = Rule::Rule.Fork.Oracle.Count(reports: run.reports, ended: run.apart.ended, upstream: targets.theirs)
-            print("the original's tests: \(run.listing.tally(of: targets.theirs, reports: run.reports, ended: run.apart.ended, failures: failures, alone: alone))")
+            let theirs = try await Rule.Application.Compose.blocking { () throws(Rule::Rule.Error) in
+                var names = laid.theirs
+                for folder in laid.folders.sorted() { names += try Self.classes(in: "\(clone)/\(folder)") }
+                return names
+            }
+            let count = Rule::Rule.Fork.Oracle.Count(reports: run.reports, ended: run.apart.ended, upstream: theirs)
+            print("the original's tests: \(run.listing.tally(of: theirs, reports: run.reports, ended: run.apart.ended, failures: failures, alone: alone))")
             let builds = "\(aside.count) test files set aside in \(number) builds"
             print(
                 "rule codes fork oracle: \(repository)@\(revision.prefix(12)) against \(upstream) \(matches): "
@@ -530,6 +535,22 @@
                 }
             }
             return aside
+        }
+
+        static func classes(in directory: Swift.String) throws(Rule::Rule.Error) -> [Swift.String] {
+            let path = try Rule.Application.Compose.path(directory)
+            guard File(path).stat.isDirectory else { return [] }
+            var files: [Swift.String] = []
+            do throws(File.Directory.Walk.Error) {
+                try File.Directory(path).walk.files { file in
+                    let name = "\(file.path)"
+                    if [".m", ".mm"].contains(where: name.hasSuffix) { files.append(name) }
+                    return .continue
+                }
+            } catch {
+                throw .filesystem("cannot list \(directory): \(error)")
+            }
+            return files.sorted().flatMap { Rule::Rule.Fork.Oracle.Listing.classes(inObjectiveC: Rule.Application.Fork.Surface.text($0) ?? "") }
         }
 
         private static func supports(_ directory: Swift.String) throws(Rule::Rule.Error) -> Swift.Bool {
