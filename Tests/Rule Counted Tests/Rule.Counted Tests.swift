@@ -2415,5 +2415,37 @@
                 "\(plan.calls.map(\.expression)) \(plan.refusals.map(\.reason))"
             )
         }
+
+        @Test func `two types whose throwing initializers each take the other have no value, and the plan ends`() {
+            let source = """
+                public struct Tree {
+                    public init(leaves: [Leaf]) throws(Failure) {}
+                    public func count() -> Int { 0 }
+                }
+                public struct Leaf {
+                    public init(trees: [Tree]) throws(Failure) {}
+                }
+                public struct Failure: Error {}
+                """
+            let plan = Rule.Counted.plan(Rule.Counted.declarations(in: source), types: Rule.Counted.types(in: source))
+            #expect(!plan.calls.contains { $0.declaration == "Tree.count()" }, "\(plan.values.map(\.expression))")
+            #expect(plan.refusals.first { $0.declaration == "Tree.count()" }?.reason == "no value of Tree to call it on")
+        }
+
+        @Test func `a type that a cycle leads back to is made by another of its initializers`() {
+            let source = """
+                public struct Tree {
+                    public init(leaves: [Leaf]) throws(Failure) {}
+                    public init(depth: Int) throws(Failure) {}
+                    public func count() -> Int { 0 }
+                }
+                public struct Leaf {
+                    public init(trees: [Tree]) throws(Failure) {}
+                }
+                public struct Failure: Error {}
+                """
+            let plan = Rule.Counted.plan(Rule.Counted.declarations(in: source), types: Rule.Counted.types(in: source))
+            #expect(plan.calls.contains { $0.declaration == "Tree.count()" }, "\(plan.refusals.map(\.reason))")
+        }
     }
 #endif

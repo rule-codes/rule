@@ -18,6 +18,7 @@
         var conforming: [Rule.Counted.Standard.Candidate]?
         var boxing: Swift.Set<Swift.String> = []
         var making: Swift.Set<Swift.String> = []
+        var building: Swift.Set<Swift.String> = []
         var makers: [Swift.String: [Rule.Counted.Declaration]]?
         let given: [Swift.String: (type: Swift.String, expression: Swift.String)]
         let names: Rule.Counted.Names
@@ -487,9 +488,9 @@
                 let type = rewrite(parameter.type)
                 if let avoiding, own(Planner.key(of: expanded(type) ?? type)) == avoiding { return nil }
                 var chosen: Swift.String?
-                if let length, Planner.isArray(type), case .name(let name) = sized(type, count: length) { chosen = name }
+                if let length, Planner.isArray(type), case .name(let name) = sized(type, count: length, depth: depth) { chosen = name }
                 if call, let count = size, depth == 0 {
-                    switch sized(type, count: count) {
+                    switch sized(type, count: count, depth: depth) {
                     case .not: break
 
                     case .name(let name):
@@ -1311,6 +1312,8 @@
 
         mutating func own(written type: Swift.String, depth: Swift.Int) -> Swift.String? {
             let normalized = Rule.Counted.normalized(type)
+            guard building.insert(normalized).inserted else { return nil }
+            defer { building.remove(normalized) }
             guard let full = Planner.selected(normalized) ? exact(Planner.key(of: normalized)) : own(Planner.key(of: normalized)) else { return nil }
             let raw = sources[full]?.first?.owner ?? full
             let written = Planner.key(of: normalized) == full ? type : raw + (type.firstIndex(of: "<").map { Swift.String(type[$0...]) } ?? "")
@@ -1409,7 +1412,7 @@
                 let saved = (values, made)
                 let lengthened = initializer.parameters.contains { parameter in
                     let type = rewrite(parameter.type)
-                    guard Planner.isArray(type), case .name = sized(type, count: 1) else { return false }
+                    guard Planner.isArray(type), case .name = sized(type, count: 1, depth: depth + 1) else { return false }
                     return true
                 }
                 (values, made) = saved
@@ -1719,7 +1722,7 @@
             "Int64": "Int64", "UInt64": "UInt64", "String": "String",
         ]
 
-        fileprivate mutating func sized(_ type: Swift.String, count: Swift.Int) -> Sized {
+        fileprivate mutating func sized(_ type: Swift.String, count: Swift.Int, depth: Swift.Int) -> Sized {
             let written = type.trimmed
             let normalized = Rule.Counted.normalized(written)
             let key = "\(normalized)#\(count)"
@@ -1744,7 +1747,7 @@
             }
             switch base {
             case "Array", "ContiguousArray", "ArraySlice":
-                guard arguments.count == 1, let element = value(of: arguments[0], depth: 1) else {
+                guard arguments.count == 1, let element = value(of: arguments[0], depth: depth + 1) else {
                     return .cannot("its \(normalized) parameter has no sample value of its element type")
                 }
                 return .name(made(key, type: "\(base)<\(typeOf(element))>", expression: "Swift.\(base)(repeating: Self.\(element), count: \(count))", uses: [element]))
@@ -1759,7 +1762,7 @@
                 guard arguments.count == 2, let make = Planner.distinct(arguments[0]) else {
                     return .cannot("its \(normalized) parameter has no way to make \(count) distinct keys")
                 }
-                guard let item = value(of: arguments[1], depth: 1) else {
+                guard let item = value(of: arguments[1], depth: depth + 1) else {
                     return .cannot("its \(normalized) parameter has no sample value of its value type")
                 }
                 return .name(
