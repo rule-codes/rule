@@ -18,13 +18,13 @@ extension Rule.Checkout.Facts {
         names.insert(name)
     }
 
-    mutating func add(_ key: Rule.Checkout.Key, _ value: Swift.String, to name: Swift.String) {
+    mutating func add(_ fact: Rule.Checkout.Query.Fact, _ value: Swift.String, to name: Swift.String) {
         names.insert(name)
-        switch key {
+        switch fact {
         case .own: own[name, default: []].insert(value)
         case .reach: reach[name, default: []].insert(value)
         case .tested: tested[name] = value
-        case .repository, .folder, .dependency, .target, .kind, .leaf, .inferred, .store, .read: break
+        case .leaf, .inferred, .store, .read: break
         }
     }
 }

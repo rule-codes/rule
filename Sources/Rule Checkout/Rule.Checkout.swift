@@ -45,20 +45,22 @@ extension Rule.Checkout {
 
     public var query: Swift.String {
         var fields: [(Key, Swift.String)] = [(.repository, repository.description)]
+        var read: [(Query.Fact, Swift.String)] = []
         if let folder { fields.append((.folder, folder.description)) }
         fields += dependencies.map { (.dependency, $0) }
         fields += targets.map { (.target, $0) }
         fields += kinds.map { (.kind, "\($0)") }
-        if let leaf { fields.append((.leaf, leaf.rawValue)) }
-        if inferred { fields.append((.inferred, "true")) }
-        if store { fields.append((.store, "true")) }
+        if let leaf { read.append((.leaf, leaf.rawValue)) }
+        if inferred { read.append((.inferred, "true")) }
+        if store { read.append((.store, "true")) }
         for target in facts {
-            fields.append((.read, target.name))
-            fields += target.own.map { (.own, "\(target.name)/\($0)") }
-            fields += target.reach.map { (.reach, "\(target.name)/\($0)") }
-            if let tested = target.tested { fields.append((.tested, "\(target.name)/\(tested)")) }
+            read.append((.read, target.name))
+            read += target.own.map { (.own, "\(target.name)/\($0)") }
+            read += target.reach.map { (.reach, "\(target.name)/\($0)") }
+            if let tested = target.tested { read.append((.tested, "\(target.name)/\(tested)")) }
         }
-        return fields.map { "\($0.0)=\(Query.encoded($0.1))" }.joined(separator: "&")
+        let stated = fields.map { "\($0.0)=\(Query.encoded($0.1))" } + read.map { "\($0.0)=\(Query.encoded($0.1))" }
+        return stated.joined(separator: "&")
     }
 
     public init(query: some Swift.StringProtocol) throws(Rule.Error) {
@@ -75,6 +77,36 @@ extension Rule.Checkout {
             let pair = field.split(separator: "=", maxSplits: 1, omittingEmptySubsequences: false)
             let name = try Query.decoded(pair[0])
             let value = try Query.decoded(pair.count == 2 ? pair[1] : "")
+            if let fact = Query.Fact.allCases.first(where: { "\($0)" == name }) {
+                switch fact {
+                case .leaf:
+                    guard leaf == nil else { throw .configuration("the query names the leaf twice") }
+                    guard let known = Leaf(rawValue: value) else {
+                        let names = Leaf.allCases.map(\.rawValue).joined(separator: ", ")
+                        throw .configuration("the query's leaf \(value) is no kind of leaf; it is one of \(names)")
+                    }
+                    leaf = known
+
+                case .inferred:
+                    guard value == "true" else { throw .configuration("the query's inferred \(value) is not true") }
+                    inferred = true
+
+                case .store:
+                    guard value == "true" else { throw .configuration("the query's store \(value) is not true") }
+                    store = true
+
+                case .read:
+                    facts.read(value)
+
+                case .own, .reach, .tested:
+                    let parts = value.split(separator: "/", maxSplits: 1, omittingEmptySubsequences: false).map(Swift.String.init)
+                    guard parts.count == 2, !parts[0].isEmpty, !parts[1].isEmpty else {
+                        throw .configuration("the query's \(name) \(value) is not target/name")
+                    }
+                    facts.add(fact, parts[1], to: parts[0])
+                }
+                continue
+            }
             guard let key = Key.allCases.first(where: { "\($0)" == name }) else {
                 throw .configuration("the query names \(name), which is no field of a checkout")
             }
@@ -109,32 +141,6 @@ extension Rule.Checkout {
                     throw .configuration("the query's kind \(value) is no kind of file; it is one of \(names)")
                 }
                 kinds.append(kind)
-
-            case .leaf:
-                guard leaf == nil else { throw .configuration("the query names the leaf twice") }
-                guard let known = Leaf(rawValue: value) else {
-                    let names = Leaf.allCases.map(\.rawValue).joined(separator: ", ")
-                    throw .configuration("the query's leaf \(value) is no kind of leaf; it is one of \(names)")
-                }
-                leaf = known
-
-            case .inferred:
-                guard value == "true" else { throw .configuration("the query's inferred \(value) is not true") }
-                inferred = true
-
-            case .store:
-                guard value == "true" else { throw .configuration("the query's store \(value) is not true") }
-                store = true
-
-            case .read:
-                facts.read(value)
-
-            case .own, .reach, .tested:
-                let parts = value.split(separator: "/", maxSplits: 1, omittingEmptySubsequences: false).map(Swift.String.init)
-                guard parts.count == 2, !parts[0].isEmpty, !parts[1].isEmpty else {
-                    throw .configuration("the query's \(name) \(value) is not target/name")
-                }
-                facts.add(key, parts[1], to: parts[0])
             }
         }
         guard let repository else { throw .configuration("the query names no repository") }

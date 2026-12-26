@@ -7,12 +7,5 @@ extension Rule.Checkout {
         case dependency
         case target
         case kind
-        case leaf
-        case inferred
-        case store
-        case read
-        case own
-        case reach
-        case tested
     }
 }
