@@ -690,6 +690,9 @@
                 }
                 try Self.write(lines.joined(), at: "\(directory.path)/compile.jsonl")
             }
+            if let composition = outcome.composition {
+                try Self.write(Self.declared(tests: composition), at: "\(directory.path)/tests.jsonl")
+            }
             let crashes = outcome.crashes.sorted { $0.key < $1.key }.map { crash in
                 JSON.object([("name", .string(crash.key)), ("detail", .string(crash.value))]).serialize() + "\n"
             }
@@ -707,6 +710,14 @@
             }
             print("built in \(outcome.runs) runs of the build tool")
             return results.sorted { "\($0.name)" < "\($1.name)" }
+        }
+
+        static func declared(tests composition: Rule::Rule.Composition) -> Swift.String {
+            composition.members.map { member in
+                let modules = composition.modules(of: member).map { JSON.string($0) }
+                return JSON.object([("name", .string("\(member.name)")), ("modules", .array(modules))]).serialize() + "\n"
+            }
+            .joined()
         }
 
         static func logs(in directory: File.Directory) throws(Rule::Rule.Error) -> Swift.String {

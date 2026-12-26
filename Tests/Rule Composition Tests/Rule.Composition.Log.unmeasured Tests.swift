@@ -28,6 +28,13 @@
             ]).joined(separator: "\n")
         }
 
+        @Test func `skipped tests are no failures`() {
+            let log = "\t Executed 1883 tests, with 23 tests skipped and 0 failures (0 unexpected) in 13.68 (13.68) seconds"
+            #expect(!Log.failed(in: log))
+            #expect(Log.failed(in: log.replacing("0 failures", with: "1 failure")))
+            #expect(Log.failed(in: log.replacing("0 failures", with: "12 failures")))
+        }
+
         @Test func `a run whose only failure is the spread of a measure block passes and names the test`() {
             let log = Self.run([Self.spread], failures: 1)
             #expect(Log.unmeasured(in: log) == ["PerformanceTests.testLargeDictionaryMethodPerformance"])

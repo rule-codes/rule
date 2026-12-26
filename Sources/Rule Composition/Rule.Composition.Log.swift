@@ -74,9 +74,9 @@
             let excused = lines.count { isSpread($0, of: unmeasured) }
             for line in lines {
                 if line.contains("Test run with "), line.contains(" failed after ") { return true }
-                if line.contains("Executed "), let range = line.firstRange(of: ", with ") {
-                    let digits = line[range.upperBound...].prefix { $0.isASCII && $0.isNumber }
-                    if let failures = Swift.Int(digits), failures > excused { return true }
+                if line.contains("Executed "), let range = line.firstRange(of: " failure") {
+                    let digits = line[..<range.lowerBound].reversed().prefix { $0.isASCII && $0.isNumber }.reversed()
+                    if let failures = Swift.Int(Swift.String(digits)), failures > excused { return true }
                 }
                 if !unmeasured.isEmpty, let start = line.firstRange(of: "Test Case '"), let end = line[start.upperBound...].firstRange(of: "' failed"),
                     !unmeasured.contains(Swift.String(line[start.upperBound..<end.lowerBound]))
@@ -85,6 +85,10 @@
                 }
             }
             return false
+        }
+
+        package static func unstarted(in text: Swift.String) -> Swift.String? {
+            plain(text).split(separator: "\n").first { $0.hasPrefix("error: posix_spawn error") }.map { Swift.String($0.prefix(300)) }
         }
 
         package static func failure(in text: Swift.String) -> Swift.String? {

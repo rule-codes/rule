@@ -101,12 +101,7 @@
             )
             var map: [(name: Swift.String, modules: [Swift.String])] = []
             var forwarded: [Swift.String: [Swift.String: Swift.String]] = [:]
-            var own: [Swift.String: [Swift.String]] = [:]
-            for name in plan.tested {
-                var entries: [Swift.String] = []
-                do { entries = try Rule.Application.Sweep.Graph.entries(of: "\(fleet)/\(name)/Tests") } catch {}
-                own[name] = entries.sorted().map { Package::Package.Module(of: $0).name }
-            }
+            let own = Self.declared(try Rule.Application.Sweep.lines("\(work)/composed/tests.jsonl"), among: plan.tested)
             let named = Swift.Set(own.values.joined()).union(plan.tested.map { Package::Package.Module(of: Self.suite(of: $0)).name })
             for name in plan.tested where !done.contains(name) && !removed.contains(name) {
                 if offplatform.contains(name) {
@@ -136,6 +131,7 @@
             var reported: Swift.Set<Swift.String> = []
             var failing: Swift.Set<Swift.String> = []
             var ran: Swift.Set<Swift.String> = []
+            var partial: Swift.Set<Swift.String> = []
             var reports: [Swift.String] = []
             var told: [Swift.String: Sweep::Sweep.Attempt] = [:]
             var texts = ""
@@ -148,33 +144,24 @@
                 index += chunk.count
                 guard remaining > 60 else { break }
                 let limit = Swift.min(command.chunkTimeout, remaining)
-                let filter = Self.filter(chunk.flatMap(\.modules))
-                let xunit = "\(logs)/xunit-\(number).xml"
                 let started = Swift.ContinuousClock.now
-                let run = try await tool.swift(
-                    ["test", "--skip-build"] + tool.configurationArguments + ["--filter", filter, "--xunit-output", xunit],
+                let run = try await run(
+                    Self.filters(chunk.flatMap(\.modules), listed: listed, limit: Self.argument),
+                    log: "\(logs)/test-chunk-\(number)",
+                    xunit: "\(logs)/xunit-\(number)",
                     in: composed,
-                    log: "\(logs)/test-chunk-\(number).log",
-                    timeout: .seconds(limit),
-                    silence: .seconds(command.silence)
+                    timeout: limit
                 )
                 let names = chunk.map(\.name)
                 ran.formUnion(names)
                 texts += run.text + "\n"
                 print("chunk \(number): \(chunk.count) repositories, \(run.status) after \((Swift.ContinuousClock.now - started).components.seconds) s")
-                let testing = xunit.replacing(".xml", with: "-swift-testing.xml")
-                var report = ""
-                do { report = try Rule::Rule.Composition.text(at: try Rule.Application.Compose.path(testing)) } catch {}
-                if !report.isEmpty {
-                    reports.append(report)
-                }
-                report = ""
-                do { report = try Rule::Rule.Composition.text(at: try Rule.Application.Compose.path(xunit)) } catch {}
-                if !report.isEmpty {
-                    reports.append(report)
+                reports += run.reports
+                if run.reported {
                     reported.formUnion(names)
                     continue
                 }
+                if run.batches > 1, run.status != .exited(code: 0) { partial.formUnion(names) }
                 if case .exited(code: 0) = run.status {
                     let keys = Swift.Set(chunk.flatMap(\.modules))
                     let expected = listed.count { keys.contains(Self.key(listed: $0, among: keys)) }
@@ -233,7 +220,7 @@
                     failed += counted.failed
                     seconds = Swift.max(seconds, counted.longest)
                 }
-                if !missing && failed == 0 {
+                if !missing && failed == 0 && !partial.contains(entry.name) {
                     say(entry.name, .green, "its tests pass", proof: .init(modules: counts), seconds: seconds)
                 } else if missing, total > 0, ran.contains(entry.name), !reported.contains(entry.name), !failing.contains(entry.name),
                     chunks[entry.name].flatMap({ whole[$0] }) == true
@@ -276,26 +263,25 @@
             logs: Swift.String
         ) async throws(Rule::Rule.Error) {
             let started = Swift.ContinuousClock.now
-            let xunit = "\(logs)/xunit-\(name).xml"
-            let run = try await tool.swift(
-                ["test", "--skip-build"] + tool.configurationArguments + ["--filter", Self.filter(modules), "--xunit-output", xunit],
+            let run = try await run(
+                Self.filters(modules, listed: listed, limit: Self.argument),
+                log: "\(logs)/test-\(name)",
+                xunit: "\(logs)/xunit-\(name)",
                 in: composed,
-                log: "\(logs)/test-\(name).log",
-                timeout: .seconds(command.alone),
-                silence: .seconds(command.silence)
+                timeout: command.alone
             )
             let count = Rule::Rule.Composition.Log.tests(in: run.text) ?? 0
             let seconds = Swift.Int((Swift.ContinuousClock.now - started).components.seconds)
             print("\(name) alone: \(run.status), \(count) tests, \(seconds) s")
-            var reports: [Swift.String] = []
-            for file in [xunit.replacing(".xml", with: "-swift-testing.xml"), xunit] {
-                do { reports.append(try Rule::Rule.Composition.text(at: try Rule.Application.Compose.path(file))) } catch {}
-            }
+            let reports = run.reports
             unpassed[name] = Self.unpassed(in: run.text, reports: reports, of: listed, forwarded: forwarded)
-            let second = Self.attempt(run, reports: reports, seconds: seconds, limit: command.alone)
+            let second = Self.attempt((run.status, run.text), reports: reports, seconds: seconds, limit: command.alone)
             attempts[name, default: []].append(second)
             let unstable = Self.unstable(first: first, passed: before, second: second, passed: Rule::Rule.Sweep.XUnit.outcomes(in: reports))
             switch run.status {
+            case _ where second.kind == .machine && Rule::Rule.Composition.Log.unstarted(in: run.text) != nil:
+                say(name, .notrun, second.detail, tests: count, seconds: seconds, unstable: unstable)
+
             case .exited(let code) where Rule::Rule.Composition.Log.passed(exit: code, run.text):
                 say(name, .green, Rule::Rule.Composition.Log.note("its tests pass", run.text), proof: .init(log: run.text), seconds: seconds, unstable: unstable)
 
@@ -364,19 +350,143 @@
         }
 
         static func filter(_ keys: [Swift.String]) -> Swift.String {
-            let alternatives = keys.map { key in
-                var pattern = ""
-                for character in key {
-                    if character == "." {
-                        pattern += "[./]"
-                        continue
-                    }
-                    if "\\^$|?*+()[]{}".contains(character) { pattern += "\\" }
-                    pattern.append(character)
+            "^(\(keys.map(alternative).joined(separator: "|")))"
+        }
+
+        private static func alternative(_ key: Swift.String) -> Swift.String {
+            escaped(key) + (key.contains(".") ? "/" : "\\.")
+        }
+
+        private static func escaped(_ name: Swift.String) -> Swift.String {
+            var pattern = ""
+            for character in name {
+                if character == "." {
+                    pattern += "[./]"
+                    continue
                 }
-                return pattern + (key.contains(".") ? "/" : "\\.")
+                if "\\^$|?*+()[]{}".contains(character) { pattern += "\\" }
+                pattern.append(character)
             }
-            return "^(\(alternatives.joined(separator: "|")))"
+            return pattern
+        }
+
+        static var argument: Swift.Int { 64_000 }
+
+        static func filters(_ keys: [Swift.String], listed: [Swift.String], limit: Swift.Int) -> [Swift.String] {
+            let known = Swift.Set(keys)
+            var tests: [Swift.String: [Swift.String]] = [:]
+            var total = 0
+            for line in listed {
+                let key = Self.key(listed: line, among: known)
+                guard known.contains(key) else { continue }
+                tests[key, default: []].append(line)
+                total += line.utf8.count + 1
+            }
+            guard total > limit else { return [filter(keys)] }
+            func size(_ lines: [Swift.String]) -> Swift.Int { lines.reduce(0) { $0 + $1.utf8.count + 1 } }
+            var pieces: [(pattern: Swift.String, size: Swift.Int)] = []
+            for key in keys {
+                let lines = tests[key] ?? []
+                guard size(lines) > limit else {
+                    pieces.append((alternative(key), size(lines)))
+                    continue
+                }
+                var order: [Swift.String] = []
+                var suites: [Swift.String: [Swift.String]] = [:]
+                for line in lines {
+                    let suite = Self.suite(listed: line, under: key)
+                    if suites[suite] == nil { order.append(suite) }
+                    suites[suite, default: []].append(line)
+                }
+                for suite in order {
+                    let lines = suites[suite] ?? []
+                    if size(lines) > limit {
+                        pieces += lines.map { (escaped($0) + "(/|$)", size([$0])) }
+                    } else {
+                        pieces.append((escaped(suite) + "(/|$)", size(lines)))
+                    }
+                }
+            }
+            var batches: [[Swift.String]] = []
+            var batch: [Swift.String] = []
+            var held = 0
+            for piece in pieces {
+                if !batch.isEmpty, held + piece.size > limit {
+                    batches.append(batch)
+                    batch = []
+                    held = 0
+                }
+                batch.append(piece.pattern)
+                held += piece.size
+            }
+            batches.append(batch)
+            return batches.map { "^(\($0.joined(separator: "|")))" }
+        }
+
+        private static func suite(listed line: Swift.String, under key: Swift.String) -> Swift.String {
+            var quoted = false
+            var first: Swift.String.Index?
+            var last: Swift.String.Index?
+            for index in line.indices {
+                if line[index] == "`" { quoted.toggle() }
+                if line[index] == "/", !quoted {
+                    first = first ?? index
+                    last = index
+                }
+            }
+            guard let end = key.contains(".") ? last : first else { return line }
+            return Swift.String(line[..<end])
+        }
+
+        static func declared(_ lines: [JSON], among names: [Swift.String]) -> [Swift.String: [Swift.String]] {
+            var declared: [Swift.String: [Swift.String]] = [:]
+            for line in lines {
+                declared[repository(of: Swift.String(line["name"]), among: names)] = (line["modules"].array ?? []).map { Swift.String($0) }
+            }
+            return declared
+        }
+
+        func run(
+            _ filters: [Swift.String],
+            log: Swift.String,
+            xunit: Swift.String,
+            in composed: File.Directory,
+            timeout: Swift.Int
+        ) async throws(Rule::Rule.Error) -> (status: Process.Status, text: Swift.String, reports: [Swift.String], reported: Swift.Bool, batches: Swift.Int) {
+            let started = Swift.ContinuousClock.now
+            var status = Process.Status.exited(code: 0)
+            var texts: [Swift.String] = []
+            var reports: [Swift.String] = []
+            var reported = true
+            for (index, filter) in filters.enumerated() {
+                let suffix = index == 0 ? "" : "-\(index + 1)"
+                let file = "\(xunit)\(suffix).xml"
+                let left = Swift.max(1, timeout - Swift.Int((Swift.ContinuousClock.now - started).components.seconds))
+                let run = try await tool.swift(
+                    ["test", "--skip-build"] + tool.configurationArguments + ["--filter", filter, "--xunit-output", file],
+                    in: composed,
+                    log: "\(log)\(suffix).log",
+                    timeout: .seconds(left),
+                    silence: .seconds(command.silence)
+                )
+                texts.append(run.text)
+                var written = false
+                for (path, xctest) in [(file.replacing(".xml", with: "-swift-testing.xml"), false), (file, true)] {
+                    var report = ""
+                    do { report = try Rule::Rule.Composition.text(at: try Rule.Application.Compose.path(path)) } catch {}
+                    guard !report.isEmpty else { continue }
+                    reports.append(report)
+                    if xctest { written = true }
+                }
+                reported = reported && written
+                if status == .exited(code: 0) { status = run.status }
+                if case .signaled = run.status {
+                    status = run.status
+                    reported = reported && index == filters.indices.last
+                    break
+                }
+            }
+            return (status, texts.joined(separator: "\n"), reports, reported, filters.count)
         }
 
         func lines(of name: Swift.String, in composed: File.Directory, logs: Swift.String) async throws(Rule::Rule.Error) -> [Swift.String] {
@@ -421,6 +531,9 @@
 
             default:
                 let failures = Rule::Rule.Sweep.XUnit.failures(in: reports)
+                if failures.isEmpty, !Rule::Rule.Composition.Log.failed(in: run.text), let line = Rule::Rule.Composition.Log.unstarted(in: run.text) {
+                    return .init(kind: .machine, detail: "the test runner did not start: \(line)", seconds: took)
+                }
                 if failures.isEmpty, Rule::Rule.Sweep.Outage.killed(in: run.text) {
                     return .init(kind: .memory, detail: "its tests were killed while they ran alone; they may have run out of memory", seconds: took)
                 }

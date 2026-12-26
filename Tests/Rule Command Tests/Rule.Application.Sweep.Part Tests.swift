@@ -1,4 +1,5 @@
 #if Command
+    import File_System
     import JSON
     import Package_Manager_Model
     import Process
@@ -95,6 +96,57 @@
                 let read = Rule.Sweep.XUnit(reports: [report]) { Run.key(of: Swift.String($0), among: keys) }
                 #expect(read.modules["Chart.Chart.Bar.Test"]?.tests == 1)
                 #expect(read.modules["Chart_Tests"]?.tests == 1)
+            }
+
+            @Test
+            func `tests whose names are too long for one argument run in several filters, each test in one of them`() throws {
+                var listed = (0..<900).map { "Atomics_Tests.BasicAtomicInt\($0 % 7)/testSomeOperationWithALongName\($0)" }
+                listed += (0..<900).map { "Atomics_Tests.OneLargeSuite/testSomeOperationWithALongName\($0)" }
+                listed += ["Atomics_Tests.free()", "Other_Tests.Suite/a()", "Other_Tests.Suite/nested/b()"]
+                let keys = ["Atomics_Tests", "Other_Tests"]
+                for limit in [64_000, 2_000] {
+                    let filters = Run.filters(keys, listed: listed, limit: limit)
+                    #expect(filters.count > 1)
+                    var matched: [Swift.String: Swift.Int] = [:]
+                    for filter in filters {
+                        let regex = try Regex(filter)
+                        let theirs = listed.filter { $0.firstMatch(of: regex) != nil }
+                        #expect(theirs.reduce(0) { $0 + $1.utf8.count + 1 } <= limit)
+                        for test in theirs { matched[test, default: 0] += 1 }
+                    }
+                    #expect(!listed.contains { matched[$0] != 1 })
+                }
+                #expect(Run.filters(keys, listed: Self.listed, limit: 64_000) == [Run.filter(keys)])
+            }
+
+            @Test
+            func `a run whose test runner never started is no failing test`() {
+                let log = "error: posix_spawn error: Argument list too long (7)\n"
+                let attempt = Run.attempt((.exited(code: 1), log), reports: [], seconds: 1, limit: 100)
+                #expect(attempt.kind == .machine)
+                #expect(attempt.detail == "the test runner did not start: error: posix_spawn error: Argument list too long (7)")
+                let failed = log + "✘ Test a() failed after 0.1 seconds with 1 issue.\nTest run with 1 test in 1 suite failed after 0.1 seconds.\n"
+                #expect(Run.attempt((.exited(code: 1), failed), reports: [], seconds: 1, limit: 100).kind == .failed)
+            }
+
+            @Test
+            func `a test target's module is taken from the manifest, also where its folder has another name`() throws {
+                let member = Rule::Rule.Composition.Member(
+                    name: "swiftcsv-swiftcsv",
+                    checkout: File.Directory("/checkouts/swiftcsv-swiftcsv"),
+                    entries: ["Package.swift", "SwiftCSV", "SwiftCSVTests"],
+                    manifest: .init(
+                        name: "SwiftCSV",
+                        toolsVersion: .init(major: 6, minor: 4, patch: 0),
+                        targets: [
+                            .init(name: "SwiftCSV", kind: .regular, path: "SwiftCSV"),
+                            .init(name: "SwiftCSVTests", kind: .test, dependencies: [.target(name: "SwiftCSV")], path: "Tests"),
+                        ]
+                    )
+                )
+                let written = Rule.Application.Compose.declared(tests: try Rule::Rule.Composition([member]))
+                let lines = try written.split(separator: "\n").map { try JSON.parse(Swift.String($0)) }
+                #expect(Run.declared(lines, among: ["SwiftCSV-SwiftCSV"]) == ["SwiftCSV-SwiftCSV": ["SwiftCSVTests"]])
             }
 
             @Test
