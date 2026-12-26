@@ -144,15 +144,16 @@
             guard let type else { return nil }
             if let known = index.constants[usr] { return known.clipped(type) }
             if index.floors.contains(usr) { return .init(0, Swift.max(type.high, 0)) }
-            switch name {
-            case "bitWidth": return .init(1, 128)
-            case "nonzeroBitCount", "leadingZeroBitCount", "trailingZeroBitCount": return .init(0, 128)
-            default: break
-            }
             guard Rule.Trap.Standard.declares(usr) else { return nil }
+            let base = node["base"].map { Self.bare($0).type } ?? ""
+            if name == "count", Self.abstract(base) { return .init(0, type.high) }
             if name == "count", type.high > Swift.Int128(Swift.Int32.max) { return .count }
             switch name {
-            case "count", "underestimatedCount", "capacity", "size", "startIndex", "endIndex": return .count
+            case "bitWidth": return .init(usr.hasPrefix("s:Sz") ? 0 : 1, Self.widest(base))
+            case "nonzeroBitCount", "leadingZeroBitCount", "trailingZeroBitCount": return .init(0, Self.widest(base))
+            case "underestimatedCount": return Self.abstract(base) || Self.forwards(base) ? type : .count
+            case "startIndex", "endIndex": return Self.sized(base) || Self.fromZero(base) ? .count : type
+            case "count", "capacity", "size": return .count
             case "stride", "alignment": return .init(1, Rule.Trap.Interval.bound)
             case "max": return .exactly(type.high)
             case "min": return .exactly(type.low)
@@ -219,6 +220,25 @@
             guard type.hasPrefix("$ss11InlineArrayVy$") else { return nil }
             let digits = type.dropFirst("$ss11InlineArrayVy$".count).prefix { $0.isNumber }
             return digits.isEmpty ? 0 : Swift.Int128(digits).map { Rule.Trap.Interval.sum($0, 1) }
+        }
+
+        private static func widest(_ type: Swift.String) -> Swift.Int128 {
+            let known = Rule.Trap.Interval.of(type: type.hasSuffix("mD") ? "\(type.dropLast(2))D" : type)
+            return known == nil ? Rule.Trap.Interval.bound : 128
+        }
+
+        static func forwards(_ type: Swift.String) -> Swift.Bool {
+            if ["$ss11AnySequenceV", "$ss12Zip2SequenceV"].contains(where: type.hasPrefix) { return true }
+            for wrapper in ["$ss12LazySequenceVy", "$ss15LazyMapSequenceVy"] where type.hasPrefix(wrapper) {
+                let base = "$s\(type.dropFirst(wrapper.count))"
+                return forwards(base) || ["$sx", "$sq"].contains(where: base.hasPrefix)
+            }
+            return false
+        }
+
+        private static func fromZero(_ type: Swift.String) -> Swift.Bool {
+            let kinds = ["11InlineArrayV", "11MutableSpanV", "14MutableRawSpanV", "8RepeatedV", "15CollectionOfOneV", "15EmptyCollectionV"]
+            return (kinds + ["R", "r", "W", "w"].map { "5SliceVyS\($0)" }).contains { type.hasPrefix("$ss\($0)") }
         }
 
         private func proven(_ relation: Rule.Trap.Relation, _ place: Rule.Trap.Node, _ facts: Rule.Trap.Facts) -> Swift.Bool {

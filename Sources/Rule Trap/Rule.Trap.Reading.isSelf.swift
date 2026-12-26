@@ -129,6 +129,9 @@
                 if reference.name == "count", let source = source(base, facts), Self.sized(base.type) {
                     return limited(.init(low: 0, high: Rule.Trap.Reach.many, roots: [source.root]), "\(source.key).count", facts)
                 }
+                if reference.name == "underestimatedCount", let source = source(base, facts), Self.forwards(base.type) {
+                    return limited(.init(low: type.low, high: type.high, roots: [source.root]), "\(source.key).underestimatedCount", facts)
+                }
                 guard reference.name == "max" || reference.name == "min", base.kind == "type_expr" else { return nil }
                 let value = reference.name == "max" ? type.high : type.low
                 return .init(low: value, high: value, roots: [])

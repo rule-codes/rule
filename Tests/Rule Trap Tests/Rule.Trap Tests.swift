@@ -384,6 +384,48 @@
             #expect(split.undecided == ["call checked(n)", "precondition precondition(n > 0)", "call h.check()"])
         }
 
+        @Test func `an estimate a caller's sequence gives can be negative, and the estimate of an array and a count cannot, however large the count`() throws {
+            let split = try Self.split(
+                """
+                public func a<S: Sequence>(_ s: S) -> UInt { UInt(s.underestimatedCount) }
+                public func b(_ s: AnySequence<Int>) -> UInt { UInt(s.underestimatedCount) }
+                public func c<S: Sequence>(_ s: S) -> UInt { s.underestimatedCount < 0 ? 0 : UInt(s.underestimatedCount) }
+                public func d(_ s: [Int]) -> UInt { UInt(s.underestimatedCount) }
+                public func e<C: Collection>(_ c: C) -> UInt { UInt(c.count) }
+                public func j<C: Collection>(_ c: C) -> Int { c.count + 1 }
+                public func g<S: Sequence, T: Sequence>(_ s: S, _ t: T) -> Int { s.underestimatedCount + t.underestimatedCount }
+                public func h<S: Sequence>(_ s: S) -> UInt { UInt(s.lazy.map { $0 }.underestimatedCount) }
+                public func i(_ s: [Int]) -> UInt { UInt(s.lazy.map { $0 }.underestimatedCount) }
+                extension Sequence { public func most() -> UInt { UInt(underestimatedCount) } }
+                """
+            )
+            #expect(
+                split.findings == [
+                    "conversion UInt(s.underestimatedCount)", "conversion UInt(s.underestimatedCount)", "arithmetic s.underestimatedCount + t.underestimatedCount",
+                    "conversion UInt(underestimatedCount)",
+                ]
+            )
+            #expect(split.undecided == ["arithmetic c.count + 1", "conversion UInt(s.lazy.map { $0 }.underestimatedCount)"])
+        }
+
+        @Test func `the bit width of a caller's integer and the first index of a range have no bound of ours`() throws {
+            let places = try Self.places(
+                """
+                public func a<T: FixedWidthInteger>(_ t: T) -> UInt8 { UInt8(T.bitWidth) }
+                public func b<T: BinaryInteger>(_ t: T) -> UInt8 { UInt8(t.trailingZeroBitCount) }
+                public func c(_ t: Int) -> UInt8 { UInt8(Int.bitWidth) & UInt8(t.trailingZeroBitCount) }
+                public func d(_ r: Range<Int>) -> UInt { UInt(r.startIndex) }
+                public func e(_ a: ArraySlice<Int>, _ b: UnsafeBufferPointer<Int>) -> UInt { UInt(a.startIndex) + UInt(b.startIndex) }
+                public func g<C: Collection>(_ c: C) -> UInt where C.Index == Int { UInt(c.startIndex) }
+                """
+            )
+            #expect(
+                places == [
+                    "conversion UInt8(T.bitWidth)", "conversion UInt8(t.trailingZeroBitCount)", "conversion UInt(r.startIndex)", "conversion UInt(c.startIndex)",
+                ]
+            )
+        }
+
         @Test func `a total requirement on a generic value, and a loop over a generic sequence, are no places`() throws {
             let split = try Self.split(
                 """
@@ -787,6 +829,23 @@
             let below = try Self.module(low, named: "low")
             let listing = Rule.Trap.Listing.of([.init(name: "low", own: false, files: below.files), try Self.module("import low\n\(user)", over: low)])
             return (listing.places.map(\.code), listing.undecided.map(\.code))
+        }
+
+        @Test func `a call that reaches a division through many others is a finding only where the caller hands over the divisor`() throws {
+            let steps = (1...20).map { "public func step\($0)(_ a: Int, _ b: Int) -> Int { step\($0 - 1)(a, b) }" }
+            let low = """
+                public func split<Value: BinaryInteger>(_ a: Value, by b: Value) -> Value { a.quotientAndRemainder(dividingBy: b).quotient }
+                public func step0(_ a: Int, _ b: Int) -> Int { split(a, by: b) }
+                \(steps.joined(separator: "\n"))
+                public func days(_ a: Int) -> Int { step20(a, 86400) }
+                """
+            let user = """
+                public func f(_ b: Int) -> Int { step20(100, b) }
+                public func g(_ a: [Int]) -> Int { days(a.reduce(0, &+)) }
+                """
+            let listed = try Self.across(low, user)
+            #expect(listed.findings == ["step20(100, b)"])
+            #expect(listed.undecided == [])
         }
 
         static let calendar = """

@@ -189,7 +189,13 @@
             {
                 return type
             }
-            if name == "quotientAndRemainder" && (values.first ?? nil).map({ $0.low > 0 }) == true { return type }
+            if name == "quotientAndRemainder", labels == ["dividingBy"], let dividend = receivers.first {
+                if let divisor = values[0], divisor.low > 0 || divisor.high < -1 { return type }
+                let shown = overflow("/", dividend, arguments[0], Rule.Trap.Interval.of(type: dividend.type), facts)
+                add(.arithmetic, node, "the divisor may be zero", shown: shown)
+                for argument in arguments { test(argument, &facts) }
+                return type
+            }
             if Rule.Trap.Standard.removing.contains(name) {
                 let collection = receivers.first.flatMap { key($0, facts) }
                 let least = collection.flatMap { facts.ranges["\($0).count"]?.low } ?? 0

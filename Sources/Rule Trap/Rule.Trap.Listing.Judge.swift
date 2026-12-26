@@ -24,6 +24,8 @@
             let values: Rule.Trap.Handed
         }
 
+        private static var depth: Swift.Int { 48 }
+
         mutating func verdict(on call: Rule.Trap.Found) -> Rule.Trap.Verdict? {
             guard !call.vague, call.callees.count == 1, let values = call.values, let usr = call.callees.first else { return nil }
             let called = (gathering.owners[usr] ?? []).filter { gathering.bodies[$0].symbols.contains(usr) }
@@ -47,7 +49,7 @@
             values.receiver = nil
             let asked = Call(body: number, values: values)
             if let known = known[asked] { return known }
-            guard left > 0, under.count < 16, under.insert(asked).inserted else { return .init(safe: false, ways: shown[number]) }
+            guard left > 0, under.count < Self.depth, under.insert(asked).inserted else { return .init(safe: false, ways: shown[number]) }
             left -= 1
             defer { under.remove(asked) }
             let reading = Rule.Trap.Reading.again(body, source, values, gathering.index)

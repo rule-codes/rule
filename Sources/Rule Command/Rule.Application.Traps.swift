@@ -51,7 +51,11 @@
                     only its module can write, or by the values every caller of an internal function hands on. A \
                     stored counter that starts at a literal and only moves by literal steps is left out too. A \
                     parameter of a function that is not public is an input only where a caller in the package hands on \
-                    an untested input of its own; else the place is undecided. What is not read: the branches of #if that this platform \
+                    an untested input of its own; else the place is undecided. A value that a conformance of the caller gives has the bounds its protocol documents: a \
+                    Collection's count is never negative, so a conformance that breaks this is no input, but \
+                    underestimatedCount can be, since it is only said to be at most the number of elements. What the \
+                    standard library itself does with such an estimate, as in Array(_:) or map of a sequence, is not \
+                    listed. What is not read: the branches of #if that this platform \
                     does not compile, test targets, macro expansions and synthesized code. Exhausted memory and \
                     stack are not counted.
 
