@@ -130,6 +130,10 @@
                 said = run.text
             } else if !verdicts.isEmpty, verdicts.allSatisfy({ Swift.String($0["state"]) == "notrun" }) {
                 said = Swift.String(verdicts[0]["detail"])
+            } else if let killed = verdicts.first(where: {
+                Swift.String($0["state"]) == "notrun" && Swift.String($0["detail"]).contains(Rule::Rule.Sweep.Outage.memory)
+            }) {
+                said = Swift.String(killed["detail"])
             }
             guard let kind = Rule::Rule.Sweep.Outage.kind(in: said) else { return nil }
             let line = said.split(separator: "\n").first { Rule::Rule.Sweep.Outage.kind(in: Swift.String($0)) != nil }

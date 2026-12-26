@@ -122,6 +122,13 @@
             }
 
             @Test
+            func `a later round killed for memory is an outage, after an earlier round failed a package`() throws {
+                let red = try JSON.parse(#"{"name":"alpha","state":"red","detail":"its sources do not compile"}"#)
+                let killed = try JSON.parse(#"{"name":"beta","state":"notrun","detail":"the build was killed (round 2); it may have run out of memory"}"#)
+                #expect(Run.outage((.exited(code: 1), ""), verdicts: [red, killed])?.kind == .machine)
+            }
+
+            @Test
             func `a build killed for memory runs again with two compilers, then with one, and another outage changes nothing`() {
                 let memory = Sweep::Sweep.Attempt(kind: .machine, detail: "the build was killed (round 1); it may have run out of memory")
                 let network = Sweep::Sweep.Attempt(kind: .network, detail: "error: Failed to clone repository")
