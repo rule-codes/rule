@@ -1,4 +1,5 @@
 #if Command
+    package import Git
     package import Lint_Place
 
     extension Lint.Seam {
@@ -70,12 +71,12 @@
             manifest.name?.hasSuffix("-host") == true
         }
 
-        package static func role(of target: Swift::String, product: Swift::String) -> Swift::String? {
-            let head = target.prefix(product.count)
-            let code = product.prefix { $0 != " " }
-            guard head.lowercased() == product.lowercased(), !code.allSatisfy(\.isUppercase) || head.hasPrefix(code)
+        package static func role(of target: Swift::String, product root: Swift::String) -> Swift::String? {
+            let head = target.prefix(root.count)
+            let code = root.prefix { $0 != " " }
+            guard head.lowercased() == root.lowercased(), !code.allSatisfy(\.isUppercase) || head.hasPrefix(code)
             else { return nil }
-            let rest = target.dropFirst(product.count)
+            let rest = target.dropFirst(root.count)
             if rest.isEmpty { return "" }
             guard rest.first == " " else { return nil }
             return Swift::String(rest.dropFirst())
@@ -107,7 +108,7 @@
         package static func isLibrary(_ identity: Swift::String, in manifest: Lint.Seam.Manifest) -> Swift::Bool {
             if identity.hasPrefix("swift-") { return true }
             guard let url = manifest.packages.first(where: { $0.identity == identity })?.url else { return false }
-            let parts = url.split(separator: "/").map(Swift::String.init)
+            let parts = url.description.split(separator: "/").map(Swift::String.init)
             guard let host = parts.firstIndex(where: { $0.hasSuffix("github.com") }), host + 1 < parts.count else {
                 return false
             }
@@ -120,8 +121,8 @@
             "coenttb", "rule-law", "rule-codes", "rule-forks", "rule-interfaces",
         ]
 
-        package static func owner(of url: Swift::String) -> Swift::String? {
-            let parts = url.split(separator: "/").map(Swift::String.init)
+        package static func owner(of url: Git::Git.Remote.Location) -> Swift::String? {
+            let parts = url.description.split(separator: "/").map(Swift::String.init)
             guard let host = parts.firstIndex(where: { $0.hasSuffix("github.com") }), host + 1 < parts.count else {
                 return nil
             }

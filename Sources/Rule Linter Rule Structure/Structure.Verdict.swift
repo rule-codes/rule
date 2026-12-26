@@ -1,4 +1,5 @@
 #if Command
+    internal import Path
     public import Lint
     public import Lint_Place
     internal import Rule_Definitions
@@ -24,11 +25,12 @@
                 }
             }
             if structureIsEntryPointFile(source) { return [] }
-            return structureExtensionFileNamingSites(path: path, tree: source.tree)
+            return structureExtensionFileNamingSites(path: source.address, tree: source.tree)
         }
     }
 
-    private func structureExtensionFileNamingSites(path: Swift::String, tree: SourceFileSyntax) -> [Lint.Rule.Site] {
+    private func structureExtensionFileNamingSites(path: Path::Path, tree: SourceFileSyntax) -> [Lint.Rule.Site] {
+        let path = path.portable
         let filename: Swift::String =
             if let slashIndex = path.lastIndex(of: "/") {
                 Swift::String(path[path.index(after: slashIndex)...])

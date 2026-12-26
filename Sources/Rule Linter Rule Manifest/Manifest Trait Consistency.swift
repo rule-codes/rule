@@ -1,4 +1,5 @@
 #if Command
+    internal import Path
     public import Lint
     public import Lint_Place
     internal import Rule
@@ -14,7 +15,7 @@
                 guard isPackageManifest(source) else {
                     return Lint.Rule.Observation(findings: [], coverage: .measured, applicability: .inapplicable)
                 }
-                let analysis = `Manifest Trait Consistency`(tree: source.tree, path: source.path.portable, index: source.index)
+                let analysis = `Manifest Trait Consistency`(tree: source.tree, path: source.path, index: source.index)
                 let findings = analysis.issues.map { issue in
                     return source.record(
                         at: issue.position,
@@ -35,14 +36,14 @@
 
         private(set) var unhandledSourceShape: Swift::String?
 
-        init(tree: SourceFileSyntax, path: Swift::String, index: Lint.Source.Index) {
+        init(tree: SourceFileSyntax, path: Path::Path, index: Lint.Source.Index) {
             let collector = `Manifest Trait Consistency Collector`(tree: tree)
             unhandledSourceShape = collector.unhandledSourceShape
             let traits = collector.traits
             guard !traits.isEmpty else { return }
             let names = Swift::Set(traits.keys)
             let localTargets = Swift::Set(collector.targets.map(\.name))
-            let directory = path.split(separator: "/").dropLast().joined(separator: "/")
+            let directory = path.portable.split(separator: "/").dropLast().joined(separator: "/")
             var enablers: [Swift::String: Swift::Set<Swift::String>] = [:]
             for name in names {
                 for implied in Self.closure(of: name, in: traits) { enablers[implied, default: []].insert(name) }
@@ -53,7 +54,7 @@
             }
 
             for target in collector.targets {
-                let relative = (target.path ?? "\(target.defaultRoot)/\(target.name)")
+                let relative = (target.path?.portable ?? "\(target.defaultRoot)/\(target.name)")
                     .split(separator: "/").filter { $0 != "." }.joined(separator: "/")
                 let root = directory.isEmpty ? relative : directory + "/" + relative
                 let imports = Swift::Dictionary(grouping: index.imports(under: .init(_unchecked: root)), by: \.import.module)

@@ -4,6 +4,7 @@
     internal import Lint_Place
     internal import Lint_Rule_Scope
     package import Package
+    package import Path
     internal import SwiftParser
     package import SwiftSyntax
 
@@ -62,6 +63,11 @@
             targets.first { $0.name == name }
         }
 
+        package func target(at file: Path::Path, of kind: Manifest.Graph.Kind? = nil) -> Target? {
+            targets.filter { kind == nil || $0.kind == kind }.compactMap { target in target.directory.map { (target: target, directory: $0.path.portable) } }
+                .filter { file.portable.hasPrefix($0.directory + "/") }.max { $0.directory.count < $1.directory.count }?.target
+        }
+
         package var primaryTarget: Target? {
             guard let concept else { return nil }
             return targets.first { $0.kind == .regular && Package.Concept(type: [$0.name]) == concept }
@@ -115,11 +121,11 @@
     }
 
     extension Manifest.Graph {
-        package func support(giving product: Swift::String, of package: Swift::String, root: Swift::String) -> Swift::String? {
+        package func support(giving product: Package::Package.Product.Name, of package: Swift::String, root: Swift::String) -> Swift::String? {
             let named = dependencies.first { package.lowercased() == $0.identity || package.lowercased() == $0.name }
             guard let named, let checkout = manifestCheckout(of: named, root: root),
                 let upstream = ManifestPackageSources.graph(root: checkout),
-                let asked = upstream.products.first(where: { $0.name == product }), !asked.targets.isEmpty
+                let asked = upstream.products.first(where: { $0.name == product.underlying }), !asked.targets.isEmpty
             else { return nil }
             let modules = Swift::Set(asked.targets.map { Package::Package.Module(of: $0).name })
             return upstream.products.first {
@@ -132,9 +138,9 @@
             var given: Swift::Set<Swift::String> = []
             var stack = members.map { Package::Package.Module(of: $0).name }
             while let module = stack.popLast() {
-                guard given.insert(module).inserted, let target = owners[module] else { continue }
+                guard given.insert(module).inserted, let folder = owners[module]?.directory?.path.portable else { continue }
                 let directory: File.Directory
-                do { directory = try File.Directory(validating: checkout + "/" + target.directory) } catch { continue }
+                do { directory = try File.Directory(validating: checkout + "/" + folder) } catch { continue }
                 for path in Lint.Rule.Scope.File.sources(under: directory) {
                     let file = Swift::String(path.map { $0 == "\\" ? "/" : $0 })
                     guard let text = Lint.Rule.Scope.File.text(at: file) else { continue }

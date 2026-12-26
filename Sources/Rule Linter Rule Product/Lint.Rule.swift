@@ -473,7 +473,7 @@
                 let leaf = nested ? linted.map { $0 + "/" + relative.dropLast().joined(separator: "/") } : linted
                 return Lint.Rule.observation(manifest: source, severity: severity, identifier: "nested package") { graph in
                     guard productManifestIsLeaf(nested: nested, graph) else { return nil }
-                    return productNestedPackageFindings(graph, leaf: folder)
+                    return productNestedPackageFindings(graph, leaf: folder.flatMap { Path::Path(checking: $0) }.map { File.Directory($0) })
                         + productNestedPackageDependentFindings(graph, root: root, leaf: leaf)
                 }
             }
@@ -482,9 +482,10 @@
 
     internal func productNestedPackageFindings(
         _ graph: Manifest.Graph,
-        leaf folder: Swift::String?
+        leaf directory: File.Directory?
     ) -> [(position: AbsolutePosition, message: Swift::String)] {
         let definition = Guidance.Rule<Lint.Place>.`nested package`
+        let folder = directory?.path.portable
         guard let position = graph.position else { return [] }
         var findings: [(position: AbsolutePosition, message: Swift::String)] = []
         let heavy =

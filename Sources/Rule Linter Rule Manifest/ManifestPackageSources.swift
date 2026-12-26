@@ -1,4 +1,5 @@
 #if Command
+    package import Path
     internal import File_System
     package import Lint
     package import Lint_Place
@@ -17,7 +18,7 @@
             self.graph = graph
             self.facts = facts
             var owners: [Swift::String: Swift::String] = [:]
-            for target in graph.targets.sorted(by: { $0.directory.count < $1.directory.count }) {
+            for target in graph.targets.sorted(by: { ($0.directory?.path.count ?? 0) < ($1.directory?.path.count ?? 0) }) {
                 for file in files[target.name] ?? [] { owners[file] = target.name }
             }
             self.owners = owners
@@ -52,7 +53,8 @@
             var facts: [Swift::String: Manifest.Facts] = [:]
             for target in graph.targets where target.kind != .test && target.kind != .other {
                 let directory: File.Directory
-                do { directory = try File.Directory(validating: root + "/" + target.directory) } catch { continue }
+                guard let folder = target.directory?.path.portable else { continue }
+                do { directory = try File.Directory(validating: root + "/" + folder) } catch { continue }
                 let paths = Lint.Rule.Scope.File.sources(under: directory).map { path in
                     Swift::String(Swift::String(path.map { $0 == "\\" ? "/" : $0 }).dropFirst(root.count + 1))
                 }
@@ -77,8 +79,8 @@
                 .joined(separator: "/")
         }
 
-        package func target(containing path: Swift::String) -> Manifest.Graph.Target? {
-            owners[path].flatMap(graph.target(named:))
+        package func target(containing path: Path::Path?) -> Manifest.Graph.Target? {
+            path.flatMap { owners[$0.portable] }.flatMap(graph.target(named:))
         }
     }
 #endif

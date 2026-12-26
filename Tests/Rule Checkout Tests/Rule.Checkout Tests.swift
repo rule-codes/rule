@@ -1,3 +1,4 @@
+import Git
 import Rule
 import Rule_Checkout
 import Testing
@@ -41,10 +42,11 @@ extension Rule.Checkout {
             let nested = Rule.Checkout(repository: .init(owner: "a", name: "b"), folder: "b-app", targets: ["B App"])
             #expect(nested.query == "repository=a/b&folder=b-app&target=B%20App")
             #expect(try Rule.Checkout(query: nested.query) == nested)
-            let top = Rule.Checkout(repository: .init(owner: "a", name: "b"), folder: "")
+            let top = Rule.Checkout(repository: .init(owner: "a", name: "b"))
             #expect(top.folder == nil)
             #expect(top.query == "repository=a/b")
             #expect(try Rule.Checkout(query: "repository=a/b&folder=") == top)
+            #expect(try Rule.Checkout(query: "repository=a/b&folder=.") == top)
         }
 
         @Test func `a query in another order, with a plus for a space, reads as the same checkout`() throws {
@@ -62,6 +64,8 @@ extension Rule.Checkout {
             #expect(throws: Rule.Error.self) { try Rule.Checkout(query: "repository=a/b&repository=c/d") }
             #expect(throws: Rule.Error.self) { try Rule.Checkout(query: "repository=a/b&target=%G0") }
             #expect(throws: Rule.Error.self) { try Rule.Checkout(query: "repository=a/b&folder=c&folder=d") }
+            #expect(throws: Rule.Error.self) { try Rule.Checkout(query: "repository=a/b&folder=..%2Fc") }
+            #expect(throws: Rule.Error.self) { try Rule.Checkout(query: "repository=a/b&folder=&folder=d") }
         }
     }
 }

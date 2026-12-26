@@ -44,7 +44,7 @@
             var texts: [Swift::String] = []
             if onDisk {
                 let directory =
-                    target.explicitPath.map { root + "/" + $0 }
+                    target.explicitPath.map { root + "/" + $0.portable }
                     ?? root + "/" + (target.kind == .testTarget ? "Tests/" : "Sources/") + target.name
                 guard Lint.Rule.Scope.File.isDirectory(directory), let folder = try? File.Directory(validating: directory) else {
                     continue
@@ -76,7 +76,7 @@
                 let modules = members[name] ?? [Package::Package.Module(of: name).name]
                 let expands = !modules.isDisjoint(with: macros) || (members[name] == nil && (name.hasSuffix(" Macros") || name.hasSuffix(" Macro")))
                 guard !expands, modules.isDisjoint(with: imported) else { continue }
-                guard !texts.contains(where: { unimportedProductNamesLibrary(name, in: $0) }) else { continue }
+                guard !texts.contains(where: { unimportedProductNamesLibrary(.init(_unchecked: name), in: $0) }) else { continue }
                 let foundByName = modules.contains { module in
                     packages[module].map { unimportedProductFindsByName(module, root: $0.root, targets: $0.targets) } ?? false
                 }
@@ -93,7 +93,7 @@
         return sites
     }
 
-    private func unimportedProductNamesLibrary(_ product: Swift::String, in text: Swift::String) -> Swift::Bool {
+    private func unimportedProductNamesLibrary(_ product: Package::Package.Product.Name, in text: Swift::String) -> Swift::Bool {
         ["lib\(product).dylib", "lib\(product).so", "\(product).dll"].contains { text.contains($0) }
     }
 
@@ -104,7 +104,7 @@
     ) -> Swift::Bool {
         let mangled = "\"$s\(module.utf8.count)\(module)"
         for target in targets where target.kind != .testTarget {
-            let directory = root + "/" + (target.explicitPath ?? "Sources/" + target.name)
+            let directory = root + "/" + (target.explicitPath?.portable ?? "Sources/" + target.name)
             guard Lint.Rule.Scope.File.isDirectory(directory) else { continue }
             let folder: File.Directory
             do { folder = try File.Directory(validating: directory) } catch { continue }

@@ -167,7 +167,7 @@
             guard let slug = Rule.Repository.Slug(repository) else { throw .configuration("give --repository owner/name") }
             if write, check { throw .configuration("give --write or --check, not both") }
             if local, !inventory.isEmpty || !self.interface.isEmpty { throw .configuration("give --local or --inventory and --interface, not both") }
-            if slug.owner.description == Rule.forks { return try fork() }
+            if slug.owner.description == Rule.forks { return try fork(slug) }
             let package = try Rule.Application.Rename.text(at: Rule.Application.Compose.path("Package.swift"))
             let manifest = Rule::Rule.Readme.Manifest(package)
             let row: Rule::Rule.Inventory.Row?
@@ -266,9 +266,9 @@
             return findings.isEmpty ? 0 : 1
         }
 
-        private func fork() throws(Rule::Rule.Error) -> Swift.Int32 {
+        private func fork(_ slug: Rule::Rule.Repository.Slug) throws(Rule::Rule.Error) -> Swift.Int32 {
             guard check else { throw .configuration(Rule::Rule.Readme.fork) }
-            print(json ? Rule::Rule.Readme.fork(repository).serialize() : "\(repository)\t\(Rule::Rule.Readme.fork)")
+            print(json ? Rule::Rule.Readme.fork(slug).serialize() : "\(repository)\t\(Rule::Rule.Readme.fork)")
             return 0
         }
 

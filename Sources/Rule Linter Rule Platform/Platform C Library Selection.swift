@@ -106,7 +106,7 @@
         }
 
         internal static func library(at path: Path::Path, in graph: Manifest.Graph) -> Swift::String? {
-            let target = graph.targets.filter { path.portable.hasPrefix($0.directory + "/") }.max { $0.directory.count < $1.directory.count }
+            let target = graph.target(at: path)
             for edge in target?.edges ?? [] {
                 let name =
                     switch edge.reference {

@@ -44,11 +44,10 @@
     ) -> [Swift::String] {
         let others = source.index.imports.keys.filter { $0.portable != own.portable && structureHasOneFileName($0, path) }
         guard !others.isEmpty else { return [] }
-        let targets = ManifestPackageSources.of(source)?.graph.targets.map { $0.directory + "/" } ?? []
+        let graph = ManifestPackageSources.of(source)?.graph
         func target(_ file: Path::Path) -> Swift::String {
-            let path = file.portable
-            return targets.filter { path.hasPrefix($0) }.max { $0.count < $1.count }
-                ?? path.split(separator: "/").prefix(2).joined(separator: "/")
+            graph?.target(at: file)?.name
+                ?? file.portable.split(separator: "/").prefix(2).joined(separator: "/")
         }
         let home = target(path)
         return others.filter { target($0) == home }.map(\.portable)

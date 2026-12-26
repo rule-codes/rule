@@ -14,7 +14,7 @@
             let target: Swift::String
             if let sources = ManifestPackageSources.of(source) {
                 let relative = ManifestPackageSources.relative(source)
-                guard let owner = sources.target(containing: relative), owner.kind == .regular else { return nil }
+                guard let owner = sources.target(containing: Path::Path(checking: relative)), owner.kind == .regular else { return nil }
                 let files = sources.files[owner.name] ?? []
                 guard files.first == relative else { return [] }
                 let declarations = files.flatMap { sources.facts[$0]?.declarations ?? [] }
@@ -45,8 +45,8 @@
             let relative = ManifestPackageSources.relative(source)
             var seen: Swift::Set<Swift::String> = []
             if let sources = ManifestPackageSources.of(source) {
-                guard sources.target(containing: relative)?.kind == .regular else { return nil }
-                for file in sources.paths where file < relative && sources.target(containing: file)?.kind == .regular {
+                guard sources.target(containing: Path::Path(checking: relative))?.kind == .regular else { return nil }
+                for file in sources.paths where file < relative && sources.target(containing: Path::Path(checking: file))?.kind == .regular {
                     for declaration in sources.facts[file]?.declarations ?? []
                     where declaration.isPublic && declaration.kind != .macro {
                         seen.insert(declaration.key)
@@ -108,7 +108,7 @@
                     let relative = ManifestPackageSources.relative(source)
                     var first: Swift::String?
                     for file in sources.paths {
-                        guard sources.target(containing: file).map({ !$0.name.hasSuffix("Test Support") }) ?? false else { continue }
+                        guard sources.target(containing: Path::Path(checking: file)).map({ !$0.name.hasSuffix("Test Support") }) ?? false else { continue }
                         let declarations = (sources.facts[file]?.declarations ?? []).filter(\.isPublic)
                         if first == nil, !declarations.isEmpty { first = file }
                         if declarations.contains(where: {

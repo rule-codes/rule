@@ -1,4 +1,5 @@
 #if Command
+    internal import Git
     public import Lint
     public import Lint_Place
     internal import Lint_Rule_Scope
@@ -31,11 +32,11 @@
         }
     }
 
-    internal func manifestForeignPackageOwner(_ url: Swift::String) -> Swift::String? {
+    internal func manifestForeignPackageOwner(_ url: Git.Remote.Location) -> Swift::String? {
         Manifest.Foreign.coordinate(url).flatMap { $0.split(separator: "/").first.map(Swift::String.init) }
     }
 
-    internal func manifestForeignPackageAdmits(_ url: Swift::String, excepted: Swift::Set<Swift::String>) -> Swift::Bool {
+    internal func manifestForeignPackageAdmits(_ url: Git.Remote.Location, excepted: Swift::Set<Swift::String>) -> Swift::Bool {
         guard let coordinate = Manifest.Foreign.coordinate(url) else { return false }
         return manifestForeignPackageOwner(url) == Rule.organization
             || Manifest.Foreign.admitted.contains(coordinate)
@@ -47,8 +48,9 @@
             member.declName.baseName.text == "package",
             let argument = node.arguments.first(where: { $0.label?.text == "url" }),
             let literal = argument.expression.as(StringLiteralExprSyntax.self),
-            let url = literal.content
+            let content = literal.content
         else { return false }
+        guard let url = Git.Remote.Location(rawValue: content) else { return true }
         return !manifestForeignPackageAdmits(url, excepted: excepted)
     }
 #endif

@@ -105,7 +105,7 @@
         }
 
         fileprivate static func fileScopeConformances(
-            for targetPath: Swift::String,
+            for carrier: Swift::String,
             origin: Syntax
         ) -> [Swift::String] {
             var current: Syntax? = origin
@@ -115,7 +115,7 @@
                     for statement in file.statements {
                         Self.collectConformances(
                             from: statement.item,
-                            targetPath: targetPath,
+                            carrier: carrier,
                             currentPrefix: "",
                             into: &collected
                         )
@@ -129,7 +129,7 @@
 
         fileprivate static func collectConformances(
             from item: CodeBlockItemSyntax.Item,
-            targetPath: Swift::String,
+            carrier: Swift::String,
             currentPrefix: Swift::String,
             into collected: inout [Swift::String]
         ) {
@@ -139,13 +139,13 @@
                     currentPrefix.isEmpty
                     ? extendedType
                     : currentPrefix + "." + extendedType
-                if fullPath == targetPath {
+                if fullPath == carrier {
                     collected.append(contentsOf: Visitor.inheritanceLeaves(ext.inheritanceClause))
                 }
                 for member in ext.memberBlock.members {
                     Self.collectConformancesFromDecl(
                         member.decl,
-                        targetPath: targetPath,
+                        carrier: carrier,
                         currentPrefix: fullPath,
                         into: &collected
                     )
@@ -155,7 +155,7 @@
             if let decl = item.as(DeclSyntax.self) {
                 Self.collectConformancesFromDecl(
                     decl,
-                    targetPath: targetPath,
+                    carrier: carrier,
                     currentPrefix: currentPrefix,
                     into: &collected
                 )
@@ -164,7 +164,7 @@
 
         fileprivate static func collectConformancesFromDecl(
             _ decl: DeclSyntax,
-            targetPath: Swift::String,
+            carrier: Swift::String,
             currentPrefix: Swift::String,
             into collected: inout [Swift::String]
         ) {
@@ -173,7 +173,7 @@
                 name: type.name.text,
                 inheritanceClause: type.inheritanceClause,
                 memberBlock: type.memberBlock,
-                targetPath: targetPath,
+                carrier: carrier,
                 currentPrefix: currentPrefix,
                 into: &collected
             )
@@ -183,7 +183,7 @@
             name: Swift::String,
             inheritanceClause: InheritanceClauseSyntax?,
             memberBlock: MemberBlockSyntax,
-            targetPath: Swift::String,
+            carrier: Swift::String,
             currentPrefix: Swift::String,
             into collected: inout [Swift::String]
         ) {
@@ -191,13 +191,13 @@
                 currentPrefix.isEmpty
                 ? name
                 : currentPrefix + "." + name
-            if fullPath == targetPath {
+            if fullPath == carrier {
                 collected.append(contentsOf: Visitor.inheritanceLeaves(inheritanceClause))
             }
             for member in memberBlock.members {
                 Self.collectConformancesFromDecl(
                     member.decl,
-                    targetPath: targetPath,
+                    carrier: carrier,
                     currentPrefix: fullPath,
                     into: &collected
                 )

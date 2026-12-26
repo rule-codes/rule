@@ -1,4 +1,5 @@
 #if Command
+    internal import Path
     internal import Lint
     internal import Lint_Place
     internal import Lint_Rule_Scope
@@ -122,7 +123,7 @@
                 if let pathExpression = argument(node, labeled: "path"),
                     let path = stringLiteralValue(pathExpression)
                 {
-                    target.explicitPath = path
+                    target.explicitPath = Path::Path(checking: path)
                 }
                 if let dependenciesExpression = argument(node, labeled: "dependencies"),
                     let array = dependenciesExpression.as(ArrayExprSyntax.self)

@@ -1,4 +1,6 @@
 #if Command
+    package import Git
+
     extension Manifest {
         package enum Foreign {}
     }
@@ -17,8 +19,8 @@
             .init(dependency: "apple/swift-argument-parser", issue: "rule-codes/Issues#210"),
         ]
 
-        package static func coordinate(_ url: Swift::String) -> Swift::String? {
-            var rest = Swift::Substring(url)
+        package static func coordinate(_ url: Git.Remote.Location) -> Swift::String? {
+            var rest = Swift::Substring(url.description)
             for scheme in ["https://", "http://", "ssh://", "git://"] where rest.hasPrefix(scheme) {
                 rest = rest.dropFirst(scheme.count)
             }

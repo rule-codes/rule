@@ -77,10 +77,10 @@
         var declarations: [`Platform Declaration`] = []
         switch clause.elements {
         case .statements(let items):
-            for item in items { platformCollect(Syntax(item.item), path: "", exposed: false, sourced: false, into: &declarations) }
+            for item in items { platformCollect(Syntax(item.item), enclosing: "", exposed: false, sourced: false, into: &declarations) }
 
         case .decls(let members):
-            for member in members { platformCollect(Syntax(member.decl), path: "", exposed: false, sourced: false, into: &declarations) }
+            for member in members { platformCollect(Syntax(member.decl), enclosing: "", exposed: false, sourced: false, into: &declarations) }
 
         default:
             break
@@ -90,7 +90,7 @@
 
     private func platformCollect(
         _ node: Syntax,
-        path: Swift::String,
+        enclosing prefix: Swift::String,
         exposed enclosing: Swift::Bool,
         sourced enclosingSource: Swift::Bool,
         into declarations: inout [`Platform Declaration`]
@@ -98,15 +98,15 @@
         let sourced = enclosingSource || platformSource(in: node.leadingTrivia)
         if let decl = node.as(ExtensionDeclSyntax.self) {
             let public_ = Lint.Visibility.isDeclared(minimum: .public, in: decl.modifiers)
-            let inner = path + decl.extendedType.trimmedDescription + "."
+            let inner = prefix + decl.extendedType.trimmedDescription + "."
             for member in decl.memberBlock.members {
-                platformCollect(Syntax(member.decl), path: inner, exposed: public_, sourced: sourced, into: &declarations)
+                platformCollect(Syntax(member.decl), enclosing: inner, exposed: public_, sourced: sourced, into: &declarations)
             }
             return
         }
         guard let (name, identity, modifiers) = platformShape(of: node) else { return }
         let exposed = !platformIsHidden(modifiers) && (enclosing || Lint.Visibility.isDeclared(minimum: .public, in: modifiers, orExtensionAround: node))
-        declarations.append(.init(node: node, name: name, identity: path + identity, exposed: exposed, sourced: sourced))
+        declarations.append(.init(node: node, name: name, identity: prefix + identity, exposed: exposed, sourced: sourced))
     }
 
     private func platformShape(

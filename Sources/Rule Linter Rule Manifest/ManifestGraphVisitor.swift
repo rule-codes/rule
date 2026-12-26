@@ -1,4 +1,6 @@
 #if Command
+    internal import Git
+    internal import Path
     internal import Lint
     internal import Lint_Place
     internal import Lint_Rule_Scope
@@ -106,7 +108,7 @@
             }
             let path = node.arguments.first(where: { $0.label?.text == "path" })
                 .flatMap { $0.expression.as(StringLiteralExprSyntax.self) }
-                .flatMap(\.content)
+                .flatMap(\.content).flatMap { Path::Path(checking: $0) }
             graph.targets.append(
                 .init(
                     name: name,
@@ -131,10 +133,10 @@
             graph.dependencies.append(
                 .init(
                     identity: last.lowercased(),
-                    owner: address.label?.text == "url" ? manifestForeignPackageOwner(text) : nil,
+                    owner: address.label?.text == "url" ? Git.Remote.Location(rawValue: text).flatMap(manifestForeignPackageOwner) : nil,
                     name: node.arguments.first { $0.label?.text == "name" }.flatMap { quietlyResolved($0.expression) }?
                         .lowercased(),
-                    path: address.label?.text == "path" ? text : nil,
+                    path: address.label?.text == "path" ? Path::Path(checking: text) : nil,
                     traits: node.arguments.contains { $0.label?.text == "traits" },
                     requested: requestedTraits(node.arguments.first { $0.label?.text == "traits" }?.expression),
                     position: node.positionAfterSkippingLeadingTrivia

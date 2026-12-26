@@ -1,4 +1,5 @@
 #if Command
+    internal import Path
     internal import Rule_Linter_Rule_Manifest
 
     package let productHeavyPackages: Swift::Set<Swift::String> = [

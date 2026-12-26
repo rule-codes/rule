@@ -2,6 +2,7 @@
     public import Lint
     public import Lint_Place
     internal import Lint_Rule_Scope
+    internal import Git
     internal import Rule_Definitions
     internal import SwiftSyntax
 
@@ -219,7 +220,7 @@
                             node: package.node,
                             message: Guidance.Rule<Lint.Place>.`leaf root`.message(
                                 case: "named by URL",
-                                ["root": package.identity, "name": name, "url": url]
+                                ["root": package.identity, "name": name, "url": url.description]
                             )
                         )
                     }

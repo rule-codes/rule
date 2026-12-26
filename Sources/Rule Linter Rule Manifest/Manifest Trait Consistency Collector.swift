@@ -1,4 +1,5 @@
 #if Command
+    internal import Path
     internal import Lint
     internal import Lint_Place
     internal import Lint_Rule_Scope
@@ -14,7 +15,7 @@
 
         struct Target {
             let name: Swift::String
-            let path: Swift::String?
+            let path: Path::Path?
             let defaultRoot: Swift::String
             let dependencies: [Dependency]
         }
@@ -54,7 +55,7 @@
                     }
                     dependencies += array.elements.compactMap { dependency($0.expression) }
                 }
-                targets.append(Target(name: name, path: Self.string(node, "path"), defaultRoot: root, dependencies: dependencies))
+                targets.append(Target(name: name, path: Self.string(node, "path").flatMap { Path::Path(checking: $0) }, defaultRoot: root, dependencies: dependencies))
                 defines.merge(manifestTraitConsistencyDefines(in: node)) { $0.union($1) }
                 return true
             }

@@ -1,4 +1,6 @@
 #if Command
+    internal import Git
+    internal import Path
     internal import Lint
     internal import Lint_Place
     internal import Lint_Rule_Scope
@@ -56,8 +58,8 @@
                 manifest.packages.append(
                     Lint.Seam.Manifest.Package(
                         identity: text(of: "name", in: node) ?? identity.lowercased(),
-                        url: isPath ? nil : url,
-                        path: isPath ? url : nil,
+                        url: isPath ? nil : Git::Git.Remote.Location(rawValue: url),
+                        path: isPath ? Path::Path(checking: url) : nil,
                         node: Syntax(node)
                     )
                 )

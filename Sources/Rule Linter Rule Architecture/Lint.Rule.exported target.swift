@@ -1,4 +1,5 @@
 #if Command
+    internal import Path
     public import Lint
     public import Lint_Place
     internal import Lint_Rule_Scope
@@ -11,7 +12,7 @@
     extension Lint.Rule {
         public static let `exported target` = Lint.Rule(.`exported target`) { source in
             guard let sources = ManifestPackageSources.of(source),
-                let owner = sources.target(containing: ManifestPackageSources.relative(source)),
+                let owner = sources.target(containing: Path::Path(checking: ManifestPackageSources.relative(source))),
                 owner.kind == .regular
             else { return nil }
             guard owner.name == sources.graph.primaryTarget?.name else { return [] }

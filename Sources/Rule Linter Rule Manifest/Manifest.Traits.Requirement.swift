@@ -1,10 +1,11 @@
 #if Command
+    package import Package
     import Product_Macro
 
     extension Manifest.Traits {
         @Memberwise
         package struct Requirement: Sendable, Equatable {
-            package let product: Swift::String
+            package let product: Package::Package.Product.Name
             package let target: Swift::String
             package let traits: Swift::Set<Swift::String>
             package let isNamed: Swift::Bool

@@ -1,4 +1,6 @@
 #if Command
+    internal import File_System
+    internal import Path
     package import Lint
     package import Lint_Place
     internal import Lint_Rule_Scope
@@ -22,11 +24,10 @@
                 !components.contains("Fixtures"), !components.contains(where: { $0.hasPrefix(".") })
             else { return nil }
             let graph = Lint.Rule.Scope.File.root(of: source).flatMap(ManifestPackageSources.graph(root:))
-            let owner = graph?.targets.filter { $0.kind == .test && path.hasPrefix($0.directory + "/") }
-                .max { $0.directory.count < $1.directory.count }
-            if let owner {
+            let owner = Path::Path(checking: path).flatMap { graph?.target(at: $0, of: .test) }
+            if let owner, let directory = owner.directory {
                 self.target = owner.name
-                self.base = owner.directory
+                self.base = directory.path.portable
             } else {
                 guard components.count > 2, components[0] == "Tests",
                     components[1].hasSuffix(" Tests") || components[1].hasSuffix(" Journeys")
@@ -81,7 +82,7 @@
                 let edges = graph.target(named: target)?.edges.map(\.reference) ?? []
                 owners = shipped.filter { edges.contains(.target($0.name)) }
             }
-            let found = owners.flatMap { files(in: $0.directory) }
+            let found = owners.compactMap(\.directory).flatMap { files(in: $0.path.portable) }
             return found.isEmpty ? nil : found
         }
     }

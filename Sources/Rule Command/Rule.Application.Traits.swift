@@ -4,6 +4,7 @@
     import Git
     import Git_Client
     import JSON
+    import Package
     import Process
     package import Rule
     import Rule_Composition
@@ -130,7 +131,7 @@
                 let required = (row["required"].array ?? []).compactMap { requirement -> Rule_Linter_Rule_Manifest::Manifest.Traits.Requirement? in
                     guard let product = Swift.String(requirement["product"] as JSON?) else { return nil }
                     return .init(
-                        product: product,
+                        product: .init(_unchecked: product),
                         target: Swift.String(requirement["target"] as JSON?) ?? product,
                         traits: Swift.Set((requirement["traits"].array ?? []).compactMap { Swift.String($0 as JSON?) }),
                         isNamed: Swift.Bool(requirement["named"]) == true

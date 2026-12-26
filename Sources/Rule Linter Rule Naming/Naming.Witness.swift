@@ -173,13 +173,13 @@
         }
 
         internal static func resolve(
-            _ path: Swift::String,
+            _ contract: Swift::String,
             in known: [Swift::String: Contract]
         ) -> [Contract] {
-            if let exact = known[path] ?? standard[path] { return [exact] }
-            let suffix = "." + path
+            if let exact = known[contract] ?? standard[contract] { return [exact] }
+            let suffix = "." + contract
             return (known.merging(standard) { own, _ in own }).compactMap { candidate, value in
-                candidate.hasSuffix(suffix) || path.hasSuffix("." + candidate) ? value : nil
+                candidate.hasSuffix(suffix) || contract.hasSuffix("." + candidate) ? value : nil
             }
         }
 

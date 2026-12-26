@@ -78,7 +78,7 @@
             if let sources = ManifestPackageSources.of(source) {
                 for (path, facts) in sources.facts {
                     for declaration in facts.declarations where declaration.isPublic && declaration.kind != .macro {
-                        let owner = sources.target(containing: path)?.name ?? ""
+                        let owner = sources.target(containing: Path::Path(checking: path))?.name ?? ""
                         types[Package.Concept(type: declaration.path), default: []].append(owner)
                     }
                 }
@@ -374,7 +374,7 @@
 
         for target in manifest.targets {
             let sourceDirectory: Swift::String
-            if let explicit = target.explicitPath {
+            if let explicit = target.explicitPath?.portable {
                 sourceDirectory = root + "/" + explicit
             } else {
                 let base = target.kind == .testTarget ? "Tests" : "Sources"
@@ -640,8 +640,8 @@
                     return nil
                 }
                 return manifestTargetKindSites(graph) { target in
-                    guard let root else { return false }
-                    return Lint.Rule.Scope.File.isDirectory(root + "/" + target.directory + "/include")
+                    guard let root, let folder = target.directory?.path.portable else { return false }
+                    return Lint.Rule.Scope.File.isDirectory(root + "/" + folder + "/include")
                 }
             }
         }
@@ -702,7 +702,7 @@
 
     internal func manifestCheckout(of dependency: Manifest.Graph.Dependency, root: Swift::String) -> Swift::String? {
         let checkouts =
-            dependency.path.map { [root + "/" + $0] }
+            dependency.path.map { [root + "/" + $0.portable] }
             ?? [root + "/../" + dependency.identity, root + "/.build/checkouts/" + dependency.identity]
         return checkouts.first { Lint.Rule.Scope.File.isFile($0 + "/Package.swift") }
     }
@@ -728,7 +728,7 @@
 
                 case .product(let name, let package):
                     if support, !manifestIsTestSupport(name) {
-                        guard let root, let offered = graph.support(giving: name, of: package, root: root)
+                        guard let root, let offered = graph.support(giving: .init(_unchecked: name), of: package, root: root)
                         else { continue }
                         sites.append(
                             Lint.Rule.Site(
@@ -767,8 +767,9 @@
         in graph: Manifest.Graph,
         checkout: Swift::String
     ) -> Swift::Set<Swift::String> {
+        guard let folder = target.directory?.path.portable else { return [] }
         let directory: File.Directory
-        do { directory = try File.Directory(validating: checkout + "/" + target.directory) } catch { return [] }
+        do { directory = try File.Directory(validating: checkout + "/" + folder) } catch { return [] }
         var gates: [Package.Trait.Gate] = []
         for path in Lint.Rule.Scope.File.sources(under: directory) {
             guard let text = Lint.Rule.Scope.File.text(at: Swift::String(path.map { $0 == "\\" ? "/" : $0 })) else { return [] }
@@ -798,7 +799,7 @@
                     for name in declared.targets {
                         guard let owner = upstream.target(named: name) else { continue }
                         let gate = manifestTargetTraitGate(of: owner, in: upstream, checkout: checkout)
-                        let requirement = Manifest.Traits.Requirement(product: product, target: name, traits: gate, isNamed: false)
+                        let requirement = Manifest.Traits.Requirement(product: .init(_unchecked: product), target: name, traits: gate, isNamed: false)
                         guard !gate.isEmpty, !requirement.isMet(by: dependency.requested) else { continue }
                         let traits = requirement.traits.sorted().map { "`\($0)`" }.joined(separator: " or ")
                         sites.append(

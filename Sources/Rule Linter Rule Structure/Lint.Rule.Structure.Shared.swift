@@ -1,4 +1,5 @@
 #if Command
+    internal import Path
     internal import Lint
     internal import Lint_Place
     internal import Rule_Linter_Rule_Manifest
@@ -148,7 +149,7 @@
     internal func structureIsEntryPointFile(_ source: borrowing Lint.Source.Parsed) -> Swift::Bool {
         let path = ManifestPackageSources.relative(source)
         guard path.split(separator: "/").last == "main.swift", structureHasTopLevelCode(source.tree) else { return false }
-        guard let target = ManifestPackageSources.of(source)?.target(containing: path) else { return true }
+        guard let target = ManifestPackageSources.of(source)?.target(containing: Path::Path(checking: path)) else { return true }
         return target.kind == .executable
     }
 

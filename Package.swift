@@ -242,12 +242,14 @@ let package = Package(
         .target(
             name: "Rule Checkout",
             dependencies: [
-                .target(name: "Rule")
+                .product(name: "Git", package: "git"),
+                .target(name: "Rule"),
             ]
         ),
         .testTarget(
             name: "Rule Checkout Tests",
             dependencies: [
+                .product(name: "Git", package: "git"),
                 .target(name: "Rule"),
                 .target(name: "Rule Checkout"),
             ]
@@ -294,7 +296,6 @@ let package = Package(
             name: "Rule Compare Tests",
             dependencies: [
                 .target(name: "Rule Compare"),
-                .product(name: "Git", package: "git", condition: .when(traits: ["Command"])),
                 .target(name: "Rule"),
             ]
         ),
@@ -542,6 +543,7 @@ let package = Package(
         .testTarget(
             name: "Rule Sweep Tests",
             dependencies: [
+                .product(name: "Cardinal", package: "cardinal", condition: .when(traits: ["Command"])),
                 .target(name: "Rule Composition"),
                 .target(name: "Rule"),
                 .target(name: "Rule Sweep"),
@@ -1141,6 +1143,7 @@ let linterRuleTargets: [Target] = [
     .target(
         name: "Rule Linter Rule Manifest",
         dependencies: [
+            .product(name: "Git", package: "git", condition: .when(traits: ["Command"])),
             .product(name: "Path", package: "path", condition: .when(traits: ["Command"])),
             .product(name: "Lint Rule Package", package: "lint", condition: .when(traits: ["Command"])),
             .target(name: "Rule Definitions"),
@@ -1410,6 +1413,7 @@ let linterRuleTargets: [Target] = [
     .testTarget(
         name: "Rule Linter Rule Manifest Tests",
         dependencies: [
+            .product(name: "Git", package: "git", condition: .when(traits: ["Command"])),
             .product(name: "Path", package: "path", condition: .when(traits: ["Command"])),
             .product(name: "Lint Rule Package", package: "lint", condition: .when(traits: ["Command"])),
             .target(name: "Rule Definitions"),
@@ -1584,6 +1588,7 @@ let linterRuleTargets: [Target] = [
     .target(
         name: "Rule Linter Rule Seam",
         dependencies: [
+            .product(name: "Git", package: "git", condition: .when(traits: ["Command"])),
             .target(name: "Rule Definitions"),
             .target(name: "Rule Linter Rule Manifest"),
             .product(name: "Lint", package: "lint", condition: .when(traits: ["Command"])),

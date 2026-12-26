@@ -1,4 +1,5 @@
 #if Command
+    import Git
     import Lint
     import Lint_Place
     import Lint_Rule_Test_Support

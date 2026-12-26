@@ -1,4 +1,5 @@
 #if Command
+    internal import Path
     public import Lint
     public import Lint_Place
     internal import Rule_Definitions
@@ -29,7 +30,7 @@
             repair: { source in namingPathGrammarRepair(source, words: words, scope: scope) }
         ) { source in
             namingPathGrammarSites(
-                path: source.file.name.id,
+                path: source.address,
                 tree: source.tree,
                 files: source.index.imports.keys.map(\.portable),
                 words: words,
@@ -126,13 +127,13 @@
     }
 
     private func namingPathGrammarSites(
-        path: Swift::String,
+        path: Path::Path,
         tree: SourceFileSyntax,
         files: [Swift::String],
         words: Swift::Set<Swift::String>,
         scope: NamingPathGrammarScope
     ) -> [Lint.Rule.Site] {
-        let parts = path.split(separator: "/", omittingEmptySubsequences: true).map(Swift::String.init)
+        let parts = path.portable.split(separator: "/", omittingEmptySubsequences: true).map(Swift::String.init)
         guard parts.count >= 2 else { return [] }
         guard let rootIndex = parts.firstIndex(where: { $0 == "Sources" || $0 == "Tests" })
         else { return [] }

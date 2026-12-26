@@ -1,4 +1,5 @@
 #if Command
+    internal import Path
     public import Lint
     public import Lint_Place
     public import Package
@@ -15,7 +16,7 @@
                 observe: { (source: borrowing Lint.Source.Parsed, severity) in
                     let observation = self.observe(source, severity)
                     guard !observation.findings.isEmpty else { return observation }
-                    let message = Naming.Claim.fileMessage(of: claim, path: source.file.name.id)
+                    let message = Naming.Claim.fileMessage(of: claim, path: source.address)
                     let kept = observation.findings.filter { finding in
                         finding.identifier != "path name grammar" || finding.message != message
                     }
@@ -35,8 +36,8 @@
     }
 
     extension Naming.Claim {
-        internal static func fileMessage(of claim: Package.Concept, path: Swift::String) -> Swift::String? {
-            guard let filename = path.split(separator: "/").last, filename.hasSuffix(".swift") else { return nil }
+        internal static func fileMessage(of claim: Package.Concept, path: Path::Path) -> Swift::String? {
+            guard let filename = path.portable.split(separator: "/").last, filename.hasSuffix(".swift") else { return nil }
             let full = Swift::String(filename.dropLast(".swift".count))
             var basename = full
             if let plusIndex = basename.firstIndex(of: "+") {
