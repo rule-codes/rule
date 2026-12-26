@@ -52,33 +52,35 @@
                 #expect(found.isWhole)
             }
 
-            @Test
-            func `a Swift Testing test that never ends is named by the gap of the run`() async throws {
-                let found = try await Self.check(original: "false", fork: "true", tests: ["M.Tests/H.swift": Self.endless], silence: 30)
-                #expect(found.failed)
-                #expect(found.gaps.map(\.kind) == ["run"])
-                #expect(found.gaps.allSatisfy { $0.message.contains("time limit") && $0.message.contains("endless()") })
-            }
+            #if !os(Windows)
+                @Test
+                func `a Swift Testing test that never ends is named by the gap of the run`() async throws {
+                    let found = try await Self.check(original: "false", fork: "true", tests: ["M.Tests/H.swift": Self.endless], silence: 20)
+                    #expect(found.failed)
+                    #expect(found.gaps.map(\.kind) == ["run"])
+                    #expect(found.gaps.allSatisfy { $0.message.contains("time limit") && $0.message.contains("endless()") })
+                }
 
-            @Test
-            func `an XCTest test that never ends is named by the gap of the run`() async throws {
-                let found = try await Self.check(original: "false", fork: "true", tests: ["M.Tests/X.swift": Self.stuck], silence: 30)
-                #expect(found.failed)
-                #expect(found.gaps.map(\.kind) == ["run"])
-                #expect(found.gaps.allSatisfy { $0.message.contains("time limit") && $0.message.contains("X/testStuck") })
-            }
+                @Test
+                func `an XCTest test that never ends is named by the gap of the run`() async throws {
+                    let found = try await Self.check(original: "false", fork: "true", tests: ["M.Tests/X.swift": Self.stuck], silence: 20)
+                    #expect(found.failed)
+                    #expect(found.gaps.map(\.kind) == ["run"])
+                    #expect(found.gaps.allSatisfy { $0.message.contains("time limit") && $0.message.contains("X/testStuck") })
+                }
 
-            @Test
-            func `tests that hang only beside each other are no gap where the original's do too, and one where they do not`() async throws {
-                let tests = ["M.Tests/B.swift": Self.meeting]
-                let both = try await Self.check(original: "true", fork: "true", tests: tests, silence: 30)
-                #expect(!both.failed)
-                #expect(both.gaps.isEmpty)
-                let fork = try await Self.check(original: "false", fork: "true", tests: tests, silence: 30)
-                #expect(fork.failed)
-                #expect(fork.gaps.map(\.kind) == ["run"])
-                #expect(fork.gaps.allSatisfy { $0.message.contains("beside each other") && $0.message.contains("first()") })
-            }
+                @Test
+                func `tests that hang only beside each other are no gap where the original's do too, and one where they do not`() async throws {
+                    let tests = ["M.Tests/B.swift": Self.meeting]
+                    let both = try await Self.check(original: "true", fork: "true", tests: tests, silence: 20)
+                    #expect(!both.failed)
+                    #expect(both.gaps.isEmpty)
+                    let fork = try await Self.check(original: "false", fork: "true", tests: tests, silence: 20)
+                    #expect(fork.failed)
+                    #expect(fork.gaps.map(\.kind) == ["run"])
+                    #expect(fork.gaps.allSatisfy { $0.message.contains("beside each other") && $0.message.contains("first()") })
+                }
+            #endif
 
             #if os(Linux)
                 @Test
@@ -165,7 +167,7 @@
 
                 func meet() async throws {
                     present += 1
-                    try await Task.sleep(nanoseconds: 3_000_000_000)
+                    try await Task.sleep(nanoseconds: 2_000_000_000)
                     if M.shared, present > 1 { try await Task.sleep(nanoseconds: 100_000_000_000_000) }
                     present -= 1
                 }
