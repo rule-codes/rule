@@ -810,7 +810,8 @@
             in directory: File.Directory,
             log: Swift.String,
             timeout: Swift.Duration? = nil,
-            silence: Swift.Duration? = nil
+            silence: Swift.Duration? = nil,
+            watching: Swift.String = ""
         ) async throws(Rule::Rule.Error) -> (status: Process.Status, text: Swift.String) {
             #if os(Windows)
                 let prefix = [Package.Manager.launcher, "/c", "swift"]
@@ -823,7 +824,8 @@
                 in: directory,
                 log: log,
                 timeout: timeout,
-                silence: silence
+                silence: silence,
+                watching: watching
             )
         }
 
@@ -899,24 +901,48 @@
 
         static let silent = "rule: no output for "
 
+        static let expired = "rule: time limit of "
+
+        static func running(of log: Swift.String) -> Swift.String { "\(log).running" }
+
         static let unnested = ["/usr/bin/env", "-u", "_", "-u", "SHLVL"]
 
         static let watchdog = """
             s=$1; t=$2; w=$3; shift 3
             if command -v setsid > /dev/null; then setsid "$@" >> "$0" 2>&1 & else set -m; "$@" >> "$0" 2>&1 & set +m; fi
             p=$!
-            trap 'kill -KILL -"$p" 2>/dev/null; exit 143' TERM INT HUP
+            below() {
+              if [ -r /proc/self/stat ]; then
+                for f in /proc/[0-9]*/stat; do
+                  l=; read -r l 2>/dev/null < "$f"; [ -n "$l" ] || continue
+                  i=${f%/stat}; l=${l##*") "}; l=${l#? }; echo "${i#/proc/} ${l%% *}"
+                done
+              else ps -A -o pid=,ppid=; fi |
+                awk -v root="$p" '{ up[$1] = $2 }
+                  END { for (q in up) { a = up[q]; for (n = 0; n < 64 && a > 1; n++) { if (a == root) { print q; break }; a = up[a] } } }'
+            }
+            record() {
+              for q in $d; do
+                if [ -r "/proc/$q/cmdline" ]; then tr '\\0' ' ' < "/proc/$q/cmdline"; else ps -o command= -p "$q"; fi
+                echo
+              done > "$0.running" 2>/dev/null
+            }
+            stop() { kill -"$1" -"$p" 2>/dev/null; for q in $d; do kill -"$1" "$q" 2>/dev/null; done; }
+            trap 'd=$(below); stop KILL; exit 143' TERM INT HUP
             seen=$(ls -lR "$0" ${w:+"$w"} 2>/dev/null | cksum); quiet=0; all=0; tick=0
             while kill -0 "$p" 2>/dev/null; do
               sleep 1; all=$((all + 1)); tick=$((tick + 1))
-              if [ "$t" -gt 0 ] && [ "$all" -ge "$t" ]; then kill -KILL -"$p" 2>/dev/null; kill -KILL $$; fi
+              if [ "$t" -gt 0 ] && [ "$all" -ge "$t" ]; then
+                printf '\\n%s%s s reached\\n' "rule: time limit of " "$t" >> "$0"
+                d=$(below); record; stop KILL; kill -KILL $$
+              fi
               [ "$tick" -lt 2 ] && continue
               tick=0
               now=$(ls -lR "$0" ${w:+"$w"} 2>/dev/null | cksum)
               if [ "$now" = "$seen" ]; then quiet=$((quiet + 2)); else seen=$now; quiet=0; fi
               if [ "$quiet" -ge "$s" ]; then
                 printf '\\n%s%s s\\n' "rule: no output for " "$quiet" >> "$0"
-                kill -TERM -"$p" 2>/dev/null; sleep 5; kill -KILL -"$p" 2>/dev/null
+                d=$(below); record; stop TERM; sleep 5; stop KILL
                 kill -KILL $$
               fi
             done

@@ -37,7 +37,8 @@
                     inputs.only from the event file GITHUB_EVENT_PATH. A repository that git cannot read without a token \
                     is private: its name is masked in the log, PRIVATE=1 goes to GITHUB_ENV, only the counts are printed \
                     and nothing is written to --into. Otherwise --into gets summary.txt, the log (log-tail.txt for pkg, \
-                    log.txt else), errors.txt when it failed, and what the task leaves. The exit status is the task's own.
+                    log.txt else), errors.txt when it failed, and what the task leaves. A command that writes nothing for 900 s, and \
+                    everything after 75 minutes, below the workflow's 90, is ended, so what a hung run wrote is kept. The exit status is the task's own.
                     """
             )
         }
@@ -212,7 +213,8 @@
             try Rule.Application.Compose.make("\(work)/src")
             try Rule.Application.Compose.make("\(work)/logs")
             let hidden = await privacy()
-            var log = Log(work: work)
+            var log = Log(work: work, limit: .seconds(4500))
+            if !hidden, task == "pkg" { log.into = into }
             let status = try await perform(&log, found: found)
             let plain = Rule::Rule.Composition.Log.plain(log.text)
             try Rule.Application.Compose.write(plain, at: "\(work)/log.txt")
@@ -330,8 +332,8 @@
                 guard test.runs > 1, Self.ran(started) else { return first }
                 var runs = [(code: first, output: started)]
                 for index in 2...test.runs {
-                    let next = await Self.spawn(["/usr/bin/env"] + program.dropFirst() + ["--skip-build"] + test.arguments, in: folder)
-                    let output = Rule::Rule.Composition.Log.plain(next.out + next.err)
+                    let next = try await log.output(of: program + ["--skip-build"] + test.arguments, in: folder)
+                    let output = Rule::Rule.Composition.Log.plain(next.text)
                     log.say("repeat: run \(index) of \(test.runs), exit \(next.code)")
                     if next.code != 0 { log.say(output) }
                     runs.append((next.code, output))

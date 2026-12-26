@@ -52,6 +52,34 @@
                 #expect(found.isWhole)
             }
 
+            @Test
+            func `a Swift Testing test that never ends is named by the gap of the run`() async throws {
+                let found = try await Self.check(original: "false", fork: "true", tests: ["M.Tests/H.swift": Self.endless], silence: 30)
+                #expect(found.failed)
+                #expect(found.gaps.map(\.kind) == ["run"])
+                #expect(found.gaps.allSatisfy { $0.message.contains("time limit") && $0.message.contains("endless()") })
+            }
+
+            @Test
+            func `an XCTest test that never ends is named by the gap of the run`() async throws {
+                let found = try await Self.check(original: "false", fork: "true", tests: ["M.Tests/X.swift": Self.stuck], silence: 30)
+                #expect(found.failed)
+                #expect(found.gaps.map(\.kind) == ["run"])
+                #expect(found.gaps.allSatisfy { $0.message.contains("time limit") && $0.message.contains("X/testStuck") })
+            }
+
+            @Test
+            func `tests that hang only beside each other are no gap where the original's do too, and one where they do not`() async throws {
+                let tests = ["M.Tests/B.swift": Self.meeting]
+                let both = try await Self.check(original: "true", fork: "true", tests: tests, silence: 30)
+                #expect(!both.failed)
+                #expect(both.gaps.isEmpty)
+                let fork = try await Self.check(original: "false", fork: "true", tests: tests, silence: 30)
+                #expect(fork.failed)
+                #expect(fork.gaps.map(\.kind) == ["run"])
+                #expect(fork.gaps.allSatisfy { $0.message.contains("beside each other") && $0.message.contains("first()") })
+            }
+
             #if os(Linux)
                 @Test
                 func `a spread of times alone runs again alone and must pass, and one beside another error or that never passes is a gap`() async throws {
@@ -112,6 +140,41 @@
 
                 """
 
+            static let endless = """
+                import Testing
+
+                @Test func endless() async throws { try await Task.sleep(nanoseconds: 100_000_000_000_000) }
+
+                """
+
+            static let stuck = """
+                import Foundation
+                import XCTest
+
+                final class X: XCTestCase {
+                    func testStuck() { while true { sleep(100) } }
+                }
+
+                """
+
+            static let meeting = """
+                import Testing
+                import M
+
+                nonisolated(unsafe) var present = 0
+
+                func meet() async throws {
+                    present += 1
+                    try await Task.sleep(nanoseconds: 3_000_000_000)
+                    if M.shared, present > 1 { try await Task.sleep(nanoseconds: 100_000_000_000_000) }
+                    present -= 1
+                }
+
+                @Test func first() async throws { try await meet() }
+                @Test func second() async throws { try await meet() }
+
+                """
+
             static let racing = """
                 import Testing
                 import M
@@ -141,8 +204,13 @@
                 original: Swift.String,
                 fork: Swift.String,
                 tests: [Swift.String: Swift.String],
-                replaced: [Swift.String: Swift.String]? = nil
-            ) async throws -> (failed: Swift.Bool, gaps: [(kind: Swift.String, file: Swift.String, symbol: Swift.String)], isWhole: Swift.Bool) {
+                replaced: [Swift.String: Swift.String]? = nil,
+                silence: Swift.Int = 600
+            ) async throws -> (
+                failed: Swift.Bool,
+                gaps: [(kind: Swift.String, file: Swift.String, symbol: Swift.String, message: Swift.String)],
+                isWhole: Swift.Bool
+            ) {
                 let anchor = try File.Path.Temporary.deterministic(prefix: "rule-fork-oracle-check", key: "", suffix: "")
                 let root = File.Directory(try File.Path.Temporary.sibling(of: anchor, prefix: "rule-fork-oracle-check-"))
                 defer { try? root.delete.recursive() }
@@ -167,13 +235,14 @@
                 let oracle = Rule.Application.Fork.Oracle(
                     work: "\(root.path)/work",
                     inventory: inventory,
-                    comparison: "\(root.path)/comparison.json"
+                    comparison: "\(root.path)/comparison.json",
+                    silence: silence
                 )
                 let checked = try await oracle.check(checkout)
                 let gaps = try checked.lines.split(separator: "\n").map { try JSON.parse(Swift.String($0)) }
                 return (
                     checked.failed,
-                    gaps.map { (Swift.String($0["kind"]), Swift.String($0["file"]), Swift.String($0["symbol"])) },
+                    gaps.map { (Swift.String($0["kind"]), Swift.String($0["file"]), Swift.String($0["symbol"]), Swift.String($0["message"])) },
                     ours.allSatisfy { Rule.CI.Command.text(atPath: "\(checkout)/Tests/\($0.key)") == $0.value }
                 )
             }

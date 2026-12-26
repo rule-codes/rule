@@ -15,6 +15,7 @@
             let folders: Swift.Set<Swift.String>
             let directory: Swift.String
             let logs: Swift.String
+            let silence: Swift.Int
             var isLaid: Swift.Bool = false
             var pins: Rule.Application.Fork.Pins = .absent
             var isStopped: Swift.Bool = false
@@ -94,7 +95,8 @@
                 let tested = try await Oracle.Tested(
                     in: File.Directory(try Rule.Application.Compose.path(directory)),
                     report: "\(logs)/original-1.xml",
-                    logs: "\(logs)/original-"
+                    logs: "\(logs)/original-",
+                    silence: silence
                 )
                 wholes = [tested.whole]
                 return Swift.Set(tested.failures.map { "\($0.suite).\($0.name)" })
@@ -111,7 +113,8 @@
                 let whole = try await Oracle.Whole(
                     in: File.Directory(try Rule.Application.Compose.path(directory)),
                     report: "\(logs)/original-\(number).xml",
-                    log: "\(logs)/original-\(number).log"
+                    log: "\(logs)/original-\(number).log",
+                    silence: silence
                 )
                 wholes.append(whole)
                 return whole
@@ -119,6 +122,14 @@
                 stop(error)
                 return nil
             }
+        }
+
+        mutating func hangs() async -> Swift.Bool {
+            for number in 1...Rule::Rule.Fork.Oracle.Load.most {
+                guard let whole = await whole(number) else { return false }
+                if !whole.hung.isEmpty { return true }
+            }
+            return false
         }
 
         private mutating func stop(_ error: Rule::Rule.Error) {

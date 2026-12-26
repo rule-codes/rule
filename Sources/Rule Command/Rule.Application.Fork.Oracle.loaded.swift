@@ -9,7 +9,8 @@
             _ run: Tested,
             in package: Swift.String,
             against untouched: inout Untouched,
-            logs: Swift.String
+            logs: Swift.String,
+            silence: Swift.Int
         ) async throws(Rule::Rule.Error) -> Rule::Rule.Fork.Oracle.Listing {
             let measured = Swift.Set(run.measured.tests)
             for test in run.alone.tests where measured.contains(test) {
@@ -26,7 +27,12 @@
             var texts: [Swift.String] = []
             while !ours.isOver {
                 let name = "\(logs)/again-\(ours.runs + 1)"
-                let whole = try await Whole(in: File.Directory(try Rule.Application.Compose.path(package)), report: "\(name).xml", log: "\(name).log")
+                let whole = try await Whole(
+                    in: File.Directory(try Rule.Application.Compose.path(package)),
+                    report: "\(name).xml",
+                    log: "\(name).log",
+                    silence: silence
+                )
                 ours.take(reports: whole.reports, spread: whole.spread, isLossFailure: true)
                 texts.append(whole.text)
             }

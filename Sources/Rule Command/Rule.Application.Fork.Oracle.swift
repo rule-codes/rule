@@ -25,6 +25,7 @@
             package var output: Swift.String = ""
             package var inventory: Swift.String = ""
             package var comparison: Swift.String = ""
+            package var silence: Swift.Int = 600
         }
     }
 
@@ -62,6 +63,10 @@
                     from census the tests that failed in the untouched original on this platform, at the baseline census states for the version the fork matches; a test on that \
                     list is named in the output and is no gap. Where census has no such list, or one cut short by a crash or a compiler's error, it runs the upstream's tests at its tag \
                     the same way, in a fresh clone, whose manifest gets the fork's test targets where the upstream's declares none, with the fork's file in the place of one that does not compile there; a test that fails there too is no gap. \
+                    A run is ended when it has written no output and no test event for --silence seconds, or has taken an hour. The output \
+                    then says that the time limit ended it and names the tests that had started and not ended. A hang of the Swift \
+                    Testing half makes that half run once more one test at a time; it is no gap only when every test then runs and \
+                    passes and the original's half hangs beside each other too. \
                     Where the original does not build with the versions its Package.resolved pins, it is laid and built once more without that file, \
                     and the output says so with the first error. A gap is a test target of the upstream that the \
                     fork's manifest does not declare, a compiler's error in a test file, a test case that fails, or a run that does \
@@ -100,6 +105,12 @@
                     name: .long(.literal("output")),
                     placeholder: "file",
                     help: .init(abstract: "The file the gaps are written to, as JSON Lines.")
+                )
+                Command::Command.Option(
+                    \.silence,
+                    name: .long(.literal("silence")),
+                    placeholder: "seconds",
+                    help: .init(abstract: "End a test run that writes no output and no test event for this many seconds (default: 600).")
                 )
                 Command::Command.Option(
                     \.inventory,
@@ -178,7 +189,8 @@
                 targets: laid.theirs,
                 folders: laid.folders,
                 directory: "\(work)/original",
-                logs: logs
+                logs: logs,
+                silence: silence
             )
             let compiles = await Rule.Application.Fork.compiles(repository, matching: matches, comparison: comparison)
             let uncompiled = compiles ? nil : try await untouched.uncompiled()
@@ -213,12 +225,12 @@
             }
             gaps += compiled.gaps
             let aside = compiled.aside
-            let run = try await Tested(in: built, report: report, logs: "\(logs)/")
+            let run = try await Tested(in: built, report: report, logs: "\(logs)/", silence: silence)
             for failure in run.unpassed { Self.say(failure, in: run.texts) }
             let original = run.failures.isEmpty || uncompiled != nil ? nil : await original(of: repository, matching: matches)
             var failing = original?.failing ?? []
             if !run.failures.isEmpty, original == nil, uncompiled == nil { failing = await untouched.failing() }
-            let unsteady = try await Self.loaded(run, in: package, against: &untouched, logs: logs)
+            let unsteady = try await Self.loaded(run, in: package, against: &untouched, logs: logs, silence: silence)
             let alone = Rule::Rule.Fork.Oracle.Listing(tests: run.alone.tests.filter { !unsteady.tests.contains($0) })
             let failures = alone.unfailed(run.unpassed).map { Rule::Rule.Fork.Oracle.explained($0, in: run.texts) }
             let split = Rule::Rule.Fork.Oracle.gaps(failures: failures, failing: failing)
@@ -231,7 +243,20 @@
             for test in run.apart.ended { print("ends the process of the tests, so it ran apart: \(test.suite).\(test.name)") }
             var ended = false
             if case .exited(let code) = run.whole.status { ended = Rule::Rule.Composition.Log.passed(exit: code, run.whole.text) }
-            if failures.isEmpty, run.gaps.isEmpty, run.alone.tests.isEmpty, !ended {
+            if !run.whole.hung.isEmpty, run.whole.hang == nil {
+                let hung = run.whole.hung.joined(separator: ", ")
+                print("the Swift Testing half ran one test at a time, because with its tests beside each other these hung: \(hung)")
+                var isShared = false
+                if uncompiled == nil { isShared = await untouched.hangs() }
+                if isShared {
+                    print("the original's Swift Testing tests hang beside each other too, so it is no gap of the fork")
+                } else {
+                    gaps.append(.init(kind: .run, message: "these tests hang beside each other, where the original's do not: \(hung)"))
+                }
+            }
+            if let hang = run.whole.hang {
+                gaps.append(.init(kind: .run, message: hang.message))
+            } else if failures.isEmpty, run.gaps.isEmpty, run.alone.tests.isEmpty, !ended {
                 let line = Rule::Rule.Composition.Log.failure(in: run.whole.text) ?? "swift test ended \(run.whole.status) and reported no failed test"
                 gaps.append(.init(kind: .run, message: line))
             }
