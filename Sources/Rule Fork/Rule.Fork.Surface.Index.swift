@@ -11,6 +11,8 @@
             var related: Swift.Set<Compiler.Symbol.Relationship> = []
             var fallbacks: [Swift.String: Swift.String] = [:]
             var parents: [Swift.String: Swift.String] = [:]
+            var protocols: [Swift.String: Swift.String] = [:]
+            var supertypes: [Swift.String: [Swift.String]] = [:]
             var passing: Swift.Set<Swift.String> = []
 
             init(_ graphs: [Compiler.Symbol.Graph]) {
@@ -24,6 +26,10 @@
                     for relationship in graph.relationships where !relationship.source.contains("::SYNTHESIZED::") {
                         if !relationship.fallback.isEmpty { fallbacks[relationship.target] = relationship.fallback }
                         if relationship.kind == "memberOf" { parents[relationship.source] = relationship.target }
+                        if relationship.kind == "requirementOf" { protocols[relationship.source] = relationship.target }
+                        if relationship.kind == "conformsTo" || relationship.kind == "extensionTo" {
+                            supertypes[relationship.source, default: []].append(relationship.target)
+                        }
                         let plain = Compiler.Symbol.Relationship(
                             kind: relationship.kind,
                             source: relationship.source,
@@ -149,9 +155,19 @@
         }
 
         func isIsolatedToItsActor(_ symbol: Compiler.Symbol) -> Swift.Bool {
-            guard let parent = parents[symbol.identifier], let type = symbols[parent]?.symbol else { return false }
-            guard type.declaration.split(separator: " ").contains("actor") else { return false }
+            guard let parent = parents[symbol.identifier] ?? protocols[symbol.identifier], isActor(parent) else { return false }
             return !symbol.declaration.split(whereSeparator: { !$0.isLetter }).contains { $0 == "nonisolated" || $0 == "static" }
+        }
+
+        func isActor(_ identifier: Swift.String) -> Swift.Bool {
+            var pending = [identifier]
+            var seen: Swift.Set<Swift.String> = []
+            while let type = pending.popLast() {
+                guard seen.insert(type).inserted else { continue }
+                if type == "s:ScA" || symbols[type]?.symbol.declaration.split(separator: " ").contains("actor") == true { return true }
+                pending += supertypes[type] ?? []
+            }
+            return false
         }
 
         func name(_ identifier: Swift.String) -> Swift.String {

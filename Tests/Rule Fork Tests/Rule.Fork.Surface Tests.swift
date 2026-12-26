@@ -193,6 +193,34 @@
             #expect(gaps("actor", "static func sleep() async") == ["the declaration differs"])
         }
 
+        @Test func `an async member of a protocol that refines Actor runs on it under either default`() {
+            func type(_ identifier: Swift.String, _ kind: Swift.String, _ declaration: Swift.String) -> Symbol {
+                Symbol(identifier: identifier, kind: kind, components: [identifier], declaration: declaration, signature: declaration)
+            }
+            func gaps(_ relation: Swift.String, of parent: Symbol, _ supertypes: [(Swift.String, Swift.String)], _ declaration: Swift.String = "func sleep() async") -> [Swift.String] {
+                let sleep = Self.function(declaration)
+                var relationships = [Symbol.Relationship(kind: relation, source: sleep.identifier, target: parent.identifier)]
+                relationships += supertypes.map { Symbol.Relationship(kind: "conformsTo", source: $0.0, target: $0.1) }
+                if parent.kind == "extension" {
+                    relationships.append(Symbol.Relationship(kind: "extensionTo", source: parent.identifier, target: "s:6Engine"))
+                }
+                let graphs = [Self.graph([parent, sleep], relationships)]
+                return Surface.gaps(upstream: graphs, fork: graphs, sides: Self.mixed).map(\.message)
+            }
+            let engine = type("s:6Engine", "protocol", "protocol Engine : Actor")
+            let refining = type("s:3Sub", "protocol", "protocol Sub : Engine")
+            let plain = type("s:5Plain", "protocol", "protocol Plain")
+            let block = type("s:e:6Engine", "extension", "extension Engine")
+            let actor = [("s:6Engine", "s:ScA")]
+            #expect(gaps("requirementOf", of: engine, actor).isEmpty)
+            #expect(gaps("memberOf", of: engine, actor).isEmpty)
+            #expect(gaps("memberOf", of: block, actor).isEmpty)
+            #expect(gaps("requirementOf", of: refining, [("s:3Sub", "s:6Engine")] + actor).isEmpty)
+            #expect(gaps("requirementOf", of: plain, actor) == ["the declaration differs"])
+            #expect(gaps("requirementOf", of: engine, actor, "nonisolated func sleep() async") == ["the declaration differs"])
+            #expect(gaps("memberOf", of: engine, actor, "static func sleep() async") == ["the declaration differs"])
+        }
+
         @Test func `a function that takes or returns an async function is not async itself`() {
             for declaration in [
                 "func use(_ body: @Sendable (Int) async throws -> Int) throws",
