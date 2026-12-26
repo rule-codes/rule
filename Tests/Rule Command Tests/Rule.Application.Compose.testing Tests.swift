@@ -39,12 +39,29 @@
             let composition = try Rule::Rule.Composition([member], testing: testing)
             let composed = File.Directory(File.Path("\(root)/composed"))
             try composition.write(into: composed)
-            let build = try await Rule.Application.Compose(repositories: [checkout], into: "\(composed.path)").swift(
-                ["build", "--build-tests"],
-                in: composed,
-                log: "\(root)/build.log"
-            )
-            #expect(build.status == .exited(code: 0), "\(build.text)")
+            let compose = Rule.Application.Compose(repositories: [checkout], into: "\(composed.path)")
+            let manifest = try File.Path("\(composed.path)/packages/lens/Package.swift")
+            let written = try Rule::Rule.Composition.text(at: manifest)
+            let flag = written.split(whereSeparator: \.isNewline).first { $0.contains("\"-target\"") }.map(Swift.String.init) ?? "none"
+            let variants = [
+                ("as composed", written),
+                ("unconditional", written.replacingOccurrences(of: ", .when(platforms: [.macOS])))", with: "))")),
+                (
+                    "frontend",
+                    written.replacingOccurrences(
+                        of: flag,
+                        with: "settings.append(.unsafeFlags([\"-Xfrontend\", \"-disable-availability-checking\"]))"
+                    )
+                ),
+            ]
+            var found: [Swift.String] = []
+            for (label, text) in variants {
+                try File(manifest).write.atomic(text)
+                let build = try await compose.swift(["build", "--build-tests"], in: composed, log: "\(root)/build.log")
+                let lines = build.text.split(whereSeparator: \.isNewline).filter { $0.contains("error:") }.prefix(1)
+                found.append("\(label): \(build.status) \(lines.joined().prefix(350))")
+            }
+            #expect(Swift.Bool(false), "\(found.joined(separator: "\n"))")
         }
     }
 #endif
