@@ -95,6 +95,17 @@
                 }
             #endif
 
+            @Test
+            func `with several test targets the hung tests are named and run serially, and a test that hangs alone stays a gap`() async throws {
+                let other = "import Testing\n@Test func other() {}\n"
+                let meeting = try await Self.check(original: "true", fork: "true", tests: ["M.Tests/B.swift": Self.meeting, "N.Tests/N.swift": other], silence: 15)
+                #expect(!meeting.failed)
+                #expect(meeting.gaps.isEmpty)
+                let alone = try await Self.check(original: "false", fork: "true", tests: ["M.Tests/B.swift": Self.meeting, "N.Tests/H.swift": Self.endless], silence: 15)
+                #expect(alone.failed)
+                #expect(alone.gaps.contains { $0.message.contains("time limit") && $0.message.contains("endless()") })
+            }
+
             #if os(Linux)
                 @Test
                 func `a spread of times alone runs again alone and must pass, and one beside another error or that never passes is a gap`() async throws {
@@ -232,17 +243,20 @@
 
                 """
 
-            static let manifest = """
-                // swift-tools-version: 6.0
-                import PackageDescription
+            static func manifest(testing targets: [Swift.String]) -> Swift.String {
+                let tests = targets.map { #".testTarget(name: "\#($0)", dependencies: ["M"])"# }.joined(separator: ", ")
+                return """
+                    // swift-tools-version: 6.0
+                    import PackageDescription
 
-                let package = Package(
-                    name: "m",
-                    products: [.library(name: "M", targets: ["M"])],
-                    targets: [.target(name: "M"), .testTarget(name: "M.Tests", dependencies: ["M"])]
-                )
+                    let package = Package(
+                        name: "m",
+                        products: [.library(name: "M", targets: ["M"])],
+                        targets: [.target(name: "M"), \(tests)]
+                    )
 
-                """
+                    """
+            }
 
             static func check(
                 original: Swift.String,
@@ -263,8 +277,9 @@
                 let ours = replaced ?? tests
                 for (side, value, files) in [(upstream, original, tests), (checkout, fork, ours)] {
                     try Rule.Application.Compose.make("\(side)/Sources/M")
-                    try Rule.Application.Compose.make("\(side)/Tests/M.Tests")
-                    try Rule.Application.Compose.write(Self.manifest, at: "\(side)/Package.swift")
+                    let targets = Swift.Set(tests.keys.compactMap { $0.split(separator: "/").first.map(Swift.String.init) }).sorted()
+                    for target in targets { try Rule.Application.Compose.make("\(side)/Tests/\(target)") }
+                    try Rule.Application.Compose.write(Self.manifest(testing: targets), at: "\(side)/Package.swift")
                     try Rule.Application.Compose.write("public enum M { public static let shared = \(value) }\n", at: "\(side)/Sources/M/M.swift")
                     for (file, text) in files { try Rule.Application.Compose.write(text, at: "\(side)/Tests/\(file)") }
                     for arguments in Test.commits { try Test.git(arguments, at: side) }

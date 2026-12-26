@@ -938,15 +938,26 @@
                 awk -v root="$p" '{ up[$1] = $2 }
                   END { for (q in up) { a = up[q]; for (n = 0; n < 64 && a > 1; n++) { if (a == root) { print q; break }; a = up[a] } } }'
             }
-            record() {
+            commands() {
               for q in $d; do
-                if [ -r "/proc/$q/cmdline" ]; then tr '\\0' ' ' < "/proc/$q/cmdline"; else ps -o command= -p "$q"; fi
+                if [ -r "/proc/$q/cmdline" ]; then tr '\\0' ' ' < "/proc/$q/cmdline"; else ps -ww -o command= -p "$q"; fi
                 echo
-              done > "$0.running" 2>/dev/null
+              done 2>/dev/null
+            }
+            streams() {
+              commands | sed -n 's|.* --event-stream-output-path \\(.*/swiftpm-test-output-[^/]*\\)/event-stream-.*|\\1|p' | sort -u
+            }
+            record() {
+              commands > "$0.running"
+              [ -n "$w" ] && [ ! -s "$w" ] || return 0
+              f=$(streams); [ -n "$f" ] || return 0
+              printf '%s\\n' "$f" | while IFS= read -r g; do
+                for e in "$g"/event-stream-*.jsonl; do cat "$e"; echo; done
+              done > "$w" 2>/dev/null
             }
             stop() { kill -"$1" -"$p" 2>/dev/null; for q in $d; do kill -"$1" "$q" 2>/dev/null; done; }
             trap 'd=$(below); stop KILL; exit 143' TERM INT HUP
-            seen=$(ls -lR "$0" ${w:+"$w"} 2>/dev/null | cksum); quiet=0; all=0; tick=0
+            seen=$(ls -lR "$0" ${w:+"$w"} 2>/dev/null | cksum); told=; quiet=0; all=0; tick=0
             while kill -0 "$p" 2>/dev/null; do
               sleep 1; all=$((all + 1)); tick=$((tick + 1))
               if [ "$t" -gt 0 ] && [ "$all" -ge "$t" ]; then
@@ -956,7 +967,13 @@
               [ "$tick" -lt 2 ] && continue
               tick=0
               now=$(ls -lR "$0" ${w:+"$w"} 2>/dev/null | cksum)
-              if [ "$now" = "$seen" ]; then quiet=$((quiet + 2)); else seen=$now; quiet=0; fi
+              if [ "$now" != "$seen" ]; then seen=$now; quiet=0; else
+                more=
+                if [ -n "$w" ]; then
+                  d=$(below); more=$(streams | while IFS= read -r g; do ls -l "$g"; done 2>/dev/null | cksum)
+                fi
+                if [ "$more" = "$told" ]; then quiet=$((quiet + 2)); else told=$more; quiet=0; fi
+              fi
               if [ "$quiet" -ge "$s" ]; then
                 printf '\\n%s%s s\\n' "rule: no output for " "$quiet" >> "$0"
                 d=$(below); record; stop TERM; sleep 5; stop KILL

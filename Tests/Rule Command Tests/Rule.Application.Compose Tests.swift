@@ -4,6 +4,7 @@
     import Git_Client
     import Package_Manager
     import Package_Manager_Model
+    import Process
     import Rule
     import Rule_Composition
     import Testing
@@ -308,5 +309,28 @@
             let none = alone.part(beside: [manifest], among: [Self.fork("swift-log")])
             #expect(!none)
         }
+
+        #if !os(Windows)
+            @Test(.timeLimit(.minutes(1)), arguments: [true, false])
+            func `the event files of each test process keep a quiet run going, and are gathered when it is ended`(goesOn: Swift.Bool) async throws {
+                let folder = "/tmp/rule-watchdog-\(Swift.Int.random(in: 0..<1_000_000_000))"
+                defer { Rule.Application.Sweep.remove(folder) }
+                let streams = "\(folder)/swiftpm-test-output-.a"
+                try Rule.Application.Compose.make(streams)
+                let writes = #"echo one >> "$2"; "#
+                let body = goesOn ? "for i in 1 2 3 4 5 6 7 8; do \(writes)sleep 1; done" : "\(writes)sleep 100"
+                let run = try await Rule.Application.Compose().run(
+                    ["/bin/sh", "-c", #"/bin/sh -c "$0" sh --event-stream-output-path "$1"; true"#, body, "\(streams)/event-stream-0-A.jsonl"],
+                    shown: "a test process that writes events",
+                    in: File.Directory(try Rule.Application.Compose.path(folder)),
+                    log: "\(folder)/log",
+                    silence: .seconds(4),
+                    watching: "\(folder)/log.events"
+                )
+                #expect((run.status == .exited(code: 0)) == goesOn)
+                #expect(run.text.contains(Rule.Application.Compose.silent) != goesOn)
+                #expect((Rule.CI.Command.text(atPath: "\(folder)/log.events")?.contains("one") ?? false) != goesOn)
+            }
+        #endif
     }
 #endif

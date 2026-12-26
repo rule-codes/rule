@@ -127,7 +127,7 @@
         mutating func hangs() async -> Swift.Bool {
             for number in 1...Rule::Rule.Fork.Oracle.Load.most {
                 guard let whole = await whole(number) else { return false }
-                if !whole.hung.isEmpty { return true }
+                if whole.hung != nil { return true }
             }
             return false
         }
