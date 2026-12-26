@@ -6,12 +6,14 @@
     import File_System
     import Git
     import JSON
+    import Package_Manager_Model
     import Process
     import Process_Current
     import Product_Macro
     package import Rule
     import Rule_Composition
     import Rule_Fork
+    import Version
 
     extension Rule.Application.Fork {
         // UNFROZEN: the command will gain options.
@@ -55,7 +57,10 @@
                     declaration the fork lacks, declares otherwise or without a relationship is a gap of its own \
                     kind (spi), named with its SPI group, read from the `@_spi` attribute in the source; SPI is API \
                     that the upstream's other packages use. The version that introduces a symbol, `@diagnose` and \
-                    an attribute the graph does not print are not compared. Where the original \
+                    an attribute the graph does not print are not compared. On macOS the original is compared as it is at the minimum \
+                    version of macOS the fork declares: a declaration that it obsoletes at or below that version, which \
+                    the compiler refuses there in the original too, is not missing when the fork's graph lacks it. One line \
+                    names each such declaration, with their count, to check the fork's README against. Where the original \
                     does not build with the versions its Package.resolved pins, that file is removed from the clone, the \
                     build is tried once more, and the output says so with the first error. The gaps are \
                     written as JSON Lines to --output (default: surface.jsonl in the first fork's work directory), \
@@ -189,7 +194,10 @@
             let ours = try await graphs(of: package, named: "fork", side: sides.fork, logs: logs)
             sides.upstream.groups = Rule::Rule.Fork.Surface.groups(of: theirs, text: Self.text)
             sides.fork.groups = Rule::Rule.Fork.Surface.groups(of: ours, text: Self.text)
-            let gaps = Rule::Rule.Fork.Surface.gaps(upstream: theirs, fork: ours, sides: sides)
+            let version = try await Rule.Application.Compose.blocking { () throws(Rule::Rule.Error) in try Self.minimum(of: package) }
+            let offered = version.map { Rule::Rule.Fork.Surface.Offered(of: theirs, beside: ours, at: $0) }
+            if let line = offered?.line { print("rule codes fork surface: \(subject.repository): \(line)") }
+            let gaps = Rule::Rule.Fork.Surface.gaps(upstream: offered?.graphs ?? theirs, fork: ours, sides: sides)
             var counts: [Rule::Rule.Fork.Surface.Gap.Kind: Swift.Int] = [:]
             for gap in gaps { counts[gap.kind, default: 0] += 1 }
             let symbols = Swift.Set(theirs.flatMap { $0.symbols.filter { !$0.isSynthesized }.map(\.identifier) }).count
@@ -234,6 +242,12 @@
                 concise: Rule::Rule.Fork.Surface.Side.concise(manifest: manifest),
                 roots: roots
             )
+        }
+
+        static func minimum(of package: Swift.String) throws(Rule::Rule.Error) -> Version::Version.Tools? {
+            guard Rule.Application.Compose.platformName == "macos" else { return nil }
+            let member = try Rule::Rule.Composition.Member(checkout: File.Directory(try Rule.Application.Compose.path(package)))
+            return member.manifest.platforms?.first { $0.platform == .macOS }?.version
         }
 
         static func text(_ path: Swift.String) -> Swift.String? {
