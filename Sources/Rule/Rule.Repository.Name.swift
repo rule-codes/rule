@@ -23,9 +23,9 @@ extension Rule.Repository.Name {
         "swift", "c", "cpp", "objc", "js", "javascript", "typescript", "python", "rust", "go", "kotlin", "java",
     ]
 
-    public static let publications: Swift.Set<Swift.String> = ["meta-threads"]
+    public static let publications: Swift.Set<Swift.String> = ["meta-threads", "amazon-cloudwatch-logs", "google-sheets"]
 
-    private static let singulars: Swift.Set<Swift.String> = ["windows", "dns", "dtls", "tls"]
+    private static let singulars: Swift.Set<Swift.String> = ["windows", "dns", "dtls", "tls", "sts", "sqs", "kms", "ses"]
 
     private static func words(_ name: Swift.String) -> [Swift.String] {
         name.lowercased().split(separator: "-").map(Swift.String.init)
@@ -59,7 +59,7 @@ extension Rule.Repository.Name {
     public static func plural(_ name: Swift.String) -> Swift.String? {
         let words = words(name)
         guard let last = words.last, last.count > 2, last.hasSuffix("s"), !singulars.contains(last),
-            !(last == "extensions" && words.count > 1), namespace(name) == nil,
+            !(last == "extensions" && words.count > 1), namespace(name) == nil, !publications.contains(name.lowercased()),
             !["ss", "us", "is", "ics", "ys", "ous"].contains(where: { last.hasSuffix($0) })
         else { return nil }
         return last

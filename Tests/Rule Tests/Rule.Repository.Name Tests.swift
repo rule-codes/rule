@@ -13,6 +13,15 @@ import Testing
         #expect(["tls", "windows", "acoustics-analysis", "socket"].allSatisfy { Rule.Repository.Name.plural($0) == nil })
     }
 
+    @Test func `a service's initials and a publication's own plural name are no plural`() {
+        #expect(
+            ["amazon-sts", "amazon-sqs", "amazon-kms", "amazon-ses", "amazon-cloudwatch-logs", "google-sheets"].allSatisfy {
+                Rule.Repository.Name.plural($0) == nil
+            }
+        )
+        #expect(Rule.Repository.Name.plural("amazon-sockets") == "sockets")
+    }
+
     @Test func `a programming language in a name is found`() {
         #expect(Rule.Repository.Name.language("swift-socket") == "swift")
         #expect(Rule.Repository.Name.language("socket") == nil)
