@@ -1,11 +1,8 @@
-#if Command
+#if Manifest
     internal import Git
     internal import Path
-    internal import Lint
-    internal import Lint_Place
-    internal import Lint_Rule_Scope
+    internal import SwiftParser
     internal import SwiftSyntax
-    internal import Lint_Rule_Package
 
     private let manifestGraphTargetFactories: [Swift::String: Manifest.Graph.Kind] = [
         "target": .regular,
@@ -108,7 +105,7 @@
             }
             let path = node.arguments.first(where: { $0.label?.text == "path" })
                 .flatMap { $0.expression.as(StringLiteralExprSyntax.self) }
-                .flatMap(\.content).flatMap { Path::Path(checking: $0) }
+                .flatMap(\.representedLiteralValue).flatMap { Path::Path(checking: $0) }
             graph.targets.append(
                 .init(
                     name: name,
@@ -133,7 +130,7 @@
             graph.dependencies.append(
                 .init(
                     identity: last.lowercased(),
-                    owner: address.label?.text == "url" ? Git.Remote.Location(rawValue: text).flatMap(manifestForeignPackageOwner) : nil,
+                    location: address.label?.text == "url" ? Git.Remote.Location(rawValue: text) : nil,
                     name: node.arguments.first { $0.label?.text == "name" }.flatMap { quietlyResolved($0.expression) }?
                         .lowercased(),
                     path: address.label?.text == "path" ? Path::Path(checking: text) : nil,
@@ -149,10 +146,10 @@
             var names: Swift::Set<Swift::String> = []
             for element in array.elements {
                 if let literal = element.expression.as(StringLiteralExprSyntax.self) {
-                    if let text = literal.content { names.insert(text) }
+                    if let text = literal.representedLiteralValue { names.insert(text) }
                 } else if let call = element.expression.as(FunctionCallExprSyntax.self), calleeName(call) == "trait",
                     let name = call.arguments.first(where: { $0.label?.text == "name" })?.expression
-                        .as(StringLiteralExprSyntax.self).flatMap(\.content)
+                        .as(StringLiteralExprSyntax.self).flatMap(\.representedLiteralValue)
                 {
                     names.insert(name)
                 }
@@ -167,7 +164,7 @@
         private func edges(_ expression: ExprSyntax, visited: Swift::Set<Swift::String>) -> [Manifest.Graph.Edge] {
             let position = expression.positionAfterSkippingLeadingTrivia
             if let literal = expression.as(StringLiteralExprSyntax.self) {
-                guard let text = literal.content else {
+                guard let text = literal.representedLiteralValue else {
                     unhandledSourceShape =
                         unhandledSourceShape ?? "interpolated target dependency '\(expression.trimmedDescription)'"
                     return []
@@ -224,7 +221,7 @@
     extension ManifestGraphVisitor {
 
         func read(_ tree: some SyntaxProtocol) {
-            for node in Lint.Syntax.collect(FunctionCallExprSyntax.self, in: tree) {
+            for node in Manifest.Calls.all(in: tree) {
                 read(node)
             }
         }

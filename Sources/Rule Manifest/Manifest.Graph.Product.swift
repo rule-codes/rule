@@ -1,4 +1,4 @@
-#if Command
+#if Manifest
     package import SwiftSyntax
 
     extension Manifest.Graph {

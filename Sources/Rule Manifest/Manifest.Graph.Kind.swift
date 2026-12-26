@@ -1,4 +1,4 @@
-#if Command
+#if Manifest
     extension Manifest.Graph {
         package enum Kind: Sendable, Equatable {
             case regular

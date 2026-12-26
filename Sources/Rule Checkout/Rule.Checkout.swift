@@ -8,13 +8,21 @@ extension Rule {
         public let dependencies: [Swift.String]
         public let targets: [Swift.String]
         public let kinds: [Rule.Source.Kind]
+        public let leaf: Leaf?
+        public let inferred: Swift.Bool
+        public let store: Swift.Bool
+        public let facts: [Target]
 
         public init(
             repository: Rule.Repository.Slug,
             folder: Git.Path? = nil,
             dependencies: some Swift.Sequence<Swift.String> = [],
             targets: some Swift.Sequence<Swift.String> = [],
-            kinds: some Swift.Sequence<Rule.Source.Kind> = []
+            kinds: some Swift.Sequence<Rule.Source.Kind> = [],
+            leaf: Leaf? = nil,
+            inferred: Swift.Bool = false,
+            store: Swift.Bool = false,
+            facts: some Swift.Sequence<Target> = []
         ) {
             self.repository = repository
             self.folder = folder
@@ -22,17 +30,34 @@ extension Rule {
             self.targets = Swift.Set(targets).sorted()
             let kinds = Swift.Set(kinds)
             self.kinds = Rule.Source.Kind.allCases.filter(kinds.contains)
+            self.leaf = leaf
+            self.inferred = inferred
+            self.store = store
+            self.facts = facts.sorted { $0.name < $1.name }
         }
     }
 }
 
 extension Rule.Checkout {
+    public var bare: Self {
+        Self(repository: repository, folder: folder, dependencies: dependencies, targets: targets, kinds: kinds)
+    }
+
     public var query: Swift.String {
         var fields: [(Key, Swift.String)] = [(.repository, repository.description)]
         if let folder { fields.append((.folder, folder.description)) }
         fields += dependencies.map { (.dependency, $0) }
         fields += targets.map { (.target, $0) }
         fields += kinds.map { (.kind, "\($0)") }
+        if let leaf { fields.append((.leaf, leaf.rawValue)) }
+        if inferred { fields.append((.inferred, "true")) }
+        if store { fields.append((.store, "true")) }
+        for target in facts {
+            fields.append((.read, target.name))
+            fields += target.own.map { (.own, "\(target.name)/\($0)") }
+            fields += target.reach.map { (.reach, "\(target.name)/\($0)") }
+            if let tested = target.tested { fields.append((.tested, "\(target.name)/\(tested)")) }
+        }
         return fields.map { "\($0.0)=\(Query.encoded($0.1))" }.joined(separator: "&")
     }
 
@@ -42,6 +67,10 @@ extension Rule.Checkout {
         var dependencies: [Swift.String] = []
         var targets: [Swift.String] = []
         var kinds: [Rule.Source.Kind] = []
+        var leaf: Leaf?
+        var inferred = false
+        var store = false
+        var facts = Facts()
         for field in query.split(separator: "&") {
             let pair = field.split(separator: "=", maxSplits: 1, omittingEmptySubsequences: false)
             let name = try Query.decoded(pair[0])
@@ -80,9 +109,45 @@ extension Rule.Checkout {
                     throw .configuration("the query's kind \(value) is no kind of file; it is one of \(names)")
                 }
                 kinds.append(kind)
+
+            case .leaf:
+                guard leaf == nil else { throw .configuration("the query names the leaf twice") }
+                guard let known = Leaf(rawValue: value) else {
+                    let names = Leaf.allCases.map(\.rawValue).joined(separator: ", ")
+                    throw .configuration("the query's leaf \(value) is no kind of leaf; it is one of \(names)")
+                }
+                leaf = known
+
+            case .inferred:
+                guard value == "true" else { throw .configuration("the query's inferred \(value) is not true") }
+                inferred = true
+
+            case .store:
+                guard value == "true" else { throw .configuration("the query's store \(value) is not true") }
+                store = true
+
+            case .read:
+                facts.read(value)
+
+            case .own, .reach, .tested:
+                let parts = value.split(separator: "/", maxSplits: 1, omittingEmptySubsequences: false).map(Swift.String.init)
+                guard parts.count == 2, !parts[0].isEmpty, !parts[1].isEmpty else {
+                    throw .configuration("the query's \(name) \(value) is not target/name")
+                }
+                facts.add(key, parts[1], to: parts[0])
             }
         }
         guard let repository else { throw .configuration("the query names no repository") }
-        self.init(repository: repository, folder: folder.flatMap(\.self), dependencies: dependencies, targets: targets, kinds: kinds)
+        self.init(
+            repository: repository,
+            folder: folder.flatMap(\.self),
+            dependencies: dependencies,
+            targets: targets,
+            kinds: kinds,
+            leaf: leaf,
+            inferred: inferred,
+            store: store,
+            facts: facts.targets
+        )
     }
 }

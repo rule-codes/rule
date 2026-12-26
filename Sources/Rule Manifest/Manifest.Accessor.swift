@@ -1,16 +1,14 @@
-#if Command
-    internal import Lint
-    internal import Lint_Place
-    internal import SwiftSyntax
-    internal import Lint_Rule_Package
+#if Manifest
+    internal import SwiftParser
+    package import SwiftSyntax
 
-    internal func manifestAccessorBodies(
+    package func manifestAccessorBodies(
         in file: SourceFileSyntax,
         extendedTypes: Swift::Set<Swift::String>,
         static requiredStatic: Swift::Bool
     ) -> [Swift::String: ExprSyntax] {
         var bodies: [Swift::String: ExprSyntax] = [:]
-        for statement in Lint.Syntax.Conditional.statements(file.statements) {
+        for statement in manifestStatements(file.statements) {
             guard let extensionDecl = statement.item.as(ExtensionDeclSyntax.self),
                 extendedTypes.contains(extensionDecl.extendedType.trimmedDescription)
             else { continue }
@@ -33,6 +31,13 @@
         return bodies
     }
 
+    private func manifestStatements(_ list: CodeBlockItemListSyntax) -> [CodeBlockItemSyntax] {
+        list.flatMap { item -> [CodeBlockItemSyntax] in
+            guard case .decl(let declaration) = item.item, let condition = declaration.as(IfConfigDeclSyntax.self) else { return [item] }
+            return condition.clauses.flatMap { $0.elements?.as(CodeBlockItemListSyntax.self).map(manifestStatements) ?? [] }
+        }
+    }
+
     private func manifestAccessorExpression(_ binding: PatternBindingSyntax) -> ExprSyntax? {
         if let initializer = binding.initializer?.value {
             return initializer
@@ -45,7 +50,7 @@
         return item.item.as(ExprSyntax.self)
     }
 
-    internal func manifestResolvedString(
+    package func manifestResolvedString(
         _ expression: ExprSyntax,
         staticAccessors: [Swift::String: ExprSyntax],
         instanceAccessors: [Swift::String: ExprSyntax],
@@ -54,7 +59,7 @@
         unhandledSourceShape: inout Swift::String?
     ) -> Swift::String? {
         if let literal = expression.as(StringLiteralExprSyntax.self) {
-            return literal.content
+            return literal.representedLiteralValue
         }
 
         if let reference = expression.as(DeclReferenceExprSyntax.self),

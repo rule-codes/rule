@@ -80,13 +80,20 @@
                 #expect(Rule.Application.Context.line(of: place) == "Context of rule-codes/kit, the package at the top of the checkout.")
                 #expect(work.line == "Work, as stated: target Kit; kind source, test.")
                 #expect(
-                    Rule.Application.Context.checkout(of: place, work: work, graph: Rule.Application.Context.graph(of: place))
+                    Rule.Application.Context.checkout(of: place, work: work)
                         == Rule.Checkout(
                             repository: .init(owner: "rule-codes", name: "kit"),
                             dependencies: ["json", "sql"],
                             targets: ["Kit"],
-                            kinds: [.source, .test]
+                            kinds: [.source, .test],
+                            leaf: .root,
+                            store: true,
+                            facts: [.init(name: "Kit")]
                         )
+                )
+                #expect(
+                    Rule.Application.Context.stated(by: Rule.Application.Context.checkout(of: place, work: work))
+                        == ["The manifest says: leaf root; the package has a store.", "Target Kit: own packages none; reach none."]
                 )
                 #expect(throws: Rule.Error.self) { try Self.work(in: fixture, kinds: ["readme"]) }
             }
@@ -97,7 +104,7 @@
                 let (place, work) = try Self.work(at: "Leaf/Sources/Leaf", in: fixture)
                 #expect(place.folder == "Leaf")
                 #expect(place.packages == [".", "Leaf"])
-                let checkout = Rule.Application.Context.checkout(of: place, work: work, graph: Rule.Application.Context.graph(of: place))
+                let checkout = Rule.Application.Context.checkout(of: place, work: work)
                 #expect(checkout.dependencies == ["html"])
                 #expect(checkout.folder?.description == "Leaf")
                 #expect(try Self.work(at: "Sources/Kit", in: fixture).place.folder?.isEmpty == true)
@@ -109,7 +116,7 @@
                 try Fixture.run(["remote", "set-url", "origin", "https://github.com/rule-works/guestbook.git"], at: fixture.checkout)
                 func query(_ path: Swift.String) throws -> Swift.String {
                     let (place, work) = try Self.work(in: fixture, paths: [path])
-                    return Rule.Application.Context.checkout(of: place, work: work, graph: Rule.Application.Context.graph(of: place)).query
+                    return Rule.Application.Context.checkout(of: place, work: work).query
                 }
                 let nested = try query("guestbook-app/Sources/Guestbook App/Guestbook.Launch.swift")
                 #expect(nested.hasPrefix("repository=rule-works/guestbook&folder=guestbook-app&"))

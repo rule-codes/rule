@@ -1,0 +1,222 @@
+// swift-tools-version: 6.4
+
+import PackageDescription
+
+let package = Package(
+    name: "guestbook",
+    platforms: [
+        .macOS(.v27),
+        .iOS(.v27),
+        .tvOS(.v27),
+        .watchOS(.v27),
+        .visionOS(.v27),
+    ],
+    products: [
+        .library(name: "Guestbook", targets: ["Guestbook"]),
+        .library(name: "Guestbook Words", targets: ["Guestbook Words"]),
+        .library(name: "Guestbook SQL", targets: ["Guestbook SQL"]),
+        .library(name: "Guestbook Schema", targets: ["Guestbook Schema"]),
+        .library(name: "Guestbook Store", targets: ["Guestbook Store"]),
+        .library(name: "Guestbook API", targets: ["Guestbook API"]),
+        .library(name: "Guestbook MCP", targets: ["Guestbook MCP"]),
+        .library(name: "Guestbook Dependency", targets: ["Guestbook Dependency"]),
+        .library(name: "Guestbook Feature", targets: ["Guestbook Feature"]),
+        .library(name: "Guestbook Test Support", targets: ["Guestbook Test Support"]),
+    ],
+    dependencies: [
+        .package(url: "https://github.com/rule-codes/interface", branch: "main"),
+        .package(url: "https://github.com/rule-codes/json", branch: "main", traits: ["Macros"]),
+        .package(url: "https://github.com/rule-codes/http", branch: "main"),
+        .package(url: "https://github.com/rule-codes/http-router", branch: "main", traits: ["Either", "Interface", "JSON"]),
+        .package(url: "https://github.com/rule-codes/ietf-rfc-9110", branch: "main"),
+        .package(url: "https://github.com/rule-codes/model-context-protocol", branch: "main", traits: ["Interface"]),
+        .package(url: "https://github.com/rule-codes/sql", branch: "main", traits: ["Interface"]),
+        .package(url: "https://github.com/rule-codes/iso-9075-3", branch: "main", traits: ["Interface"]),
+        .package(url: "https://github.com/rule-codes/sqlite", branch: "main", traits: ["SQL"]),
+        .package(url: "https://github.com/rule-codes/dependency", branch: "main"),
+        .package(url: "https://github.com/rule-codes/environment", branch: "main", traits: ["Interface"]),
+        .package(url: "https://github.com/rule-codes/feature", branch: "main"),
+        .package(url: "https://github.com/rule-codes/file-system", branch: "main"),
+    ],
+    targets: [
+        .target(
+            name: "Guestbook",
+            dependencies: [
+                .product(name: "Interface", package: "interface"),
+                .product(name: "JSON", package: "json"),
+                .product(name: "JSON Macros", package: "json"),
+            ]
+        ),
+        .target(
+            name: "Guestbook Words",
+            dependencies: [
+                .target(name: "Guestbook")
+            ]
+        ),
+        .target(
+            name: "Guestbook SQL",
+            dependencies: [
+                .target(name: "Guestbook"),
+                .product(name: "SQL", package: "sql"),
+                .product(name: "SQL Macros", package: "sql"),
+            ]
+        ),
+        .target(
+            name: "Guestbook Schema",
+            dependencies: [
+                .product(name: "SQL", package: "sql"),
+                .product(name: "SQL Macros", package: "sql"),
+                .product(name: "SQL Migrations", package: "sql"),
+                .product(name: "ISO 9075-3", package: "iso-9075-3"),
+            ],
+            exclude: ["Migrations.lock"]
+        ),
+        .target(
+            name: "Guestbook Store",
+            dependencies: [
+                .target(name: "Guestbook"),
+                .target(name: "Guestbook SQL"),
+                .product(name: "SQL", package: "sql"),
+                .product(name: "SQL Interface", package: "sql"),
+                .product(name: "ISO 9075-3", package: "iso-9075-3"),
+            ]
+        ),
+        .target(
+            name: "Guestbook API",
+            dependencies: [
+                .target(name: "Guestbook"),
+                .product(name: "HTTP", package: "http"),
+                .product(name: "HTTP Router", package: "http-router"),
+                .product(name: "HTTP Router Interface", package: "http-router"),
+                .product(name: "HTTP Router JSON", package: "http-router"),
+                .product(name: "IETF RFC 9110", package: "ietf-rfc-9110"),
+            ]
+        ),
+        .target(
+            name: "Guestbook MCP",
+            dependencies: [
+                .target(name: "Guestbook"),
+                .product(name: "Model Context Protocol Server", package: "model-context-protocol"),
+                .product(name: "Model Context Protocol Interface", package: "model-context-protocol"),
+            ]
+        ),
+        .target(
+            name: "Guestbook Dependency",
+            dependencies: [
+                .target(name: "Guestbook"),
+                .product(name: "Dependency", package: "dependency"),
+                .product(name: "Environment Interface", package: "environment"),
+                .product(name: "Interface", package: "interface"),
+            ]
+        ),
+        .target(
+            name: "Guestbook Feature",
+            dependencies: [
+                .target(name: "Guestbook"),
+                .target(name: "Guestbook Dependency"),
+                .product(name: "Dependency", package: "dependency"),
+                .product(name: "Feature", package: "feature"),
+                .product(name: "Feature Interface", package: "feature"),
+            ]
+        ),
+        .target(
+            name: "Guestbook Test Support",
+            dependencies: [
+                .target(name: "Guestbook"),
+                .product(name: "SQL Test Support", package: "sql"),
+            ]
+        ),
+        .testTarget(
+            name: "Guestbook Tests",
+            dependencies: [
+                .target(name: "Guestbook")
+            ]
+        ),
+        .testTarget(
+            name: "Guestbook Words Tests",
+            dependencies: [
+                .target(name: "Guestbook"),
+                .target(name: "Guestbook Words"),
+            ]
+        ),
+        .testTarget(
+            name: "Guestbook Schema Tests",
+            dependencies: [
+                .target(name: "Guestbook Schema"),
+                .product(name: "SQL", package: "sql"),
+                .product(name: "SQL Migrations", package: "sql"),
+                .product(name: "SQL Test Support", package: "sql"),
+                .product(name: "File System", package: "file-system"),
+            ]
+        ),
+        .testTarget(
+            name: "Guestbook Store Tests",
+            dependencies: [
+                .target(name: "Guestbook"),
+                .target(name: "Guestbook Schema"),
+                .target(name: "Guestbook Store"),
+                .target(name: "Guestbook Test Support"),
+                .product(name: "ISO 9075-3", package: "iso-9075-3"),
+                .product(name: "SQLite", package: "sqlite"),
+                .product(name: "SQLite SQL", package: "sqlite"),
+            ]
+        ),
+        .testTarget(
+            name: "Guestbook API Tests",
+            dependencies: [
+                .target(name: "Guestbook"),
+                .target(name: "Guestbook API"),
+                .target(name: "Guestbook Schema"),
+                .target(name: "Guestbook Store"),
+                .product(name: "HTTP", package: "http"),
+                .product(name: "HTTP Router", package: "http-router"),
+                .product(name: "HTTP Router Interface", package: "http-router"),
+                .product(name: "IETF RFC 9110", package: "ietf-rfc-9110"),
+                .product(name: "SQLite", package: "sqlite"),
+                .product(name: "SQLite SQL", package: "sqlite"),
+            ]
+        ),
+        .testTarget(
+            name: "Guestbook MCP Tests",
+            dependencies: [
+                .target(name: "Guestbook"),
+                .target(name: "Guestbook MCP"),
+                .target(name: "Guestbook Schema"),
+                .target(name: "Guestbook Store"),
+                .product(name: "Model Context Protocol Server", package: "model-context-protocol"),
+                .product(name: "SQLite", package: "sqlite"),
+                .product(name: "SQLite SQL", package: "sqlite"),
+            ]
+        ),
+        .testTarget(
+            name: "Guestbook Feature Tests",
+            dependencies: [
+                .target(name: "Guestbook"),
+                .target(name: "Guestbook Dependency"),
+                .target(name: "Guestbook Feature"),
+                .target(name: "Guestbook Schema"),
+                .target(name: "Guestbook Store"),
+                .product(name: "Dependency", package: "dependency"),
+                .product(name: "Feature", package: "feature"),
+                .product(name: "Feature Test Support", package: "feature"),
+                .product(name: "SQLite", package: "sqlite"),
+                .product(name: "SQLite SQL", package: "sqlite"),
+            ]
+        ),
+    ],
+    swiftLanguageModes: [.v6]
+)
+
+for target in package.targets where ![.system, .binary, .plugin, .macro].contains(target.type) {
+    target.swiftSettings =
+        (target.swiftSettings ?? []) + [
+            .strictMemorySafety(),
+            .enableUpcomingFeature("ExistentialAny"),
+            .enableUpcomingFeature("InternalImportsByDefault"),
+            .enableUpcomingFeature("MemberImportVisibility"),
+            .enableUpcomingFeature("NonisolatedNonsendingByDefault"),
+            .enableUpcomingFeature("InferIsolatedConformances"),
+            .enableExperimentalFeature("Lifetimes"),
+            .treatAllWarnings(as: .error),
+        ]
+}

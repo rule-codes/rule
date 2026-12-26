@@ -58,6 +58,10 @@ let package = Package(
             targets: ["Rule Checkout"]
         ),
         .library(
+            name: "Rule Manifest",
+            targets: ["Rule Manifest"]
+        ),
+        .library(
             name: "Rule Repository Policy",
             targets: ["Rule Repository Policy"]
         ),
@@ -65,8 +69,13 @@ let package = Package(
     traits: [
         .trait(
             name: "Command",
-            description: "The rule command, the linter's rules and all else beside the products Rule and Rule Checkout."
-        )
+            description: "The rule command, the linter's rules and all else beside the products Rule, Rule Checkout and Rule Manifest.",
+            enabledTraits: ["Manifest"]
+        ),
+        .trait(
+            name: "Manifest",
+            description: "Rule Manifest: the reader of what a package's manifest says about a checkout."
+        ),
     ],
     dependencies: [
         .package(url: "https://github.com/rule-codes/ascii", branch: "main"),
@@ -245,6 +254,29 @@ let package = Package(
                 .product(name: "Git", package: "git"),
                 .target(name: "Rule"),
             ]
+        ),
+        .target(
+            name: "Rule Manifest",
+            dependencies: [
+                .product(name: "File System", package: "file-system"),
+                .product(name: "Git", package: "git"),
+                .product(name: "Path", package: "path"),
+                .target(name: "Rule"),
+                .target(name: "Rule Checkout"),
+                .product(name: "SwiftParser", package: "swift-syntax"),
+                .product(name: "SwiftSyntax", package: "swift-syntax"),
+            ]
+        ),
+        .testTarget(
+            name: "Rule Manifest Tests",
+            dependencies: [
+                .product(name: "File System", package: "file-system"),
+                .product(name: "Git", package: "git"),
+                .target(name: "Rule"),
+                .target(name: "Rule Checkout"),
+                .target(name: "Rule Manifest"),
+            ],
+            exclude: ["Fixtures"]
         ),
         .testTarget(
             name: "Rule Checkout Tests",
@@ -903,6 +935,7 @@ let package = Package(
                 .target(name: "Rule Trap"),
                 .target(name: "Rule Reason"),
                 .target(name: "Rule Checkout"),
+                .target(name: "Rule Manifest"),
                 .target(name: "Rule Compare"),
                 .product(name: "Guidance", package: "guidance", condition: .when(traits: ["Command"])),
                 .target(name: "Rule Linter Rule Naming"),
@@ -1143,6 +1176,7 @@ let linterRuleTargets: [Target] = [
     .target(
         name: "Rule Linter Rule Manifest",
         dependencies: [
+            .target(name: "Rule Manifest"),
             .product(name: "Git", package: "git", condition: .when(traits: ["Command"])),
             .product(name: "Path", package: "path", condition: .when(traits: ["Command"])),
             .product(name: "Lint Rule Package", package: "lint", condition: .when(traits: ["Command"])),

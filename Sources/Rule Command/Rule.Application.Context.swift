@@ -11,6 +11,7 @@
     package import Rule
     package import Rule_Checkout
     import Rule_Linter_Rule_Manifest
+    import Rule_Manifest
 
     extension Rule.Application {
         package struct Context: Sendable, Command::Command.`Protocol` {
@@ -48,7 +49,9 @@
                     and the package's targets are named. The second line of the output says which of the three it was. \
                     The first part is the judgement texts of rule.codes that fit: it asks \(location), or the address \
                     that \(variable) holds, with the repository, the manifest's direct dependencies, the targets and the \
-                    kinds, and prints each part under its id with the facts that made it fit, then the parts that were \
+                    kinds, and what the manifest says: the kind of leaf, whether the package has a store, and for each \
+                    target its own packages, its reach and the target it tests (printed under the work, and sent when \
+                    the address reads them). It prints each part under its id with the facts that made it fit, then the parts that were \
                     not sent and why, and the parts that could not be judged because the public census states no class \
                     for the repository. The second part is the lint rules for those kinds of file, one line each, as \
                     `rule codes lint` judges this package. When both are over \(bound) characters together, \
@@ -102,7 +105,7 @@
             let place = try Place(at: directory, paths: paths)
             let graph = Self.graph(of: place)
             let work = try Work(targets: targets, kinds: kinds, place: place, among: graph?.targets.map(\.name) ?? [])
-            let checkout = Self.checkout(of: place, work: work, graph: graph)
+            let checkout = Self.checkout(of: place, work: work)
             var texts: Swift.Result<Swift.String, Rule::Rule.Error>?
             if part != .rules {
                 do throws(Rule::Rule.Error) {
@@ -121,7 +124,7 @@
                 }
             }
             return Self.composed(
-                head: "\(Self.line(of: place))\n\(work.line)\n",
+                head: ([Self.line(of: place), work.line] + Self.stated(by: checkout)).map { $0 + "\n" }.joined(),
                 texts: texts,
                 rules: rules,
                 bound: part == nil ? Self.bound : .max,
@@ -133,14 +136,32 @@
             place.folder == nil ? nil : ManifestPackageSources.graph(root: "\(place.root)")
         }
 
-        static func checkout(of place: Place, work: Work, graph: Manifest.Graph?) -> Rule::Rule.Checkout {
+        static func checkout(of place: Place, work: Work) -> Rule::Rule.Checkout {
             Rule::Rule.Checkout(
+                reading: place.top,
                 repository: place.repository,
                 folder: place.folder.flatMap { $0.isEmpty ? nil : Git.Path(rawValue: $0) },
-                dependencies: graph?.dependencies.map(\.identity) ?? [],
                 targets: work.targets,
                 kinds: work.kinds
             )
+        }
+
+        static func stated(by checkout: Rule::Rule.Checkout) -> [Swift.String] {
+            var lines: [Swift.String] = []
+            if let leaf = checkout.leaf {
+                lines.append(
+                    "The manifest says: leaf \(leaf.rawValue)\(checkout.inferred ? ", read from the folder's name" : ""); "
+                        + "the package has \(checkout.store ? "a" : "no") store."
+                )
+            }
+            func list(_ names: [Swift.String]) -> Swift.String { names.isEmpty ? "none" : names.joined(separator: ", ") }
+            for target in checkout.facts {
+                lines.append(
+                    "Target \(target.name): own packages \(list(target.own)); reach \(list(target.reach))"
+                        + (target.tested.map { "; tests \($0)" } ?? "") + "."
+                )
+            }
+            return lines
         }
 
         var again: Swift.String {
@@ -233,7 +254,21 @@
 
     extension Rule.Application.Context {
         package static func asked(_ address: Swift.String, checkout: Rule::Rule.Checkout) throws(Rule::Rule.Error) -> Swift.String {
-            let location = address + (address.contains("?") ? "&" : "?") + checkout.query
+            var output = try Self.fetched(address, query: checkout.query)
+            if case .exited(22) = output.status, checkout != checkout.bare {
+                output = try Self.fetched(address, query: checkout.bare.query)
+            }
+            guard case .exited(0) = output.status else {
+                let said =
+                    Swift.String(decoding: output.stderr ?? [], as: Swift.UTF8.self)
+                    .trimmingPrefix("curl: ").split(separator: "\n").first.map(Swift.String.init) ?? "\(output.status)"
+                throw .process("no guidance was received: \(address) did not answer: \(said)")
+            }
+            return Swift.String(decoding: output.stdout ?? [], as: Swift.UTF8.self)
+        }
+
+        private static func fetched(_ address: Swift.String, query: Swift.String) throws(Rule::Rule.Error) -> Process.Output {
+            let location = address + (address.contains("?") ? "&" : "?") + query
             let output: Process.Output
             do throws(Process.Error) {
                 output = try Process.Spawn.run(
@@ -247,13 +282,7 @@
             } catch {
                 throw .process("no guidance was received: cannot run curl to ask \(address): \(error)")
             }
-            guard case .exited(0) = output.status else {
-                let said =
-                    Swift.String(decoding: output.stderr ?? [], as: Swift.UTF8.self)
-                    .trimmingPrefix("curl: ").split(separator: "\n").first.map(Swift.String.init) ?? "\(output.status)"
-                throw .process("no guidance was received: \(address) did not answer: \(said)")
-            }
-            return Swift.String(decoding: output.stdout ?? [], as: Swift.UTF8.self)
+            return output
         }
 
         package static func markdown(_ text: Swift.String, repository: Rule::Rule.Repository.Slug) throws(Rule::Rule.Error) -> Swift.String {

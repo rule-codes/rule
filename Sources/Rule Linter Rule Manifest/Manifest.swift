@@ -4,10 +4,9 @@
     package import Lint_Place
     package import Package
     internal import Rule
+    package import Rule_Manifest
     internal import SwiftParser
     internal import SwiftSyntax
-
-    package enum Manifest {}
 
     extension Manifest {
         package static func concept(of name: Package.Name) -> Package.Concept {
