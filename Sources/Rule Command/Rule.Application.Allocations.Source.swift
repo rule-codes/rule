@@ -10,6 +10,7 @@
             var locations: [Swift.String: Swift.String] = [:]
             let checkout: Swift.String?
             var location: Swift.String?
+            var hand: Swift.String? = nil
         }
     }
 

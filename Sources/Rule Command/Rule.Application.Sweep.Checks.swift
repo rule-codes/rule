@@ -192,7 +192,14 @@
                         Rule.Application.Sweep.remove(root)
                         continue
                     }
-                    let ran = try await Rule.Application.Sweep.step([rule, "codes", "allocations", "--count", "--json", "--build", build], in: root, until: end)
+                    let kept = try Rule.Application.Conformances.absolute(work)
+                    let inventory = File(try Rule.Application.Compose.path("\(kept)/inventory.json")).stat.isFile
+                    let ran = try await Rule.Application.Sweep.step(
+                        [rule, "codes", "allocations", "--count", "--json", "--build", build, "--baselines", "\(kept)/baselines"]
+                            + (inventory ? ["--inventory", "\(kept)/inventory.json"] : []),
+                        in: root,
+                        until: end
+                    )
                     count = (ran.code, ran.out, ran.err)
                     late = late || ran.late
                     try Rule.Application.Compose.write(count.out, at: "\(logs)/\(name).allocations.jsonl")

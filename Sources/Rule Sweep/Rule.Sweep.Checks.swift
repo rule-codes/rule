@@ -51,6 +51,7 @@
                 "\(counted) calls counted, \(over) over, \(causes.hand.count) to count by hand, \(causes.failed) the tool failed on"
                 + (causes.written > 0 ? ", \(causes.written) with a hand-written call and no count" : "")
                 + (absent > 0 ? ", \(absent) not on the platform of the count" : "")
+                + (Swift.String(package["compared"]).isEmpty ? "" : "; \(Swift.String(package["compared"]))")
             var detail: Swift.String
             switch (said, absent) {
             case (.empty, _) where !causes.hand.isEmpty: detail = "no public call the tool can count; " + summary

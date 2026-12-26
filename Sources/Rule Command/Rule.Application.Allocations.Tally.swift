@@ -1,4 +1,5 @@
 #if Command
+    import Git
     import Rule
     import Rule_Counted
 
@@ -11,11 +12,29 @@
             var absent = 0
             var written = 0
             var unwritten: [Swift.String] = []
+            var compared = 0
+            var lacking = 0
+            var incomparable = 0
         }
     }
 
     extension Rule.Application.Allocations.Tally {
         var toolFailed: Swift.Int { failed.values.reduce(0, +) }
+
+        mutating func take(_ original: Rule::Rule.Counted.Original?) {
+            switch original {
+            case .counted: compared += 1
+            case .lacks: lacking += 1
+            case .uncounted: incomparable += 1
+            case nil: break
+            }
+        }
+
+        func comparison(_ baseline: Rule::Rule.Counted.Baseline) -> Swift.String {
+            let at = baseline.commit.map { " at \($0.description.prefix(12))" } ?? ""
+            let why = baseline.unavailable.map { ": \($0)" } ?? ""
+            return "a fork: \(compared) calls compared with the original\(at), \(lacking) it lacks and \(incomparable) not counted in it held to zero rule\(why)"
+        }
 
         func verdict(_ settled: Rule.Application.Allocations.Settled) -> Swift.String {
             switch settled {

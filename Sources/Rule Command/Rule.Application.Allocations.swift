@@ -24,6 +24,8 @@
             package var json: Swift.Bool = false
             package var path: Swift.String = ""
             package var limit: Swift.Int = Rule::Rule.Counted.Suite.limit
+            package var inventory: Swift.String = ""
+            package var baselines: Swift.String = ""
         }
     }
 
@@ -92,6 +94,14 @@
                     scratch package says its condition holds; the package's line counts the \
                     ones that do not as `absent`. The exit status is 0 when green or empty, 1 when red or \
                     notbuilt, and 2 when notrun or when it could not run.
+
+                    In a fork (rule.codes' inventory, --inventory, or a checkout of rule-forks) each call is judged \
+                    against the same call of the untouched original at the baseline the inventory states, not against \
+                    zero: it is over when the fork allocates more than the original, by any number. The original is \
+                    fetched, counted by the same tool with the same calls, hand-written ones included, and its counts \
+                    are kept under --baselines for the next run. A call the original lacks, or one that cannot be \
+                    counted there, is held as above and named. A call's line then ends with what the original gave, and \
+                    its expected number is the original's count.
                     """
             )
         }
@@ -140,6 +150,18 @@
                     name: .long(.literal("limit")),
                     placeholder: "seconds",
                     help: .init(abstract: "With --count, the seconds one call may take before it is not counted as timed out (default: 30).")
+                )
+                Command::Command.Option(
+                    \.inventory,
+                    name: .long(.literal("inventory")),
+                    placeholder: "path",
+                    help: .init(abstract: Rule.Inventory.help)
+                )
+                Command::Command.Option(
+                    \.baselines,
+                    name: .long(.literal("baselines")),
+                    placeholder: "directory",
+                    help: .init(abstract: "With --count in a fork, where the original's counts are kept (default: <build>/baselines).")
                 )
             }
         }
@@ -290,6 +312,7 @@
             let scratch = "\(build)/allocations"
             let settled = try await settled(&countings, source: source, scratch: scratch)
             let revision = try await Self.revision(of: source, scratch: scratch)
+            let baseline = await baseline(of: countings, source: source)
             var tally = Tally()
             for counting in countings {
                 tally.absent += counting.absent.count
@@ -310,8 +333,10 @@
                     )
                 }
                 for result in results {
-                    let holds = result.expected == 0 ? result.count == 0 : result.count <= result.expected
+                    let original = baseline?.original(of: .init(target: counting.library.target, call: result.call))
+                    let holds = Rule::Rule.Counted.Original.holds(count: result.count, expected: result.expected, original: original)
                     if !holds { tally.over += 1 }
+                    tally.take(original)
                     if json {
                         print(
                             Self.line(
@@ -320,11 +345,15 @@
                                 count: result.count,
                                 expected: result.expected,
                                 byHand: result.byHand,
+                                original: original,
                                 revision: revision
                             )
                         )
                     } else {
-                        print("    \(holds ? "held" : "over")\t\(result.call)\t\(result.count)\t\(result.expected)")
+                        var expected = result.expected
+                        if case .counted(let before) = original { expected = before }
+                        let compared = original.map { "\t\($0.text)" } ?? ""
+                        print("    \(holds ? "held" : "over")\t\(result.call)\t\(result.count)\t\(expected)\(compared)")
                     }
                 }
                 let grown = counting.growth
@@ -375,11 +404,12 @@
                             ("package", .string(package)), ("state", .string(verdict)), ("counted", .number(tally.counted)),
                             ("over", .number(tally.over)), ("not counted", .number(tally.hand + tally.toolFailed + tally.written)),
                             ("to count", .number(tally.hand)), ("failed", .number(tally.toolFailed)), ("absent", .number(tally.absent)),
-                        ] + (revision?.fields ?? [])
+                        ] + (baseline.map { [("compared", .string(tally.comparison($0)))] } ?? []) + (revision?.fields ?? [])
                     ).serialize()
                 )
             } else {
-                print(tally.summary(settled, package: package, revision: revision))
+                let compared = baseline.map { "; \(tally.comparison($0))" } ?? ""
+                print(tally.summary(settled, package: package, revision: revision) + compared)
             }
             return verdict == "notrun" ? 2 : verdict == "red" || verdict == "notbuilt" ? 1 : 0
         }
@@ -423,14 +453,23 @@
             count: Swift.Int,
             expected: Swift.Int,
             byHand: Swift.Bool,
+            original: Rule::Rule.Counted.Original? = nil,
             revision: Revision? = nil
         ) -> Swift.String {
-            let holds = expected == 0 ? count == 0 : count <= expected
+            let holds = Rule::Rule.Counted.Original.holds(count: count, expected: expected, original: original)
+            var limit = expected
+            var compared: [(Swift.String, JSON)] = []
+            if case .counted(let before) = original {
+                limit = before
+                compared = [("original", .number(before))]
+            } else if let original {
+                compared = [("comparison", .string(original.text))]
+            }
             return JSON.object(
                 [
-                    ("target", .string(target)), ("call", .string(call)), ("count", .number(count)), ("expected", .number(expected)),
+                    ("target", .string(target)), ("call", .string(call)), ("count", .number(count)), ("expected", .number(limit)),
                     ("verdict", .string(holds ? "held" : "over")), ("written", .string(byHand ? "by hand" : "generated")),
-                ] + (revision?.fields ?? [])
+                ] + compared + (revision?.fields ?? [])
             ).serialize()
         }
 
@@ -611,7 +650,7 @@
                     )
                 }
                 let written = "Tests/Allocations/\(counting.library.target)"
-                try Self.copy(counting.written, from: source.checkout.map { "\($0)/\(written)" } ?? written, into: directory)
+                try Self.copy(counting.written, from: (source.hand ?? source.checkout).map { "\($0)/\(written)" } ?? written, into: directory)
             }
         }
 
@@ -740,7 +779,10 @@
         }
 
         func gathered() throws(Rule::Rule.Error) -> (source: Source, countings: [Counting]) {
-            let checkout = try Self.checkout(path)
+            try gathered(at: try Self.checkout(path), written: nil)
+        }
+
+        func gathered(at checkout: Swift.String?, written fork: Swift.String?) throws(Rule::Rule.Error) -> (source: Source, countings: [Counting]) {
             let inside = { (relative: Swift.String) in checkout.map { "\($0)/\(relative)" } ?? relative }
             let manifest = Rule::Rule.Counted.Manifest(
                 try Rule.Application.Rename.text(at: Rule.Application.Compose.path(inside("Package.swift")))
@@ -754,7 +796,8 @@
                 }
             }
             var stated = Rule::Rule.Counted.Types()
-            let values = try Rule.Application.Compose.path(inside(Rule::Rule.Counted.values))
+            let stating = { (relative: Swift.String) in fork.map { "\($0)/\(relative)" } ?? inside(relative) }
+            let values = try Rule.Application.Compose.path(stating(Rule::Rule.Counted.values))
             if File(values).stat.isFile {
                 stated.values = Rule::Rule.Counted.values(in: try Rule.Application.Rename.text(at: values))
             }
@@ -787,7 +830,7 @@
                         types.shadowing.merge(Rule::Rule.Counted.Types.shadowing(in: text, module: module)) { first, _ in first }
                     }
                 }
-                let written = try Self.swiftFiles(under: inside("Tests/Allocations/\(library.target)"))
+                let written = try Self.swiftFiles(under: stating("Tests/Allocations/\(library.target)"))
                 var recorded: Swift.Set<Swift.String> = []
                 var modules: Swift.Set<Swift.String> = []
                 for file in written {
@@ -809,7 +852,8 @@
                 support: manifest.support,
                 locations: manifest.locations,
                 checkout: checkout,
-                location: nil
+                location: nil,
+                hand: fork
             )
             return (read, countings)
         }
