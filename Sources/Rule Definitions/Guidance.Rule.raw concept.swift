@@ -20,7 +20,8 @@
                 applies: .not(.path(containing: "/Generated/")),
                 check: .detector(
                     sees: "parameters and stored properties that hold a string or a number under a name that has an owner; "
-                        + "leaf targets, local variables, listed free text and the stored properties of a `Words` target are passed over",
+                        + "leaf targets, local variables, listed free text and the stored properties of a `Words` target are passed over, and in a fork a declaration the upstream has "
+                        + "unchanged",
                     repair: .cheap
                 ),
                 examples: [

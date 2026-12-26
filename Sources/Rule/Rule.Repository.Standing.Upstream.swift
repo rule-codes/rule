@@ -5,6 +5,8 @@ extension Rule.Repository.Standing {
     public struct Upstream: Swift.Sendable, Swift.Equatable {
         public var declarations: Swift.Set<Swift.String> = []
         public var renamed: Swift.Set<Swift.String> = []
+        public var unexposed: Swift.Set<Swift.String> = []
+        public var stored: Swift.Set<Swift.String> = []
         public var imports: [Swift.String: Swift.Set<Swift.String>] = [:]
         public var targets: Swift.Set<Swift.String> = []
         public var requirements: Swift.Set<Swift.String> = []

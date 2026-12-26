@@ -6,6 +6,7 @@
     extension Rule.Source.Surface {
         struct Locks {
             private var sites: [AbsolutePosition: Swift.String?] = [:]
+            private(set) var stored: Swift.Set<Swift.String> = []
         }
     }
 
@@ -22,6 +23,10 @@
 
         func site(at position: AbsolutePosition) -> Swift.String?? { sites[position] }
 
+        static func text(of declaration: VariableDeclSyntax, in owner: Swift.String) -> Swift.String {
+            "\(owner)|\(Rule.Source.Surface.Walker.normalized(declaration))"
+        }
+
         private mutating func read(_ node: Syntax, names: inout [Swift.String: Swift.Set<Swift.String>]) {
             if let declaration = node.as(VariableDeclSyntax.self) {
                 read(declaration, names: &names)
@@ -37,6 +42,7 @@
                 declaration.parent?.is(MemberBlockItemSyntax.self) == true
                 ? Rule.Source.Surface.Conformances.owner(of: Syntax(declaration)) : nil
             var kept = 0
+            if let owner, declaration.bindings.contains(where: \.isStored) { stored.insert(Self.text(of: declaration, in: owner)) }
             for binding in declaration.bindings {
                 let call = binding.initializer?.value.as(FunctionCallExprSyntax.self)
                 let typed = binding.typeAnnotation?.type.tokens(viewMode: .sourceAccurate).contains { $0.text == Self.type } ?? false
