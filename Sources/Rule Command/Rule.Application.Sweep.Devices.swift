@@ -2,11 +2,11 @@
     package import Command
     import Console
     import File_System
-    import JSON
     import Process
     import Process_Current
     package import Rule
     import Rule_Composition
+    import Rule_Sweep
 
     extension Rule.Application.Sweep {
         package struct Devices: Sendable, Command::Command.`Protocol` {
@@ -26,11 +26,11 @@
         package static var configuration: Command::Command.Configuration {
             .init(
                 name: "devices",
-                abstract: "Check the input of a sweep of Apple's devices and write its platforms as a JSON array.",
+                abstract: "Check the input of a sweep of Apple's devices and write its platforms, joined by commas.",
                 discussion: """
                     --repositories must name at least one repository; --platforms (separated by spaces) may name only \
-                    ios, tvos, watchos and visionos. It adds the line platforms=[...] to --output (GitHub's step \
-                    outputs), or prints it without --output. The exit status is 0 when the line is written, 1 when the \
+                    ios, tvos, watchos and visionos, each once. It adds the line platforms=ios,... to --output (GitHub's \
+                    step outputs), or prints it without --output. The exit status is 0 when the line is written, 1 when the \
                     input is refused, with the reason, and 2 when the line could not be written.
                     """
             )
@@ -44,16 +44,13 @@
             }
         }
 
-        package static let known: [Swift.String] = ["ios", "tvos", "watchos", "visionos"]
-
         package static func line(repositories: Swift.String, platforms: Swift.String) -> (line: Swift.String?, refused: Swift.String?) {
             guard repositories.contains(where: { $0 != " " }) else { return (nil, "name at least one repository") }
-            var chosen: [JSON] = []
-            for platform in platforms.split(separator: " ").map(Swift.String.init) {
-                guard known.contains(platform) else { return (nil, "\(platform) is none of ios, tvos, watchos and visionos") }
-                chosen.append(.string(platform))
+            let joined = platforms.split(separator: " ").joined(separator: ",")
+            guard !Rule::Rule.Sweep.Device.named(joined).isEmpty else {
+                return (nil, "\(platforms) is not some of ios, tvos, watchos and visionos, each once")
             }
-            return ("platforms=\(JSON.array(chosen).serialize())\n", nil)
+            return ("platforms=\(joined)\n", nil)
         }
 
         package mutating func run() async throws(Rule::Rule.Error) {

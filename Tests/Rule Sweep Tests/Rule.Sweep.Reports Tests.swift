@@ -175,5 +175,20 @@
             #expect(groups.parts.first?.tested == ["a", "b"])
             #expect(groups.excepted == [.init(name: "c", detail: "its inventory row names platforms without ios: linux")])
         }
+
+        @Test func `several device platforms are one plan, and a package stays when one of them admits it`() {
+            #expect(Rule.Sweep.Device.named("ios,watchos") == [.ios, .watchos])
+            #expect(Rule.Sweep.Device.named("tvos") == [.tvos])
+            for refused in ["", "ios,macos", "ios,ios", "ios,", "linux"] { #expect(Rule.Sweep.Device.named(refused).isEmpty) }
+            typealias Node = Rule.Composition.Plan.Node
+            let nodes: [Node] = [
+                .init(name: "a", kind: .atom, files: 3, dependencies: [], platforms: ["watchos"]),
+                .init(name: "c", kind: .atom, files: 3, dependencies: [], platforms: ["linux"]),
+            ]
+            let groups = Rule.Sweep.Groups(nodes: nodes, platform: "ios,watchos", budget: 100, most: 4)
+            #expect(groups.parts.map(\.id) == ["devices-01", "excepted"])
+            #expect(groups.parts.first?.tested == ["a"])
+            #expect(groups.excepted.map(\.name) == ["c"])
+        }
     }
 #endif

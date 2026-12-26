@@ -56,7 +56,8 @@
                     sweep choose --output writes them; when neither it nor --only names one, there is no group and no \
                     result. The packages --owed names did not run for lack of time in the last sweep: their groups come first, \
                     and they first in their group. It prints {"parts": [{"id", "tested", "members", "files"}], "excepted": [{"name", \
-                    "detail"}]}; --results writes one result line, with the state offplatform, for each excepted package; --ids prints only the ids of the groups to build. --into writes the groups to a file in place of printing \
+                    "detail"}]}; --results writes one result line, with the state offplatform, for each excepted package (of several \
+                    device platforms joined by commas, for each platform in a folder of its name beside the file); --ids prints only the ids of the groups to build. --into writes the groups to a file in place of printing \
                     them, and --output writes parts=<ids> to GITHUB_OUTPUT, for a workflow's step. The exit status is 0, or 2 when the graph could not be read.
                     """
             )
@@ -163,22 +164,41 @@
                 var lines: [Swift.String] = []
                 if !results.isEmpty {
                     let heads = try Rule.Application.Sweep.heads(self.heads)
-                    lines = groups.excepted.map { exception in
-                        Sweep::Sweep.Result(
-                            name: exception.name,
-                            owner: heads[exception.name]?.owner ?? Rule.organization,
-                            sha: heads[exception.name].flatMap { Git.Object.ID(rawValue: $0.sha) },
-                            state: .offplatform,
-                            detail: exception.detail,
-                            part: "excepted",
-                            platform: platform
-                        ).json.serialize() + "\n"
+                    let devices = Rule::Rule.Sweep.Device.named(platform)
+                    if devices.count > 1 {
+                        let place = results.split(separator: "/", omittingEmptySubsequences: false).map(Swift.String.init)
+                        for device in devices {
+                            let folder = (place.dropLast() + [device.rawValue]).joined(separator: "/")
+                            try Rule.Application.Compose.make(folder)
+                            let written = Self.lines(groups.excepted, on: device.rawValue, heads: heads).joined()
+                            try Rule.Application.Compose.write(written, at: "\(folder)/\(place.last ?? "")")
+                        }
+                    } else {
+                        lines = Self.lines(groups.excepted, on: platform, heads: heads)
                     }
                 }
                 try finish(plan: plan, identities: identities, lines: lines)
             } catch {
                 Console.Output.error("rule codes sweep groups: \(error)\n")
                 Process.Exit.normal(2)
+            }
+        }
+
+        static func lines(
+            _ excepted: [Rule::Rule.Sweep.Groups.Exception],
+            on platform: Swift.String,
+            heads: [Swift.String: Rule.Application.Sweep.Head]
+        ) -> [Swift.String] {
+            excepted.map { exception in
+                Sweep::Sweep.Result(
+                    name: exception.name,
+                    owner: heads[exception.name]?.owner ?? Rule.organization,
+                    sha: heads[exception.name].flatMap { Git.Object.ID(rawValue: $0.sha) },
+                    state: .offplatform,
+                    detail: exception.detail,
+                    part: "excepted",
+                    platform: platform
+                ).json.serialize() + "\n"
             }
         }
 

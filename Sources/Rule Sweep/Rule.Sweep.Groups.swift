@@ -54,7 +54,7 @@
                     let number = parts.count + 1
                     parts.append(
                         .init(
-                            id: "\(platform)-\(number < 10 ? "0" : "")\(number)",
+                            id: "\(platform.contains(",") ? "devices" : platform)-\(number < 10 ? "0" : "")\(number)",
                             tested: group.tested.sorted(),
                             members: group.members.sorted(),
                             files: group.files
@@ -70,7 +70,7 @@
                         name: package.node.name,
                         detail: Self.runs(package.node, on: platform)
                             ? "Embedded applies to the atoms and to a package whose inventory row names it; this one has class \(package.node.kind?.name ?? "none") and names it nowhere"
-                            : "its inventory row names platforms without \(platform): \(package.node.platforms.joined(separator: ", "))"
+                            : Self.left(out: platform, by: package.node.platforms)
                     )
                 }
             }
@@ -89,10 +89,14 @@
     }
 
     extension Rule.Sweep.Groups {
+        package static func left(out platform: Swift.String, by platforms: [Swift.String]) -> Swift.String {
+            "its inventory row names platforms without \(platform): \(platforms.joined(separator: ", "))"
+        }
+
         static func runs(_ node: Rule.Composition.Plan.Node, on platform: Swift.String) -> Swift.Bool {
             if platform == Rule.Sweep.defaults { return node.runs(on: "linux") }
-            guard let device = Rule.Sweep.Device(rawValue: platform) else { return node.runs(on: platform) }
-            return device.admits(node.platforms)
+            let devices = Rule.Sweep.Device.named(platform)
+            return devices.isEmpty ? node.runs(on: platform) : devices.contains { $0.admits(node.platforms) }
         }
 
         static func applies(_ node: Rule.Composition.Plan.Node, on platform: Swift.String) -> Swift.Bool {

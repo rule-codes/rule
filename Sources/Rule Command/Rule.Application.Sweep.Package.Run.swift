@@ -33,7 +33,8 @@
             var attempts: [Sweep::Sweep.Attempt] = []
             var unpassed: [Sweep::Sweep.Unpassed] = []
             var step: (began: Swift.ContinuousClock.Instant, allowed: Swift.Duration)? = nil
-            let check: Swift.String
+            let devices: [Rule::Rule.Sweep.Device]
+            var platforms: [Swift.String]
 
             init(_ command: Rule.Application.Sweep.Package) throws(Rule::Rule.Error) {
                 self.command = command
@@ -52,8 +53,9 @@
                 var graph: [Swift.String: Rule::Rule.Composition.Plan.Node] = [:]
                 for node in try Rule.Application.Sweep.graph("\(work)/graph.json") { graph[node.name] = node }
                 self.graph = graph
+                self.devices = Rule::Rule.Sweep.Device.named(command.platform)
+                self.platforms = devices.isEmpty ? [command.platform] : devices.map(\.rawValue)
                 self.tool = .init(platform: command.platform)
-                self.check = Rule.Application.Sweep.Measuring.check(.package, [command.platform] + command.flags)
             }
         }
     }
@@ -103,8 +105,9 @@
                 say(name, .notrun, "a dependency did not resolve at the sweep's head: \(mismatch)", since: t0)
                 return nil
             }
-            if let device = Rule::Rule.Sweep.Device(rawValue: command.platform) {
-                return try await build(name, for: device, in: directory, logs: logs, since: t0)
+            guard devices.isEmpty else {
+                try await build(name, in: directory, logs: logs, since: t0)
+                return nil
             }
             switch command.platform {
             case "windows", Rule::Rule.Sweep.defaults:
@@ -209,14 +212,13 @@
 
         mutating func build(
             _ name: Swift.String,
-            for device: Rule::Rule.Sweep.Device,
             in directory: File.Directory,
             logs: Swift.String,
             since t0: Swift.ContinuousClock.Instant
-        ) async throws(Rule::Rule.Error) -> (detail: Swift.String, proof: Rule::Rule.Sweep.Proof?, seconds: Swift.Int?)? {
-            let xcode = ["-derivedDataPath", "\(scratch)/xcode", "-clonedSourcePackagesDirPath", scratch]
+        ) async throws(Rule::Rule.Error) {
+            let packages = ["-clonedSourcePackagesDirPath", scratch]
             let listed = try await tool.run(
-                [Package.Manager.launcher, "xcodebuild", "-list", "-json"] + xcode,
+                [Package.Manager.launcher, "xcodebuild", "-list", "-json"] + packages,
                 shown: "xcodebuild -list -json",
                 in: directory,
                 log: "\(logs)/\(name).list.log",
@@ -224,27 +226,66 @@
             )
             guard listed.status == .exited(code: 0) else {
                 judge(name, step: "xcodebuild -list", run: listed, since: t0)
-                return nil
+                return
             }
             guard let scheme = Rule::Rule.Sweep.Device.scheme(listed: listed.text) else {
                 say(name, .notrun, "Xcode lists no scheme that builds the whole package", since: t0)
-                return nil
+                return
             }
+            let prepared = Swift.ContinuousClock.now
+            print("\(name) was resolved and listed in \((prepared - t0).components.seconds) seconds")
+            let every = platforms
+            let earlier = attempts
+            defer { platforms = every }
+            for (device, began) in zip(devices, [t0] + devices.dropFirst().map { _ in nil }) {
+                platforms = [device.rawValue]
+                attempts = earlier
+                let admitted = graph[name]?.platforms ?? []
+                guard device.admits(admitted) else {
+                    say(name, .offplatform, Rule::Rule.Sweep.Groups.left(out: device.rawValue, by: admitted))
+                    continue
+                }
+                let start = began ?? Swift.ContinuousClock.now
+                repeat {
+                    try await build(name, scheme: scheme, for: device, packages: packages, in: directory, logs: logs, since: start)
+                } while again(name)
+            }
+        }
+
+        mutating func build(
+            _ name: Swift.String,
+            scheme: Swift.String,
+            for device: Rule::Rule.Sweep.Device,
+            packages: [Swift.String],
+            in directory: File.Directory,
+            logs: Swift.String,
+            since t0: Swift.ContinuousClock.Instant
+        ) async throws(Rule::Rule.Error) {
             let arguments =
-                ["build", "-scheme", scheme, "-destination", "generic/platform=\(device.destination)", "-skipMacroValidation", "-skipPackagePluginValidation"]
-                + xcode + ["CODE_SIGNING_ALLOWED=NO"]
+                ["build", "-scheme", scheme, "-destination", "generic/platform=\(device.destination)", "-derivedDataPath", "\(scratch)/xcode"]
+                + packages + ["-skipMacroValidation", "-skipPackagePluginValidation", "CODE_SIGNING_ALLOWED=NO"] + command.flags
             let build = try await tool.run(
                 [Package.Manager.launcher, "xcodebuild"] + arguments,
                 shown: "xcodebuild \(arguments.joined(separator: " "))",
                 in: directory,
-                log: "\(logs)/\(name).build.log",
+                log: "\(logs)/\(name).\(device.rawValue).build.log",
                 timeout: limit(2700)
             )
             guard build.status == .exited(code: 0) else {
                 judge(name, step: "the \(device.destination) build", run: build, since: t0)
-                return nil
+                return
             }
-            return ("built for \(device.destination) with the scheme \(scheme)", .builds(because: "a sweep of \(device.destination) builds and runs no test"), nil)
+            if let mismatch = try mismatch() {
+                say(name, .notrun, "Xcode built a dependency at another commit than the sweep's head: \(mismatch)", since: t0)
+                return
+            }
+            say(
+                name,
+                .green,
+                "built for \(device.destination) with the scheme \(scheme)",
+                since: t0,
+                proof: .builds(because: "a sweep of \(device.destination) builds and runs no test")
+            )
         }
 
         mutating func swiftpm(
@@ -442,26 +483,28 @@
                 attempts.append(.init(kind: kind, detail: kind == .passed ? "" : Swift.String(detail.prefix(300)), tests: tests))
             }
             let seconds = started.map { Swift.Int((Swift.ContinuousClock.now - $0).components.seconds) }
-            let result = Sweep::Sweep.Result(
-                name: name,
-                owner: heads[name]?.owner ?? Rule.organization,
-                sha: heads[name].flatMap { Git.Object.ID(rawValue: $0.sha) },
-                state: state,
-                detail: detail,
-                part: plan.id,
-                platform: command.platform,
-                testing: testSeconds.map { Cardinal(UInt(clamping: $0)) },
-                seconds: seconds.map { Cardinal(UInt(clamping: $0)) },
-                measurement: measuring?.measurement(
-                    of: name,
-                    check: check,
-                    roots: ["\(work)/fleet/\(name)", "\(work)/fleet/\(name)/Tests"],
-                    checkouts: "\(scratch)/checkouts"
-                ),
-                attempts: attempts.isEmpty ? nil : attempts
-            ).proved(by: proof).naming(unpassed)
-            results.append(result)
-            print("\(result.state) \(name) \(result.detail.prefix(200))")
+            for platform in platforms {
+                let result = Sweep::Sweep.Result(
+                    name: name,
+                    owner: heads[name]?.owner ?? Rule.organization,
+                    sha: heads[name].flatMap { Git.Object.ID(rawValue: $0.sha) },
+                    state: state,
+                    detail: detail,
+                    part: plan.id,
+                    platform: platform,
+                    testing: testSeconds.map { Cardinal(UInt(clamping: $0)) },
+                    seconds: seconds.map { Cardinal(UInt(clamping: $0)) },
+                    measurement: measuring?.measurement(
+                        of: name,
+                        check: Rule.Application.Sweep.Measuring.check(.package, [platform] + command.flags),
+                        roots: ["\(work)/fleet/\(name)", "\(work)/fleet/\(name)/Tests"],
+                        checkouts: "\(scratch)/checkouts"
+                    ),
+                    attempts: attempts.isEmpty ? nil : attempts
+                ).proved(by: proof).naming(unpassed)
+                results.append(result)
+                print("\(result.state) \(name) \(devices.count > 1 ? "\(platform) " : "")\(result.detail.prefix(200))")
+            }
         }
 
         mutating func go() async throws(Rule::Rule.Error) {
@@ -474,7 +517,7 @@
             let measuring = Rule.Application.Sweep.Measuring(graph: graph, version: version.text, machine: command.image)
             self.measuring = measuring
             let toolchain = Sweep::Sweep.Toolchain(part: plan.id, swift: measuring.compiler, image: command.image)
-            try Rule.Application.Compose.write(toolchain.json.serialize() + "\n", at: "\(work)/toolchain-\(plan.id).json")
+            for folder in try folders() { try Rule.Application.Compose.write(toolchain.json.serialize() + "\n", at: "\(folder.path)/toolchain-\(plan.id).json") }
             if command.platform == "embedded" {
                 let target = try await tool.swift(["-print-target-info"], in: File.Directory(try Rule.Application.Compose.path(work)), log: "\(logs)/target.json")
                 var info: JSON = .null
@@ -544,19 +587,29 @@
                 Swift.ContinuousClock.now.advanced(by: .seconds(60)) < end
             else { return false }
             print("\(name) failed by the machine or the network, not by the package; it runs again")
-            results.removeLast()
+            results.removeLast(platforms.count)
             return true
+        }
+
+        func folders() throws(Rule::Rule.Error) -> [(path: Swift.String, platform: Swift.String)] {
+            guard devices.count > 1 else { return [(work, command.platform)] }
+            let names = command.platform.split(separator: ",").map(Swift.String.init)
+            for name in names { try Rule.Application.Compose.make("\(work)/\(name)") }
+            return names.map { ("\(work)/\($0)", $0) }
         }
 
         func record(since started: Swift.ContinuousClock.Instant) throws(Rule::Rule.Error) {
             Rule.Application.Sweep.remove(scratch)
             let seconds = Swift.Int((Swift.ContinuousClock.now - started).components.seconds)
             let timing = Sweep::Sweep.Timing(part: plan.id, seconds: Cardinal(UInt(clamping: seconds))).json.serialize() + "\n"
-            try Rule.Application.Compose.write(timing, at: "\(work)/timing.json")
-            try Rule.Application.Compose.write(timing, at: "\(work)/timing-\(plan.id).json")
-            let lines = results.map { $0.json.serialize() + "\n" }.joined()
-            try Rule.Application.Compose.write(lines, at: "\(work)/results.jsonl")
-            try Rule.Application.Compose.write(lines, at: "\(work)/results-\(plan.id).jsonl")
+            let measured = Swift.Dictionary(grouping: results) { $0.platform }
+            for folder in try folders() {
+                let lines = (measured[folder.platform] ?? []).map { $0.json.serialize() + "\n" }.joined()
+                for suffix in ["", "-\(plan.id)"] {
+                    try Rule.Application.Compose.write(timing, at: "\(folder.path)/timing\(suffix).json")
+                    try Rule.Application.Compose.write(lines, at: "\(folder.path)/results\(suffix).jsonl")
+                }
+            }
             var counts: [Swift.String: Swift.Int] = [:]
             for result in results { counts[result.state.rawValue, default: 0] += 1 }
             print("results: \(counts.keys.sorted().map { "\($0) \(counts[$0] ?? 0)" }.joined(separator: ", "))")

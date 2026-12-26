@@ -44,7 +44,10 @@
                     the package's Embedded test program: built in Embedded Swift and run, it passes when it exits with \
                     status 0, and the green line counts the programs in tests and their seconds in test_seconds; or ios, \
                     tvos, watchos or visionos, on macOS with Xcode (a build of the package's scheme, <package>-Package \
-                    where Xcode makes one, for a generic device of that platform with xcodebuild, and no tests). The Embedded flag comes from a toolset on SwiftPM's native build \
+                    where Xcode makes one, for a generic device of that platform with xcodebuild, and no tests). Some of these four joined by \
+                    commas share one resolve and one folder of build products for each package, so what a macro needs on \
+                    the Mac is built once; each platform keeps its own verdict, and its lines go to <work>/<platform>/ in \
+                    place of <work>/. Each --flag is then one more argument for xcodebuild. The Embedded flag comes from a toolset on SwiftPM's native build \
                     system, which gives it to the package's targets and not to macros. Every repository of the \
                     organization a package depends on comes from a checkout at the sweep's head: each root's mirrors \
                     point SwiftPM at those checkouts, and a resolved checkout at any other commit makes the package \
@@ -74,7 +77,7 @@
                     \.flags,
                     name: .long(.literal("flag")),
                     placeholder: "flag",
-                    help: .init(abstract: "One more flag for swift build and swift test. Repeat it.")
+                    help: .init(abstract: "One more flag for swift build and swift test, or for xcodebuild. Repeat it.")
                 )
                 Command::Command.Option(\.scratch, name: .long(.literal("scratch")), placeholder: "directory", help: .init(abstract: "The build folder (default: <work>/scratch)."))
                 Command::Command.Option(\.image, name: .long(.literal("image")), placeholder: "name", help: .init(abstract: "The image or machine the group runs on, for its toolchain line."))
@@ -93,7 +96,7 @@
                 Command::Command.Positional<Self, Swift.String>(
                     \.platform,
                     name: "platform",
-                    placeholder: "windows|linux-default|embedded|ios|tvos|watchos|visionos",
+                    placeholder: "windows|linux-default|embedded|ios,tvos,watchos,visionos",
                     help: .init(abstract: "The platform of the sweep.")
                 )
                 Command::Command.Positional<Self, Swift.String>(\.part, name: "group", placeholder: "group", help: .init(abstract: "The id of the group, as plan.json names it."))
@@ -115,8 +118,8 @@
                 }
             }
             do throws(Rule::Rule.Error) {
-                guard ["windows", Rule::Rule.Sweep.defaults, "embedded"].contains(platform) || Rule::Rule.Sweep.Device(rawValue: platform) != nil else {
-                    throw .configuration("<platform> is windows, \(Rule::Rule.Sweep.defaults), embedded, ios, tvos, watchos or visionos, not \(platform)")
+                guard ["windows", Rule::Rule.Sweep.defaults, "embedded"].contains(platform) || !Rule::Rule.Sweep.Device.named(platform).isEmpty else {
+                    throw .configuration("<platform> is windows, \(Rule::Rule.Sweep.defaults), embedded, or ios, tvos, watchos and visionos, one or some joined by commas, not \(platform)")
                 }
                 var run = try Run(self)
                 try await run.go()

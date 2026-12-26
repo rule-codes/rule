@@ -1,6 +1,6 @@
 #if Command
     import JSON
-    internal import Rule
+    package import Rule
 
     extension Rule.Sweep {
         package enum Device: Swift.String, Swift.CaseIterable, Swift.Sendable {
@@ -19,6 +19,12 @@
             case .watchos: "watchOS"
             case .visionos: "visionOS"
             }
+        }
+
+        package static func named(_ platforms: Swift.String) -> [Rule.Sweep.Device] {
+            let devices = platforms.split(separator: ",", omittingEmptySubsequences: false).map { Self(rawValue: Swift.String($0)) }
+            let known = devices.compactMap { $0 }
+            return known.count == devices.count && Swift.Set(known).count == known.count ? known : []
         }
 
         package func admits(_ platforms: [Swift.String]) -> Swift.Bool {

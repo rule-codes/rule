@@ -5,6 +5,7 @@
     import JSON
     import Process
     import Rule
+    import Rule_Sweep
     import Sweep
     import Testing
 
@@ -62,6 +63,39 @@
                     #expect(again == (count < 3))
                 }
                 #expect(run.results.last?.attempts?.map(\.kind) == [.network, .network, .network])
+            }
+
+            @Test
+            func `a run for several device platforms gives each its own result with its own key, in its own folder`() throws {
+                let anchor = try File.Path.Temporary.deterministic(prefix: "rule-sweep-package-tests", key: "", suffix: "")
+                let work = "\(try File.Path.Temporary.sibling(of: anchor, prefix: "rule-sweep-package-devices-"))"
+                defer { Rule.Application.Sweep.remove(work) }
+                try Rule.Application.Compose.make(work)
+                try Rule.Application.Compose.write(#"[{"name": "a", "sha": "0000000000000000000000000000000000000000"}]"#, at: "\(work)/heads.json")
+                try Rule.Application.Compose.write(
+                    #"[{"name": "a", "sha": "0000000000000000000000000000000000000000", "class": "", "platforms": "", "target": "", "files": 1, "dependencies": [], "nested": [], "outside": []}]"#,
+                    at: "\(work)/graph.json"
+                )
+                try Rule.Application.Compose.write(#"{"parts": [{"id": "devices-01", "tested": ["a"], "members": ["a"], "files": 1}]}"#, at: "\(work)/plan.json")
+                var run = try Run(.init(platform: "ios,tvos", part: "devices-01", work: work, deadline: 3600))
+                run.measuring = .init(graph: run.graph, version: "Swift version 6.4", machine: "m")
+                run.say("a", .notrun, "the resolve needed the network and failed", kind: .network)
+                #expect(run.results.map(\.platform) == ["ios", "tvos"])
+                let again = run.again("a")
+                #expect(again)
+                #expect(run.results.isEmpty)
+                run.platforms = ["ios"]
+                run.say("a", .green, "built", proof: .builds(because: "a sweep of iOS builds and runs no test"))
+                run.platforms = ["tvos"]
+                run.say("a", .red, "error: no")
+                run.platforms = ["ios", "tvos"]
+                try run.record(since: .now)
+                let ios = try Rule.Application.Sweep.lines("\(work)/ios/results-devices-01.jsonl").map { try Sweep.Result(json: $0) }
+                let tvos = try Rule.Application.Sweep.lines("\(work)/tvos/results-devices-01.jsonl").map { try Sweep.Result(json: $0) }
+                #expect(ios.map(\.state) == [.green])
+                #expect(tvos.map(\.state) == [.red])
+                let first = try #require(ios.first?.measurement)
+                #expect(first != tvos.first?.measurement)
             }
 
             @Test
