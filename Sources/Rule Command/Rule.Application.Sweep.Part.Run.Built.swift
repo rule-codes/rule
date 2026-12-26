@@ -33,6 +33,10 @@
             var run: (status: Process.Status, text: Swift.String)
             var outages: [Sweep::Sweep.Attempt] = []
             for file in ["results", "crashes", "compile"] { Rule.Application.Sweep.remove("\(composed)/\(file).jsonl") }
+            if let listing {
+                try Rule.Application.Compose.make(composed)
+                try Rule.Application.Compose.write(listing.list.resolved, at: "\(composed)/\(Rule.Application.Sweep.Pinned.resolved)")
+            }
             while true {
                 run = try await tool.run(
                     [rule, "codes", "compose"] + arguments

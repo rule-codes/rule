@@ -59,7 +59,7 @@
                     == "leaf is at \(listed.prefix(7)), not \(moved.prefix(7))"
             )
 
-            pinned.unpin(root)
+            try pinned.unpin(root)
             #expect(!File.System.Stat.exists(at: File.Path("\(root)/.swiftpm/configuration/mirrors.json")))
         }
 
@@ -125,7 +125,7 @@
 
             #expect(File.System.Stat.exists(at: File.Path("\(work)/scratch/checkouts/leaf")))
             #expect(try Rule.Application.Sweep.Pinned.mismatch(in: "\(work)/scratch/checkouts", at: heads, mirrors: pinned.directory) == nil)
-            pinned.unpin(root)
+            try pinned.unpin(root)
             #expect(!File.System.Stat.exists(at: File.Path("\(root)/Tests/\(Rule.Application.Sweep.Pinned.file)")))
         }
     }

@@ -34,7 +34,9 @@
                     with its key and the run and date it came from. A reused result is not kept again. A result that \
                     differs from the stored one with the same key is named in differences=<text> of GITHUB_OUTPUT, and neither is \
                     kept: the test is unstable, or the key misses an input. With --full it writes --started to full/<platform>, \
-                    which says when everything was last measured. The exit status is 0, or 2 when a file could not be read or written.
+                    which says when everything was last measured. With <work>/list.json, a sweep of a list, it keeps instead each result \
+                    and check the jobs left in <work>/keyed-<kind>--<shard>.jsonl in listed/<kind>.jsonl, for the next list, and writes the \
+                    list's digest as list into each record of --run, which census record wrote before. The exit status is 0, or 2 when a file could not be read or written.
                     """
             )
         }
@@ -53,6 +55,16 @@
         package mutating func run() async throws(Rule::Rule.Error) {
             do throws(Rule::Rule.Error) {
                 guard !platform.isEmpty, !run.isEmpty else { throw .configuration("--platform and --run are needed") }
+                if let listing = try Rule.Application.Sweep.Listing(in: work) {
+                    try listing.remember(in: sweeps, run: run, started: started)
+                    let named = try listing.name(records: "\(sweeps)/records", of: run)
+                    guard named > 0 else { throw .configuration("\(sweeps)/records holds no record of \(run)") }
+                    let posts = "\(work)/post/records"
+                    if File.System.Stat.exists(at: try Rule.Application.Compose.path(posts)) { _ = try listing.name(records: posts, of: run) }
+                    print("\(named) records name the list \(listing.list.digest)")
+                    try Rule.Application.Sweep.output(["differences="])
+                    return
+                }
                 let file = "\(sweeps)/results/\(platform).json"
                 var stored = Rule::Rule.Sweep.Stored()
                 var measured: [Sweep::Sweep.Result] = []

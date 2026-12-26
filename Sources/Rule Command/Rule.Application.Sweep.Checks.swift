@@ -109,7 +109,14 @@
                 version: version.out + version.err,
                 machine: image
             )
-            let pinned = Rule.Application.Sweep.Pinned(heads: heads, graph: measuring.graph, directory: "\(work)/pinned")
+            var pinned = Rule.Application.Sweep.Pinned(heads: heads, graph: measuring.graph, directory: "\(work)/pinned")
+            let listed = try Rule.Application.Sweep.Listing.Shard(
+                in: work,
+                id: "\(kind)-\(shard)",
+                measuring: measuring,
+                kinds: hidden ? ["hidden", "hops"] : ["allocations", "validate"]
+            )
+            pinned.versions = listed?.listing.list.resolved
             if hidden {
                 var keys: [Swift.String: Swift.String] = [:]
                 for (name, key) in chosen["keys"].object ?? [] { keys[name] = Swift.String(key) }
@@ -120,6 +127,7 @@
                     keys: keys,
                     measuring: measuring,
                     pinned: pinned,
+                    listed: listed,
                     fleet: fleet,
                     logs: logs,
                     build: "\(work)/hiddenbuild",
@@ -159,10 +167,23 @@
                 try Rule.Application.Compose.write(validate, at: validateFile)
                 try Rule.Application.Compose.write(unused, at: unusedFile)
             }
+            let absent = listed == nil ? [] : Rule::Rule.Counted.Scratch.measuring.filter { heads[$0] == nil }
             for name in names {
                 let head = heads[name] ?? .init(sha: "")
                 let sha = head.sha
                 let commit = try head.commit(of: name)
+                if let kept = try listed?.lines(of: name, owner: head.owner, checks: [("allocations", checks.allocations), ("validate", checks.validate)]) {
+                    allocations += kept[0].reused(at: commit).serialize() + "\n"
+                    validate += kept[1].reused(at: commit).serialize() + "\n"
+                    try Rule.Application.Compose.write(allocations, at: allocationsFile)
+                    try Rule.Application.Compose.write(validate, at: validateFile)
+                    print("\(name): allocations and validate reused from \(kept[0].origin.run)")
+                    continue
+                }
+                guard absent.isEmpty else {
+                    try notrun(name, head, "the list does not hold \(absent.joined(separator: ", ")), which the count is made with")
+                    continue
+                }
                 if Swift.ContinuousClock.now >= end {
                     try notrun(name, head, Self.late)
                     print("\(name): \(Self.late)")
@@ -195,7 +216,7 @@
                     let kept = try Rule.Application.Conformances.absolute(work)
                     let inventory = File(try Rule.Application.Compose.path("\(kept)/inventory.json")).stat.isFile
                     let ran = try await Rule.Application.Sweep.step(
-                        [rule, "codes", "allocations", "--count", "--json", "--build", build, "--baselines", "\(kept)/baselines"]
+                        [rule, "codes", "allocations", "--count", "--json", "--build", build, "--baselines", "\(kept)/baselines\(listed.map { "-\($0.listing.list.digest)" } ?? "")"]
                             + (inventory ? ["--inventory", "\(kept)/inventory.json"] : []),
                         in: root,
                         until: end
@@ -204,7 +225,7 @@
                     late = late || ran.late
                     try Rule.Application.Compose.write(count.out, at: "\(logs)/\(name).allocations.jsonl")
                     try Rule.Application.Compose.write(count.err, at: "\(logs)/\(name).allocations.txt")
-                    pinned.unpin(root)
+                    try pinned.unpin(root)
                     try Rule.Application.Sweep.Form.restore(root, to: commit)
                     unpinned = try Rule.Application.Sweep.Pinned.mismatch(
                         in: "\(build)/allocations/.build/checkouts",
@@ -221,17 +242,20 @@
                 )
                 late = late || package.late
                 try Rule.Application.Compose.write(package.out + package.err, at: "\(logs)/\(name).validate.txt")
-                let named = try await self.unused(
-                    name,
-                    sha: sha,
-                    root: root,
-                    users: Rule::Rule.Sweep.Unused.dependents(of: name, in: graph),
-                    heads: heads,
-                    places: (fleet: users, logs: logs, build: build, records: records),
-                    rule: rule,
-                    census: census,
-                    end: end
-                )
+                let named =
+                    listed != nil
+                    ? (line: Rule::Rule.Sweep.Unused.notrun(name: name, sha: commit, detail: "a sweep of a list reads no unused name"), late: false)
+                    : try await self.unused(
+                        name,
+                        sha: sha,
+                        root: root,
+                        users: Rule::Rule.Sweep.Unused.dependents(of: name, in: graph),
+                        heads: heads,
+                        places: (fleet: users, logs: logs, build: build, records: records),
+                        rule: rule,
+                        census: census,
+                        end: end
+                    )
                 if late || named.late {
                     try notrun(name, head, Self.cut)
                     print("\(name): \(Self.cut)")
@@ -246,6 +270,8 @@
                 var validated = Rule::Rule.Sweep.Checks.validate(name: name, owner: head.owner, sha: commit, status: package.code, output: package.out + package.err)
                 counted.measurement = measured(name, checks.allocations)
                 validated.measurement = measured(name, checks.validate)
+                try listed?.keep(counted.json, as: "allocations", of: name, owner: head.owner, check: checks.allocations)
+                try listed?.keep(validated.json, as: "validate", of: name, owner: head.owner, check: checks.validate)
                 allocations += counted.json.serialize() + "\n"
                 validate += validated.json.serialize() + "\n"
                 unused += named.line.owned(by: head.owner).serialize() + "\n"
@@ -307,6 +333,7 @@
             keys: [Swift.String: Swift.String],
             measuring: Rule.Application.Sweep.Measuring,
             pinned: Rule.Application.Sweep.Pinned,
+            listed: Rule.Application.Sweep.Listing.Shard?,
             fleet: Swift.String,
             logs: Swift.String,
             build: Swift.String,
@@ -315,16 +342,24 @@
             end: Swift.ContinuousClock.Instant
         ) async throws(Rule::Rule.Error) {
             var lines = Swift.Dictionary(kinds.map { ($0, "") }, uniquingKeysWith: { first, _ in first })
-            func keep(_ said: JSON, _ kind: Swift.String, of name: Swift.String) throws(Rule::Rule.Error) {
+            func keep(_ said: JSON, _ kind: Swift.String, of name: Swift.String, reused: Swift.Bool = false) throws(Rule::Rule.Error) {
+                if !reused { try listed?.keep(said, as: kind, of: name, owner: heads[name]?.owner ?? Rule.organization, check: check(kind)) }
                 lines[kind, default: ""] += said.serialize() + "\n"
                 try Rule.Application.Compose.write(lines[kind] ?? "", at: "\(work)/\(kind)-\(shard).jsonl")
                 print("\(name): \(kind) \(Swift.String(said["state"])) (\(Swift.String(said["detail"])))")
+            }
+            func check(_ kind: Swift.String) -> Swift.String {
+                Rule.Application.Sweep.Measuring.check(kind == "hidden" ? .hidden : .hops, [Rule.Application.Compose.platformName])
             }
             for kind in kinds { try Rule.Application.Compose.write("", at: "\(work)/\(kind)-\(shard).jsonl") }
             for name in names {
                 let head = heads[name] ?? .init(sha: "")
                 let commit = try head.commit(of: name)
                 let root = "\(fleet)/\(name)"
+                if let kept = try listed?.lines(of: name, owner: head.owner, checks: kinds.map { ($0, check($0)) }) {
+                    for (kind, line) in zip(kinds, kept) { try keep(line.reused(at: commit, count: keys[name]), kind, of: name, reused: true) }
+                    continue
+                }
                 func line(
                     _ kind: Swift.String,
                     status: Swift.Int,
@@ -332,14 +367,13 @@
                     error: Swift.String,
                     secrets: (status: Swift.Int, output: Swift.String, error: Swift.String)? = nil
                 ) -> JSON {
-                    let check = Rule.Application.Sweep.Measuring.check(kind == "hidden" ? .hidden : .hops, [Rule.Application.Compose.platformName])
-                    return Self.line(
+                    Self.line(
                         kind,
                         name: name,
                         owner: head.owner,
                         sha: commit,
                         key: keys[name] ?? "",
-                        measurement: measuring.measurement(of: name, check: check, roots: [root], checkouts: "\(build)/checkouts"),
+                        measurement: measuring.measurement(of: name, check: check(kind), roots: [root], checkouts: "\(build)/checkouts"),
                         status: status,
                         output: output,
                         error: error,

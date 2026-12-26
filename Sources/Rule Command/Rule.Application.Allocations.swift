@@ -67,7 +67,8 @@
                     with or without backticks; each overload is its own entry, named by its signature, and overloads whose signatures read the same are named with what their where clauses require, `Owner.name(label: E) where S == T`, as the list of declarations not counted prints it. The scratch package \
                     names this one by the GitHub URL of its origin, so it counts the pushed head; with --path <checkout> it reads \
                     that checkout and builds it in edit mode from there, so it counts the checkout as it is, committed or not. \
-                    It resolves with the package's SwiftPM mirrors (.swiftpm/configuration/mirrors.json), when it has them. \
+                    It resolves with the package's SwiftPM mirrors (.swiftpm/configuration/mirrors.json), when it has them, and at the versions of \
+                    .swiftpm/configuration/versions.json, a Package.resolved that a sweep of a list writes. \
                     It enables every trait the package declares, and each scratch test target takes the Swift settings of its library target \
                     (all but MemberImportVisibility and those that turn warnings into errors or pass flags); nothing \
                     is written into this package. A hand-written call may count an async declaration: `Self.record` also takes an async \
@@ -868,7 +869,10 @@
                 }
             }
             if let edit { _ = try await Rule.Application.Sweep.Lint.run(edit.unedit) }
-            _ = try await Rule.Application.Sweep.Lint.run(["swift", "package", "update", "--package-path", scratch])
+            let versions = "\(source.hand ?? source.checkout ?? ".")/\(Rule.Application.Sweep.Pinned.listed)"
+            let listed = File(try Rule.Application.Compose.path(versions)).stat.isFile
+            if listed { try Self.mirror(from: versions, to: "\(scratch)/\(Rule.Application.Sweep.Pinned.resolved)") }
+            _ = try await Rule.Application.Sweep.Lint.run(["swift", "package", listed ? "resolve" : "update", "--package-path", scratch])
             if let edit {
                 let edited = try await Rule.Application.Sweep.Lint.run(edit.edit)
                 guard edited.code == 0 else {

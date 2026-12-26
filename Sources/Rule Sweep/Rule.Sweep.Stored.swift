@@ -41,6 +41,7 @@
             owner: Swift.String,
             in graph: [Swift.String: Rule.Composition.Plan.Node],
             newest: [Swift.String: Swift.String],
+            unresolved: Swift.Bool = false,
             compiler: Swift.String,
             machine: Swift.String,
             check: Swift.String
@@ -49,7 +50,7 @@
             return results["\(owner)/\(name)"]?.last { result in
                 guard Self.decides(result), let measured = result.measurement else { return false }
                 let outside = Self.outside(measured.outside)
-                guard subject.outside.allSatisfy({ outside[$0] != nil }), outside.allSatisfy({ newest[$0.key] == $0.value }) else { return false }
+                guard subject.outside.allSatisfy({ outside[$0] != nil }), outside.allSatisfy({ newest[$0.key] == $0.value || (unresolved && $0.value == "unresolved") }) else { return false }
                 return subject.measurement(resolved: outside, compiler: compiler, machine: machine, check: check).key == measured.key
             }
         }
@@ -76,7 +77,7 @@
             return differences
         }
 
-        static func decides(_ result: Sweep::Sweep.Result) -> Swift.Bool {
+        package static func decides(_ result: Sweep::Sweep.Result) -> Swift.Bool {
             (result.state == .green || result.state == .red) && result.proves && result.unstable?.isEmpty != false
         }
 

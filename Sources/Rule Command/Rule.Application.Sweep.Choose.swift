@@ -83,7 +83,7 @@
                     lintID = Swift.String(try Rule::Rule.Composition.text(at: lintIDFile).filter { !$0.isWhitespace })
                 }
                 guard unlinted || !lintID.isEmpty else { throw .configuration("--lint-id is not given") }
-                let only = self.only.flatMap { $0.split(whereSeparator: \.isWhitespace).map(Swift.String.init) }
+                let only = try Rule.Application.Sweep.Listing.tested(self.only, in: work)
                 var lines: [Swift.String] = []
                 let heads = try Rule.Application.Sweep.heads("\(work)/heads.json").mapValues(\.sha)
                 var state: JSON = .null

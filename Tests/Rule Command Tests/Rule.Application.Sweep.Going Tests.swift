@@ -15,9 +15,9 @@
             }
 
             @Test
-            func `a run of named repositories holds up no sweep of the fleet`() throws {
+            func `a run of named repositories or of a list holds up no sweep of the fleet`() throws {
                 let answer = try JSON.parse(
-                    #"{"workflow_runs":[{"id":3,"html_url":"u3","display_title":"sweep-linux of named repositories"},{"id":2,"html_url":"u2","display_title":"sweep-linux"}]}"#
+                    #"{"workflow_runs":[{"id":4,"html_url":"u4","display_title":"sweep-linux of the list 0a1b"},{"id":3,"html_url":"u3","display_title":"sweep-linux of named repositories"},{"id":2,"html_url":"u2","display_title":"sweep-linux"}]}"#
                 )
                 #expect(Rule.Application.Sweep.Going.earlier(answer) == ["u2"])
             }

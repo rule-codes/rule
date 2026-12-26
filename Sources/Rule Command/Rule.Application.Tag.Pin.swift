@@ -1,7 +1,8 @@
 #if Command
-    import JSON
+    import Git
     import Product_Macro
     import Rule
+    import Rule_Sweep
     import Version
 
     extension Rule.Application.Tag {
@@ -16,11 +17,17 @@
     }
 
     extension Rule.Application.Tag.Pin {
-        var json: JSON {
-            .object(
-                [("name", .string(name)), ("sha", .string(sha)), ("role", .string(role.rawValue))]
-                    + (version.map { [("version", .string($0.description))] } ?? [])
-            )
+        var entry: Rule::Rule.Sweep.List.Entry {
+            get throws(Rule::Rule.Error) {
+                guard let commit = Git.Object.ID(rawValue: sha) else { throw .repository("\(sha) is not the commit of \(name)") }
+                let listed: Rule::Rule.Sweep.List.Role =
+                    switch role {
+                    case .row: .row
+                    case .released: .released
+                    case .outside: .outside
+                    }
+                return .init(name: name, sha: commit, role: listed, version: version)
+            }
         }
     }
 #endif

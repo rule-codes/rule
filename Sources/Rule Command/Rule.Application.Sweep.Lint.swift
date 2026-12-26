@@ -93,6 +93,16 @@
             try Rule.Application.Compose.write("", at: out)
             var lines = ""
             var left = 0
+            let graph = try Rule.Application.Sweep.Listing(in: work) == nil ? [] : try Rule.Application.Sweep.graph("\(work)/graph.json")
+            let version = graph.isEmpty ? "" : try await Rule.Application.Sweep.step(["swift", "--version"], until: end).out
+            let measuring = Rule.Application.Sweep.Measuring(
+                graph: Dictionary(graph.map { ($0.name, $0) }, uniquingKeysWith: { first, _ in first }),
+                version: version,
+                machine: Rule.Application.Compose.platformName
+            )
+            let listed = try Rule.Application.Sweep.Listing.Shard(in: work, id: "lint-\(shard)", measuring: measuring, kinds: ["lint"])
+            let pinned = Rule.Application.Sweep.Pinned(heads: heads, graph: measuring.graph, directory: "\(work)/lintpinned", versions: listed?.listing.list.resolved)
+            let rules = Self.rules
             for name in names {
                 let head = heads[name] ?? .init(sha: "")
                 let sha = head.sha
@@ -102,6 +112,12 @@
                     continue
                 }
                 let commit = try head.commit(of: name)
+                if let kept = try listed?.lines(of: name, owner: head.owner, checks: [("lint", rules)])?.first {
+                    lines += kept.reused(at: commit).serialize() + "\n"
+                    try Rule.Application.Compose.write(lines, at: out)
+                    print("\(name): reused from \(kept.origin.run)")
+                    continue
+                }
                 do throws(Rule::Rule.Error) {
                     try await Rule.Application.Sweep.fetch(name, at: head, into: fleet)
                 } catch {
@@ -146,12 +162,16 @@
                 ]
                 var source = try await Rule.Application.Sweep.step(check, until: end)
                 if !source.late, Self.reading(source.out, root: root).needsDependencies {
+                    if listed != nil { try await pinned.pin(root, to: [name], released: false) }
                     let resolve = try await Rule.Application.Sweep.step(
                         ["swift", "package", "resolve", "--enable-all-traits"],
                         in: root,
                         until: Swift.min(end, Swift.ContinuousClock.now.advanced(by: .seconds(1200)))
                     )
                     try Rule.Application.Compose.write(resolve.out + resolve.err, at: "\(logs)/\(name).resolve.txt")
+                    for file in [Rule.Application.Sweep.Pinned.file, Rule.Application.Sweep.Pinned.listed] where listed != nil {
+                        Rule.Application.Sweep.remove("\(root)/\(file)")
+                    }
                     if resolve.code == 0 {
                         source = try await Rule.Application.Sweep.step(check, until: end)
                     } else {
@@ -185,11 +205,17 @@
                     seconds: seconds
                 )
                 lines += line.json.serialize() + "\n"
+                try listed?.keep(line.json, as: "lint", of: name, owner: head.owner, check: rules)
                 try Rule.Application.Compose.write(lines, at: out)
                 print("\(name): source \(source.code), package \(package.code), \(line.findings.json.serialize()), unmeasured \(lint.unmeasured.count), \(seconds) s")
                 Rule.Application.Sweep.remove(root)
             }
             print("shard \(shard): \(names.count - left) of \(names.count) repositories in \((Swift.ContinuousClock.now - started).components.seconds) s")
+        }
+
+        static var rules: Swift.String {
+            let listing = Rule.Application.Version.listing
+            return listing.isEmpty ? "lint:commit \(Rule.Application.Version.built)" : Rule::Rule.Sweep.Lint.Identity.id(listing: listing)
         }
 
         static let cut = "the shard's time ran out while this repository was linted; it has no line"

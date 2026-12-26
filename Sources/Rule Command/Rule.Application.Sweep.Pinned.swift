@@ -12,11 +12,16 @@
             let heads: [Swift.String: Head]
             let graph: [Swift.String: Rule::Rule.Composition.Plan.Node]
             let directory: Swift.String
+            var versions: Swift.String? = nil
         }
     }
 
     extension Rule.Application.Sweep.Pinned {
         static let file = ".swiftpm/configuration/mirrors.json"
+
+        static let listed = ".swiftpm/configuration/versions.json"
+
+        static let resolved = "Package.resolved"
 
         static let variable = "SWIFTPM_MIRROR_CONFIG"
 
@@ -36,13 +41,18 @@
             return reached.sorted()
         }
 
-        func pin(_ root: Swift.String, to names: [Swift.String], site: Swift.String = "https://github.com") async throws(Rule::Rule.Error) {
+        func pin(
+            _ root: Swift.String,
+            to names: [Swift.String],
+            released: Swift.Bool = true,
+            site: Swift.String = "https://github.com"
+        ) async throws(Rule::Rule.Error) {
             let members = closure(of: names)
             try Rule.Application.Compose.make(directory)
             for name in members {
                 guard let head = heads[name] else { continue }
                 try await Rule.Application.Sweep.fetch(name, at: head, into: directory, site: site)
-                try Rule.Application.Sweep.Form.apply(to: "\(directory)/\(name)")
+                if released { try Rule.Application.Sweep.Form.apply(to: "\(directory)/\(name)") }
             }
             let repositories = members.map { "\(heads[$0]?.owner ?? Rule.organization)/\($0)" }
             let mirrors = Rule.Application.Sweep.Package.Run.mirrors(repositories, in: directory).serialize() + "\n"
@@ -50,11 +60,29 @@
             for package in nested ? [root, "\(root)/Tests"] : [root] {
                 try Rule.Application.Compose.make("\(package)/.swiftpm/configuration")
                 try Rule.Application.Compose.write(mirrors, at: "\(package)/\(Self.file)")
+                guard let versions else { continue }
+                try Rule.Application.Compose.write(versions, at: "\(package)/\(Self.listed)")
+                try Rule.Application.Compose.write(versions, at: "\(package)/\(Self.resolved)")
             }
         }
 
-        func unpin(_ root: Swift.String) {
+        func unpin(_ root: Swift.String) throws(Rule::Rule.Error) {
             for package in [root, "\(root)/Tests"] { Rule.Application.Sweep.remove("\(package)/\(Self.file)") }
+            guard versions != nil else { return }
+            for folder in ["", "Tests/"] {
+                Rule.Application.Sweep.remove("\(root)/\(folder)\(Self.listed)")
+                Rule.Application.Sweep.remove("\(root)/\(folder)\(Self.resolved)")
+                let path = try Rule.Application.Compose.path(root)
+                guard let file = Git.Path(rawValue: "\(folder)\(Self.resolved)") else { continue }
+                let text: Swift.String?
+                do throws(Git.Client.Error) {
+                    let client = Git.Client()
+                    text = try client.contents(of: file, at: try client.head(at: path), in: path).map { Swift.String(decoding: $0, as: Swift.UTF8.self) }
+                } catch {
+                    throw .repository("cannot put \(file) of \(root) back: \(error)")
+                }
+                if let text { try Rule.Application.Compose.write(text, at: "\(root)/\(file)") }
+            }
         }
 
         static func mismatch(

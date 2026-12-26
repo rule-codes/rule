@@ -29,6 +29,7 @@
             var removed: Swift.Set<Swift.String> = []
             var untested: Swift.Set<Swift.String> = []
             var measuring: Rule.Application.Sweep.Measuring? = nil
+            let listing: Rule.Application.Sweep.Listing?
             var attempts: [Swift.String: [Sweep::Sweep.Attempt]] = [:]
             var unpassed: [Swift.String: [Sweep::Sweep.Unpassed]] = [:]
             var builds = 0
@@ -50,6 +51,7 @@
                 self.plan = part
                 self.whole = part.tested
                 self.heads = try Rule.Application.Sweep.heads("\(work)/heads.json")
+                self.listing = try .init(in: work)
                 var graph: [Swift.String: Rule::Rule.Composition.Plan.Node] = [:]
                 for node in try Rule.Application.Sweep.graph("\(work)/graph.json") { graph[node.name] = node }
                 self.graph = graph
@@ -851,6 +853,9 @@
                     untraited: command.untraited
                 )
             )
+            let shard = try measuring.flatMap { measuring throws(Rule::Rule.Error) in
+                try Rule.Application.Sweep.Listing.Shard(in: work, id: plan.id, measuring: measuring, kinds: [])
+            }
             for result in results.dropFirst(lines.count) {
                 var result = result
                 result.measurement = measuring?.measurement(
@@ -859,6 +864,7 @@
                     roots: ["\(work)/composed"],
                     checkouts: "\(work)/composed/.build/checkouts"
                 )
+                try shard?.keep(result, platform: platform, check: check)
                 lines.append(result.json.serialize() + "\n")
             }
         }

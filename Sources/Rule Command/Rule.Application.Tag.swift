@@ -40,7 +40,9 @@
                     any depth, and that the set does not name is pinned too: at the tag of its newest released \
                     version when it has one, else at its head. The snapshot, one commit for each repository, goes to \
                     <directory>/snapshot.json ([{"name", "sha", "role", "version"}], the role being row, released or \
-                    outside; one outside has no version). A version that breaks the newest released one (another \
+                    outside; one outside has no version), with the packages the allocation count is made with (outside) and each \
+                    package from outside the fleet (role package) at the version the snapshot resolves with; rule codes sweep \
+                    list gives that file to the sweeps. A version that breaks the newest released one (another \
                     middle number below 1.0.0, another first number after) is released together with everything that \
                     takes the package: a row may not be tagged while a package of rule-codes that takes it, by \
                     census's catalogue, is not in the set, and the command names each; a package of another \

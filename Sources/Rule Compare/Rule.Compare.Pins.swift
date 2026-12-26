@@ -30,7 +30,11 @@
                 var parts = location.split(separator: "/").suffix(2).map(Swift.String.init)
                 guard parts.count == 2 else { continue }
                 if parts[1].hasSuffix(".git") { parts[1] = Swift.String(parts[1].dropLast(4)) }
-                pins[.init(owner: parts[0].lowercased(), name: parts[1].lowercased())] = Pin(checkout: parts[1], revision: revision)
+                pins[.init(owner: parts[0].lowercased(), name: parts[1].lowercased())] = Pin(
+                    checkout: parts[1],
+                    revision: revision,
+                    version: Swift.String(entry["state"]["version"] as JSON?)
+                )
             }
             self.init(pins)
         }

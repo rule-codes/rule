@@ -105,7 +105,7 @@
 
         package mutating func run() async throws(Rule::Rule.Error) {
             do throws(Rule::Rule.Error) {
-                var names = only.flatMap { $0.split(whereSeparator: \.isWhitespace).map(Swift.String.init) }
+                var names = tested.isEmpty ? try Rule.Application.Sweep.Listing.tested(only, in: Rule.Application.Sweep.Heads.directory(of: graph)) : Rule.Application.Sweep.Part.names(only)
                 if !tested.isEmpty {
                     names += try Rule::Rule.Composition.text(at: try Rule.Application.Compose.path(tested))
                         .split(whereSeparator: \.isWhitespace).map(Swift.String.init)

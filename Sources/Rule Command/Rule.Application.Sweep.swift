@@ -56,6 +56,7 @@
             case reader(Reader)
             case reuse(Reuse)
             case remember(Remember)
+            case list(List)
         }
     }
 
@@ -218,7 +219,7 @@
             .init(
                 name: "sweep",
                 abstract:
-                    "The steps of the fleet sweep: heads, fetch, graph, plan, groups, part, lint, checks, reports, choose, package, reason, harness, push, expectations, lint-id, claim, keep, probe, fixture, judge, alarm, settle, moved, start, loosened, harness-record, last, going, devices, macos, credential, skip, expiry, checkout, build, within, failures, database, server, reader, reuse and remember."
+                    "The steps of the fleet sweep: heads, fetch, graph, plan, groups, part, lint, checks, reports, choose, package, reason, harness, push, expectations, lint-id, claim, keep, probe, fixture, judge, alarm, settle, moved, start, loosened, harness-record, last, going, devices, macos, credential, skip, expiry, checkout, build, within, failures, database, server, reader, reuse, remember and list."
             )
         }
 
@@ -489,6 +490,12 @@
                         initial: { .init() },
                         map: Self.remember
                     )
+                    Command::Command.Subcommand.Case(
+                        "list",
+                        help: .init(abstract: "Put a list of commits where a sweep can measure it, and print the digest that names it."),
+                        initial: { .init() },
+                        map: Self.list
+                    )
                 }
             }
         }
@@ -670,6 +677,10 @@
             case .remember(var command):
                 try await command.run()
                 self = .remember(command)
+
+            case .list(var command):
+                try await command.run()
+                self = .list(command)
             }
         }
     }

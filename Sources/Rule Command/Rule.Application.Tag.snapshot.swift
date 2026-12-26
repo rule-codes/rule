@@ -1,6 +1,5 @@
 #if Command
     import Async_Fanout
-    import JSON
     import Rule
     import Rule_Composition
 
@@ -33,10 +32,7 @@
         ) async throws(Rule::Rule.Error) -> Reading {
             let fleet = "\(root)/fleet"
             let (snapshot, members) = try await Self.snapshot(of: release, beneath: role, built: built, in: fleet)
-            try Rule.Application.Compose.write(
-                JSON.array(snapshot.map(\.json)).serialize() + "\n",
-                at: "\(root)/snapshot.json"
-            )
+            _ = try await Self.list(snapshot, of: members, in: root)
             print("snapshot: \(snapshot.count) commits, \(release.names.count) of the set, in \(root)/snapshot.json")
             let rowNames = Swift.Set(snapshot.lazy.filter { $0.role == .row }.map(\.name))
             let rows = members.filter { rowNames.contains("\($0.name)") }
@@ -79,7 +75,7 @@
                 }
                 snapshot += pins
                 members += try await Self.members(pins, in: fleet)
-                names = Rule::Rule.Composition.absences(among: members, organization: Rule.organization).map(\.name)
+                names = Self.absent(among: members, pinned: snapshot, counting: role == .outside)
             }
             return (snapshot, members)
         }

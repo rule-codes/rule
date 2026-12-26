@@ -38,7 +38,8 @@
                     network failed. A test that failed and passed under one key is unstable. The repository is then red \
                     and its result names the test in unstable, also in every later run, until its content, or that of a \
                     package beneath it, changes. The results are written in place, and so are the lines, unless --aside \
-                    says that the run measured other commits than the newest. It writes machine=<reason> to \
+                    says that the run measured other commits than the newest. With <work>/list.json, a sweep of a list, a result \
+                    or a check measured at another commit or version than the list's is first made notrun, with the reason. It writes machine=<reason> to \
                     GITHUB_OUTPUT when the machine or the network failed three attempts in a row of a repository in <work>/heads.json, else \
                     machine=. The exit status is 0, or 2 when a file could not be read or written.
                     """
@@ -71,6 +72,7 @@
         }
 
         func settle() throws(Rule::Rule.Error) -> Swift.String? {
+            try Rule.Application.Sweep.Listing(in: work)?.hold()
             let folder = "\(sweeps)/attempts"
             let kept = "\(folder)/\(platform).jsonl"
             var steadiness = Rule::Rule.Sweep.Steadiness(lines: try Rule.Application.Sweep.lines(kept))

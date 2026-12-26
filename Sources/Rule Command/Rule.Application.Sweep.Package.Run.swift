@@ -30,6 +30,7 @@
             var mirrors: Swift.String = ""
             var linking: [Swift.String] = []
             var measuring: Rule.Application.Sweep.Measuring? = nil
+            let listing: Rule.Application.Sweep.Listing?
             var attempts: [Sweep::Sweep.Attempt] = []
             var unpassed: [Sweep::Sweep.Unpassed] = []
             var step: (began: Swift.ContinuousClock.Instant, allowed: Swift.Duration)? = nil
@@ -50,6 +51,7 @@
                 }
                 self.plan = part
                 self.heads = try Rule.Application.Sweep.heads("\(work)/heads.json")
+                self.listing = try .init(in: work)
                 var graph: [Swift.String: Rule::Rule.Composition.Plan.Node] = [:]
                 for node in try Rule.Application.Sweep.graph("\(work)/graph.json") { graph[node.name] = node }
                 self.graph = graph
@@ -69,6 +71,7 @@
         ) async throws(Rule::Rule.Error) -> (detail: Swift.String, proof: Rule::Rule.Sweep.Proof?, seconds: Swift.Int?)? {
             try Rule.Application.Compose.make("\(root)/.swiftpm/configuration")
             try Rule.Application.Compose.write(mirrors + "\n", at: "\(root)/.swiftpm/configuration/mirrors.json")
+            if let listing { try Rule.Application.Compose.write(listing.list.resolved, at: "\(root)/\(Rule.Application.Sweep.Pinned.resolved)") }
             self.scratch = try Self.clean(folder)
             let directory = File.Directory(try Rule.Application.Compose.path(root))
             let log = "\(logs)/\(name).resolve.log"
@@ -496,7 +499,7 @@
                     seconds: seconds.map { Cardinal(UInt(clamping: $0)) },
                     measurement: measuring?.measurement(
                         of: name,
-                        check: Rule.Application.Sweep.Measuring.check(.package, [platform] + command.flags),
+                        check: check(on: platform),
                         roots: ["\(work)/fleet/\(name)", "\(work)/fleet/\(name)/Tests"],
                         checkouts: "\(scratch)/checkouts"
                     ),
@@ -561,6 +564,7 @@
                     say(name, .notrun, "the part's time ran out before this package")
                     continue
                 }
+                if !devices.isEmpty, try reuse(name) { continue }
                 if let error = unfetched[name] {
                     attempts = Rule.Application.Sweep.unfetched(error)
                     say(name, .notrun, "its checkout could not be fetched: \(error)")
@@ -593,6 +597,32 @@
             return true
         }
 
+        func check(on platform: Swift.String) -> Swift.String {
+            Rule.Application.Sweep.Measuring.check(.package, [platform] + command.flags)
+        }
+
+        func shard() throws(Rule::Rule.Error) -> Rule.Application.Sweep.Listing.Shard? {
+            guard let measuring else { return nil }
+            return try .init(in: work, id: plan.id, measuring: measuring, kinds: platforms)
+        }
+
+        mutating func reuse(_ name: Swift.String) throws(Rule::Rule.Error) -> Swift.Bool {
+            guard let head = heads[name], let shard = try shard() else { return false }
+            var kept: [Sweep::Sweep.Result] = []
+            for platform in platforms {
+                guard let result = try shard.result(of: name, owner: head.owner, platform: platform, check: check(on: platform)) else { return false }
+                kept.append(result)
+            }
+            for (platform, result) in zip(platforms, kept) {
+                try shard.keep(result, platform: platform, check: check(on: platform))
+                var result = result
+                result.reuse(at: try head.commit(of: name), in: plan.id)
+                results.append(result)
+                print("\(result.state) \(name) \(platform) \(result.detail)")
+            }
+            return true
+        }
+
         func folders() throws(Rule::Rule.Error) -> [(path: Swift.String, platform: Swift.String)] {
             guard devices.count > 1 else { return [(work, command.platform)] }
             let names = command.platform.split(separator: ",").map(Swift.String.init)
@@ -602,6 +632,12 @@
 
         func record(since started: Swift.ContinuousClock.Instant) throws(Rule::Rule.Error) {
             Rule.Application.Sweep.remove(scratch)
+            if let shard = try shard() {
+                for result in results where result.origin == nil {
+                    let platform = result.platform ?? command.platform
+                    try shard.keep(result, platform: platform, check: check(on: platform))
+                }
+            }
             let seconds = Swift.Int((Swift.ContinuousClock.now - started).components.seconds)
             let timing = Sweep::Sweep.Timing(part: plan.id, seconds: Cardinal(UInt(clamping: seconds))).json.serialize() + "\n"
             let measured = Swift.Dictionary(grouping: results) { $0.platform }

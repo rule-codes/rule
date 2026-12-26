@@ -47,7 +47,8 @@
                     <work>/results-reused.jsonl with the run and the date it came from, and the repository is not run. \
                     Only a pass that proves something and a failure are stored. A repository that an earlier run still \
                     measures at the same commit (its plan and heads in a folder of --open) is not run either. The rest goes to \
-                    <work>/run.txt. With --full nothing is reused and every repository is run. The exit status is 0, or 2 when the work directory \
+                    <work>/run.txt. With <work>/list.json, a sweep of a list, the results kept for lists (<work>/listed-<platform>.jsonl) count too, \
+                    the versions of the packages from outside are the list's, and no earlier run is waited for. With --full nothing is reused and every repository is run. The exit status is 0, or 2 when the work directory \
                     could not be read.
                     """
             )
@@ -108,15 +109,16 @@
                 guard !platform.isEmpty else { throw .configuration("--platform names no platform") }
                 let heads = try Rule.Application.Sweep.heads("\(work)/heads.json")
                 let nodes = try Rule.Application.Sweep.graph("\(work)/graph.json")
-                let asked = Swift.Set(Rule.Application.Sweep.Part.names(only))
+                let asked = Swift.Set(try Rule.Application.Sweep.Listing.tested(only, in: work))
+                let listing = try Rule.Application.Sweep.Listing(in: work)
                 let tested = narrow && asked.isEmpty ? try Rule.Application.Sweep.owed("\(work)/tested.txt") : asked
                 let names = nodes.map(\.name).filter { tested.contains($0) || (tested.isEmpty && !narrow) }
                 var reused: [Sweep::Sweep.Result] = []
                 if !full, !machine.isEmpty {
-                    reused = try await results(of: names, heads: heads, nodes: nodes)
+                    reused = try await results(of: names, heads: heads, nodes: nodes, on: listing)
                 }
                 let done = Swift.Set(reused.map(\.name))
-                let going = full ? [:] : try underway(heads: heads).filter { !done.contains($0.key) }
+                let going = full || listing != nil ? [:] : try underway(heads: heads).filter { !done.contains($0.key) }
                 let left = names.filter { !done.contains($0) && going[$0] == nil }
                 try Rule.Application.Compose.write(reused.map { $0.json.serialize() + "\n" }.joined(), at: "\(work)/results-reused.jsonl")
                 try Rule.Application.Compose.write(left.joined(separator: "\n") + "\n", at: "\(work)/run.txt")
@@ -149,7 +151,8 @@
         func results(
             of names: [Swift.String],
             heads: [Swift.String: Rule.Application.Sweep.Head],
-            nodes: [Rule::Rule.Composition.Plan.Node]
+            nodes: [Rule::Rule.Composition.Plan.Node],
+            on listing: Rule.Application.Sweep.Listing? = nil
         ) async throws(Rule::Rule.Error) -> [Sweep::Sweep.Result] {
             let named = repository.isEmpty ? (Environment.read("GITHUB_REPOSITORY") ?? "") : repository
             let owner = named.isEmpty ? "\(Rule.organization)/.github" : named
@@ -160,10 +163,13 @@
                 ])
                 stored = try .init(json: try JSON.parse(text))
             } catch {
-                Console.Output.error("results/\(platform).json of \(owner) cannot be read; nothing is reused: \(error)\n")
-                return []
+                Console.Output.error("results/\(platform).json of \(owner) cannot be read; nothing of it is reused: \(error)\n")
+                guard listing != nil else { return [] }
+                stored = .init()
             }
             let check = try await check()
+            let graph = Swift.Dictionary(nodes.map { ($0.name, $0) }, uniquingKeysWith: { first, _ in first })
+            if let listing { return try results(of: names, heads: heads, graph: graph, on: listing, stored: stored, check: check) }
             var outside: Swift.Set<Swift.String> = []
             for name in names {
                 for result in stored.results["\(heads[name]?.owner ?? "")/\(name)"] ?? [] {
@@ -178,16 +184,45 @@
                 )
                 if listing.code == 0, let tag = Rule::Rule.Sweep.Tag.latest(in: listing.out) { newest[each] = "\(tag.head)" }
             }
-            let graph = Swift.Dictionary(nodes.map { ($0.name, $0) }, uniquingKeysWith: { first, _ in first })
             let compiler = Rule.Application.Sweep.Measuring.compiler(in: self.compiler)
             var reused: [Sweep::Sweep.Result] = []
             for name in names {
                 guard let head = heads[name],
                     var result = stored.result(of: name, owner: head.owner, in: graph, newest: newest, compiler: compiler, machine: machine, check: check)
                 else { continue }
-                result.sha = try head.commit(of: name)
-                result.part = "\(platform)-reused"
-                if let origin = result.origin { result.detail = "\(result.detail) (reused from \(origin.run) of \(origin.at): nothing it was measured on has changed)" }
+                result.reuse(at: try head.commit(of: name), in: "\(platform)-reused")
+                reused.append(result)
+            }
+            return reused
+        }
+
+        func results(
+            of names: [Swift.String],
+            heads: [Swift.String: Rule.Application.Sweep.Head],
+            graph: [Swift.String: Rule::Rule.Composition.Plan.Node],
+            on listing: Rule.Application.Sweep.Listing,
+            stored: Rule::Rule.Sweep.Stored,
+            check: Swift.String
+        ) throws(Rule::Rule.Error) -> [Sweep::Sweep.Result] {
+            let measuring = Rule.Application.Sweep.Measuring(graph: graph, version: compiler, machine: machine)
+            guard let shard = try Rule.Application.Sweep.Listing.Shard(in: listing.work, id: "reused", measuring: measuring, kinds: [platform]) else { return [] }
+            var reused: [Sweep::Sweep.Result] = []
+            for name in names {
+                guard let head = heads[name],
+                    var result = try shard.result(of: name, owner: head.owner, platform: platform, check: check)
+                        ?? stored.result(
+                            of: name,
+                            owner: head.owner,
+                            in: graph,
+                            newest: listing.list.versions,
+                            unresolved: true,
+                            compiler: measuring.compiler,
+                            machine: machine,
+                            check: check
+                        )
+                else { continue }
+                try shard.keep(result, platform: platform, check: check)
+                result.reuse(at: try head.commit(of: name), in: "\(platform)-reused")
                 reused.append(result)
             }
             return reused

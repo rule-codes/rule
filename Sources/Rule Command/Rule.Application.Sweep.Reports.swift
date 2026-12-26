@@ -166,21 +166,27 @@
             } catch {
                 Console.Output.error("rule codes sweep reports: nothing beneath a package is pinned: \(error)\n")
             }
-            let pinned = Rule.Application.Sweep.Pinned(
+            var pinned = Rule.Application.Sweep.Pinned(
                 heads: heads,
                 graph: Dictionary(graph.map { ($0.name, $0) }, uniquingKeysWith: { first, _ in first }),
                 directory: "\(work)/reportpinned"
             )
-            let tags = census.isEmpty || run.isEmpty ? [:] : await Self.held()
+            let listing = try Rule.Application.Sweep.Listing(in: work)
+            pinned.versions = listing?.list.resolved
+            let tags = census.isEmpty || run.isEmpty || listing != nil ? [:] : await Self.held()
             let started = Swift.ContinuousClock.now
             let end = started.advanced(by: .seconds(deadline))
             let version = try await Rule.Application.Sweep.step(["swift", "--version"], until: end)
             let measuring = Rule.Application.Sweep.Measuring(graph: pinned.graph, version: version.out + version.err, machine: image)
+            let checks = Self.methods.map { (kind: "\($0)", check: Rule.Application.Sweep.Measuring.check($0, [Rule.Application.Compose.platformName])) }
+            let listed = try Rule.Application.Sweep.Listing.Shard(in: work, id: "reports-\(shard)", measuring: measuring, kinds: checks.map(\.kind))
             for name in names {
                 let head = heads[name] ?? .init(sha: "")
                 let commit = try head.commit(of: name)
                 let lines: Lines
-                if Swift.ContinuousClock.now >= end {
+                if let kept = try listed?.lines(of: name, owner: head.owner, checks: checks) {
+                    lines = try Self.lines(kept.map { $0.reused(at: commit) })
+                } else if Swift.ContinuousClock.now >= end {
                     lines = Self.notrun(name, owner: head.owner, sha: commit, detail: Rule.Application.Sweep.Checks.late, measuring: measuring)
                 } else {
                     lines = try await measure(
@@ -197,7 +203,8 @@
                         records: records,
                         readmes: readmes
                     )
-                    if !census.isEmpty, !run.isEmpty {
+                    for (each, line) in zip(checks, Self.json(lines)) { try listed?.keep(line, as: each.kind, of: name, owner: head.owner, check: each.check) }
+                    if !census.isEmpty, !run.isEmpty, listed == nil {
                         do throws(Rule::Rule.Error) {
                             try await tagged(name, owner: head.owner, held: tags["\(head.owner)/\(name)".lowercased()], census: census, fleet: fleet, logs: logs, records: records)
                         } catch {
@@ -341,6 +348,22 @@
         }
 
         typealias Lines = (interface: Sweep::Sweep.Check, readme: Sweep::Sweep.Readme, coverage: Sweep::Sweep.Check, laws: Sweep::Sweep.Check, conformances: Sweep::Sweep.Check)
+
+        static let methods: [Rule::Rule.Sweep.Method] = [.interface, .readme, .coverage, .laws, .conformances]
+
+        static func json(_ lines: Lines) -> [JSON] {
+            [lines.interface.json, lines.readme.json, lines.coverage.json, lines.laws.json, lines.conformances.json]
+        }
+
+        static func lines(_ kept: [JSON]) throws(Rule::Rule.Error) -> Lines {
+            do throws(JSON.Error) {
+                return (
+                    try .init(json: kept[0]), try .init(json: kept[1]), try .init(json: kept[2]), try .init(json: kept[3]), try .init(json: kept[4])
+                )
+            } catch {
+                throw .configuration("a kept report cannot be read: \(error)")
+            }
+        }
 
         private static func measurement(
             _ method: Rule::Rule.Sweep.Method,

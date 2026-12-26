@@ -16,6 +16,7 @@
             package var output: Swift.Bool = false
             package var forks: Swift.Bool = false
             package var pins: [Swift.String] = []
+            package var list: Swift.String = ""
 
             package init(into: Swift.String = "work/heads.json", at: Swift.String = "", held: Swift.String = "") {
                 self.into = into
@@ -34,7 +35,10 @@
                     The file is [{"name", "owner", "sha"}], sorted by name, with no archived repository, no repository \
                     without a head, and no .github repository of an organization other than rule-codes. --at names heads \
                     in place of the pushed ones, as name@commit separated by spaces; with --only, the repositories a \
-                    sweep is asked for, a head named by --at while --only is empty is refused. --forks reads rule-forks too: a sweep \
+                    sweep is asked for, a head named by --at while --only is empty is refused. --list names a list of commits by its digest: \
+                    the file then holds the commits of lists/<digest>.json on the branch sweeps of GITHUB_REPOSITORY (rule codes sweep list \
+                    puts it there) and no head of main, the list goes to list.json beside it, and the results kept for lists \
+                    (listed/) to listed-<kind>.jsonl. --forks reads rule-forks too: a sweep \
                     builds the forks, the harness, which pushes what it changes, does not. --held is what a census answers when \
                     asked what it holds; with it, the organizations read are those the answer names under "owners", when \
                     it names any. --output writes started=<now, UTC> to \
@@ -66,6 +70,12 @@
                     name: .long(.literal("only")),
                     placeholder: "name ...",
                     help: .init(abstract: "The repositories the sweep is asked for, separated by spaces.")
+                )
+                Command::Command.Option(
+                    \.list,
+                    name: .long(.literal("list")),
+                    placeholder: "digest",
+                    help: .init(abstract: "Take the commits of this list in place of the pushed heads.")
                 )
                 Command::Command.Option(
                     \.held,
@@ -168,7 +178,8 @@
                 var total = 0
                 var read = 0
                 let named = held.isEmpty ? Self.organizations : Self.organizations(held: try Rule.Application.Sweep.read(held))
-                let organizations = Self.organizations(named, forks: forks)
+                let organizations = list.isEmpty ? Self.organizations(named, forks: forks) : []
+                if !list.isEmpty { entries = try await listed() }
                 for organization in organizations {
                     let nodes = try await Self.gh([
                         "api", "graphql", "--paginate", "-f", "org=\(organization)", "-f", "query=\(Self.query)",
@@ -189,7 +200,7 @@
                 for pair in at.split(separator: " ") { print(pair.split(separator: "@", maxSplits: 1).joined(separator: " at ")) }
                 if output {
                     let started = Rule.Application.Sweep.Claim.text(Swift.Int(Time.Instant.realtime().seconds)) ?? ""
-                    let pinned = try Self.pinned(pins, entries: entries)
+                    let pinned = try Self.pinned(pins, entries: list.isEmpty ? entries : try await tools())
                     for (name, sha) in pinned { print("\(name) at \(sha)") }
                     try Rule.Application.Sweep.output(["started=\(started)"] + pinned.map { "\($0.name)=\($0.sha)" })
                 }

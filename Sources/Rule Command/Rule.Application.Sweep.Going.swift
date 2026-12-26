@@ -54,10 +54,13 @@
 
         package static let named = " of named repositories"
 
+        package static let listed = " of the list "
+
         package static func earlier(_ answer: JSON, before: Swift.Int = .max) -> [Swift.String] {
             (answer["workflow_runs"].array ?? []).compactMap { run in
                 guard let id = Swift.Int(run["id"]), id < before else { return nil }
-                guard !Swift.String(run["display_title"]).hasSuffix(named) else { return nil }
+                let title = Swift.String(run["display_title"])
+                guard !title.hasSuffix(named), !title.contains(listed) else { return nil }
                 return Swift.String(run["html_url"])
             }
         }

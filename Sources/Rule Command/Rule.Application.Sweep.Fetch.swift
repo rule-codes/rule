@@ -35,7 +35,8 @@
                     time, each in four attempts. A checkout already there is kept. --graph then writes the graph of the \
                     fetched fleet to a file, as rule codes sweep graph prints it. --inventory keeps rule.codes' \
                     inventory, read with retries, in a file, and --roles census's roles, so that later jobs read them \
-                    from there. The exit status is 0 when every repository was fetched, 1 when one was not (each is \
+                    from there. With list.json beside --heads (a sweep of a list), a package of the fleet that the \
+                    list lacks and one of its packages names is refused, for it would be read at main. The exit status is 0 when every repository was fetched, 1 when one was not (each is \
                     named on standard error), 2 when the heads, the inventory, the roles or the graph could not be read.
                     """
             )
@@ -102,6 +103,9 @@
                 heads: heads,
                 inventory: try Rule::Rule.Inventory(Swift.Array(inventoryText.utf8))
             )
+            if let strangers = try Rule.Application.Sweep.Listing(in: Rule.Application.Sweep.Heads.directory(of: self.heads))?.strangers(among: nodes), !strangers.isEmpty {
+                throw .configuration("the list does not hold every package of the fleet that its packages take: \(strangers.joined(separator: "; "))")
+            }
             try Rule.Application.Compose.write(JSON.array(nodes.map(\.json)).serialize() + "\n", at: graph)
             print("graph of \(nodes.count) repositories")
         }

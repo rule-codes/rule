@@ -306,9 +306,12 @@
         ) async throws(Rule::Rule.Error) -> (answers: [Rule::Rule.Conformance.Question: Rule::Rule.Conformance.Answer], failure: [Rule::Rule.Conformance.Diagnostic]?) {
             let directory = "\(probe)/Sources/ConformanceProbe"
             try Rule.Application.Allocations.create(directory)
-            Rule.Application.Sweep.remove("\(probe)/Package.resolved")
             let mirrors = Rule.Application.Sweep.Pinned.file
             try Rule.Application.Allocations.mirror(from: "\(dependency)/\(mirrors)", to: "\(probe)/\(mirrors)")
+            try Rule.Application.Allocations.mirror(
+                from: "\(dependency)/\(Rule.Application.Sweep.Pinned.listed)",
+                to: "\(probe)/\(Rule.Application.Sweep.Pinned.resolved)"
+            )
             let traits = try await Self.traits(of: dependency)
             try Rule.Application.Rename.write(Self.manifest(dependency: dependency, products: products, traits: traits), to: Rule.Application.Compose.path("\(probe)/Package.swift"))
             var answers: [Rule::Rule.Conformance.Question: Rule::Rule.Conformance.Answer] = [:]
