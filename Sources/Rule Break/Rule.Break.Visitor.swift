@@ -10,13 +10,15 @@
             let file: Git::Git.Path
             let converter: SourceLocationConverter
             let uses: Rule.Break.Uses
+            let own: Rule.Break.Uses
             let platform: Rule.Break.Platform
             var breaks: [Rule.Break] = []
             var seen: [Swift.String: Swift.Int] = [:]
 
-            init(file: Git::Git.Path, converter: SourceLocationConverter, uses: Rule.Break.Uses, platform: Rule.Break.Platform) {
+            init(file: Git::Git.Path, converter: SourceLocationConverter, uses: Rule.Break.Uses, own: Rule.Break.Uses, platform: Rule.Break.Platform) {
                 self.file = file
                 self.uses = uses
+                self.own = own
                 self.platform = platform
                 self.converter = converter
                 super.init(viewMode: .sourceAccurate)
@@ -45,7 +47,7 @@
 
             override func visit(_ node: InfixOperatorExprSyntax) -> SyntaxVisitorContinueKind {
                 if let sign = node.operator.as(BinaryOperatorExprSyntax.self)?.operator.text, let shifted = Self.shifted[sign],
-                    !Self.isSame(node, sign)
+                    !Self.isSame(node, sign), !uses.edge.isCaught(node, sign)
                 {
                     let (left, right) = (Self.span(node.leftOperand), Self.span(node.rightOperand))
                     add(
@@ -279,7 +281,7 @@
             let start = converter.location(for: node.positionAfterSkippingLeadingTrivia)
             let declaration = Rule.Break.Declaration(holding: node)
             if let names = declaration?.names, names.contains(where: Self.texts.contains) { return }
-            if Rule.Break.Declaration.isAside(around: node, in: uses) { return }
+            if Rule.Break.Declaration.isAside(around: node, in: uses, own: own) { return }
             let held = [file.description, declaration?.path.joined(separator: ".") ?? "", declaration?.tokens ?? "", kind.spelled, change]
                 .joined(separator: "\n")
             let ordinal = seen[held, default: 0]

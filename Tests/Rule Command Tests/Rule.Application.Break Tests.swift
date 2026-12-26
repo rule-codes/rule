@@ -172,6 +172,17 @@
                 _ = try await Rule.Application.Sweep.Lint.run(["kill", "\(other)"])
             }
 
+            @Test func `a push reads one line for each unnoticed change, and their number`() {
+                let found = Rule::Rule.Break.Source("func a() {\n    if ready { go() }\n    stop()\n}", file: "Sources/Side.swift").breaks.filter { $0.kind != .body }
+                #expect(
+                    Rule.Application.Break.Trial.pushed(found) == [
+                        "Sources/Side.swift:2: `ready` negated", "Sources/Side.swift:2: `go()` deleted", "Sources/Side.swift:3: `stop()` deleted",
+                        "3 changes on changed lines that no test notices",
+                    ]
+                )
+                #expect(Rule.Application.Break.Trial.pushed([]) == ["0 changes on changed lines that no test notices"])
+            }
+
             @Test func `a run that a limit ended is stopped, and any other failure has noticed the break`() {
                 #expect([0, 69].map(Rule.Application.Break.Verdict.init(code:)) == [.unnoticed, .unnoticed])
                 #expect([124, 137, 152].map(Rule.Application.Break.Verdict.init(code:)) == [.stopped, .stopped, .stopped])
