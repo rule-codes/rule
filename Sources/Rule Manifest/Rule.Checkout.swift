@@ -16,6 +16,11 @@
             var packages = Manifest.Packages(top: top, folder: folder)
             let graph = packages.graph(at: packages.written)
             let leaf = packages.leaf(of: graph, folder: folder)
+            var facts = graph.map { graph in written.compactMap { packages.facts(of: $0, in: graph) } } ?? []
+            if let graph {
+                let tested = Swift.Set(facts.compactMap(\.tested)).subtracting(written).sorted()
+                facts += tested.compactMap { packages.facts(of: $0, in: graph) }
+            }
             self.init(
                 repository: repository,
                 folder: folder,
@@ -25,7 +30,7 @@
                 leaf: leaf?.leaf,
                 inferred: leaf?.inferred ?? false,
                 store: graph.map { packages.store(in: $0) } ?? false,
-                facts: graph.map { graph in written.compactMap { packages.facts(of: $0, in: graph) } } ?? []
+                facts: facts
             )
         }
     }

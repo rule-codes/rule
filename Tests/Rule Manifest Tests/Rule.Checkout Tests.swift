@@ -68,6 +68,14 @@
                 #expect(facts["Guestbook Store Tests"]?.tested == "Guestbook Store")
             }
 
+            @Test func `a test target comes with the facts of the target it tests`() throws {
+                let stand = try Self.guestbook()
+                let checkout = stand.checkout(["Guestbook Store Tests"])
+                #expect(checkout.targets == ["Guestbook Store Tests"])
+                #expect(checkout.facts.map(\.name) == ["Guestbook Store", "Guestbook Store Tests"])
+                #expect(checkout.facts.first?.own == ["iso-9075-3", "sql"])
+            }
+
             @Test func `the app leaf of a product reaches the store through the root it names by path`() throws {
                 let stand = try Self.guestbook()
                 let checkout = stand.checkout(["Guestbook App"], folder: "guestbook-app")
