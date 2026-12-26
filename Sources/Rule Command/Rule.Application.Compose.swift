@@ -294,7 +294,12 @@
                 try Self.record(results, in: directory)
                 return results.contains { $0.state.failed }
             }
-            let composition = try Rule::Rule.Composition(members, traits: defaults ? .defaults : .declared, deprecations: lenient ? .warnings : .stated)
+            let composition = try Rule::Rule.Composition(
+                members,
+                traits: defaults ? .defaults : .declared,
+                deprecations: lenient ? .warnings : .stated,
+                testing: try await Self.testing()
+            )
             try await Self.blocking { () throws(Rule::Rule.Error) in try composition.write(into: directory) }
             for departure in composition.departures {
                 print("left out: \(departure.member): \(departure.detail)")

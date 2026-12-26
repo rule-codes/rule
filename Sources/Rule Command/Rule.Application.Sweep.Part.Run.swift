@@ -157,6 +157,7 @@
                 let started = Swift.ContinuousClock.now
                 let run = try await run(
                     Self.filters(chunk.flatMap(\.modules), listed: listed, limit: Self.argument),
+                    listed: Self.lines(listed, of: chunk.flatMap(\.modules)),
                     log: "\(logs)/test-chunk-\(number)",
                     events: "\(logs)/events-\(number)",
                     in: composed,
@@ -271,6 +272,7 @@
             let started = Swift.ContinuousClock.now
             let run = try await run(
                 Self.filters(modules, listed: listed, limit: Self.argument),
+                listed: listed,
                 log: "\(logs)/test-\(name)",
                 events: "\(logs)/events-\(name)",
                 in: composed,
@@ -443,6 +445,22 @@
             return Swift.String(line[..<end])
         }
 
+        static func lines(_ listed: [Swift.String], of modules: [Swift.String]) -> [Swift.String] {
+            let keys = Swift.Set(modules)
+            return listed.filter { keys.contains(key(listed: $0, among: keys)) }
+        }
+
+        static func reports(events: Swift.String, log: Swift.String, listed: [Swift.String]) -> [Swift.String] {
+            let swiftTesting = Rule::Rule.Sweep.XUnit.report(of: events)
+            var reports = swiftTesting.map { [$0] } ?? []
+            if swiftTesting != nil || !listed.contains(where: { $0.hasSuffix(")") }),
+                let xctest = Rule::Rule.Sweep.XUnit.report(ofXCTest: log, listed: listed)
+            {
+                reports.append(xctest)
+            }
+            return reports
+        }
+
         static func declared(_ lines: [JSON], among names: [Swift.String]) -> [Swift.String: [Swift.String]] {
             var declared: [Swift.String: [Swift.String]] = [:]
             for line in lines {
@@ -453,6 +471,7 @@
 
         func run(
             _ filters: [Swift.String],
+            listed: [Swift.String],
             log: Swift.String,
             events: Swift.String,
             in composed: File.Directory,
@@ -476,7 +495,7 @@
                 texts.append(run.text)
                 var stream = ""
                 do { stream = try Rule::Rule.Composition.text(at: try Rule.Application.Compose.path(file)) } catch {}
-                if let report = Rule::Rule.Sweep.XUnit.report(of: stream) { reports.append(report) }
+                reports += Self.reports(events: stream, log: run.text, listed: listed)
                 if status == .exited(code: 0) { status = run.status }
                 if case .signaled = run.status {
                     status = run.status

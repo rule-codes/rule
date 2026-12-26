@@ -59,7 +59,7 @@
             let compose = Rule.Application.Compose(repositories: repositories + users, into: into, tested: given.sorted())
             let directory = try Rule.Application.Compose.directory(into)
             let members = try await compose.members(under: directory)
-            let composition = try Rule::Rule.Composition(members)
+            let composition = try Rule::Rule.Composition(members, testing: try await Rule.Application.Compose.testing())
             try composition.write(into: directory)
             let targets = Rule.Application.Errors.Target.ordered(composition, judging: given)
             Console.Output.error("rule codes errors: \(given.sorted().joined(separator: ", ")) in \(directory.path)\n")

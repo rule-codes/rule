@@ -74,7 +74,7 @@
             (payload["_comments"].array ?? []).map { Swift.String($0) }.joined(separator: " ")
         }
 
-        private static func escaped(_ text: Swift.String) -> Swift.String {
+        static func escaped(_ text: Swift.String) -> Swift.String {
             var escaped = text
             for (character, reference) in [("&", "&amp;"), ("<", "&lt;"), (">", "&gt;"), ("\"", "&quot;"), ("\n", "&#10;")] {
                 escaped = escaped.replacing(character, with: reference)

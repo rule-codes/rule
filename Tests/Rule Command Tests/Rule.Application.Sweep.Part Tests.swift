@@ -201,6 +201,24 @@
             }
 
             @Test
+            func `a module's XCTest results stand beside its Swift Testing ones, and alone not where those are not whole`() {
+                let listed = ["Lens_Tests.LensTests/testA", "Lens_Tests.Suite/`opens`()"]
+                let log = """
+                    Test Case '-[Lens_Tests.LensTests testA]' started.
+                    Test Case '-[Lens_Tests.LensTests testA]' passed (0.001 seconds).
+                    """
+                let events = [
+                    #"{"kind":"test","payload":{"id":"Lens_Tests.Suite/`opens`()/T.swift:3:4","kind":"function","name":"`opens`()"},"version":0}"#,
+                    #"{"kind":"event","payload":{"instant":{"absolute":1},"kind":"testStarted","testID":"Lens_Tests.Suite/`opens`()/T.swift:3:4"},"version":0}"#,
+                    #"{"kind":"event","payload":{"instant":{"absolute":2},"kind":"runEnded","messages":[]},"version":0}"#,
+                ].joined(separator: "\n")
+                let both = Rule::Rule.Sweep.XUnit(reports: Run.reports(events: events, log: log, listed: listed))
+                #expect(both.modules["Lens_Tests"]?.tests == 2)
+                #expect(Run.reports(events: "", log: log, listed: listed).isEmpty)
+                #expect(Run.reports(events: "", log: log, listed: [listed[0]]).count == 1)
+            }
+
+            @Test
             func `the sweep finds the runner of a repository with a dot in its name as the composition names it`() {
                 #expect(Run.suite(of: "groue-GRDB.swift") == "groue-grdb-swift (package)")
                 #expect(Run.suite(of: "lens") == "lens (package)")

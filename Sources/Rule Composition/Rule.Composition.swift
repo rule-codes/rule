@@ -11,8 +11,14 @@
             package let traits: Traits
             package let deprecations: Deprecations
             package let departures: [Departure]
+            package let testing: Version.Tools?
 
-            package init(_ members: [Member], traits: Traits = .declared, deprecations: Deprecations = .stated) throws(Rule.Error) {
+            package init(
+                _ members: [Member],
+                traits: Traits = .declared,
+                deprecations: Deprecations = .stated,
+                testing: Version.Tools? = nil
+            ) throws(Rule.Error) {
                 var ordered = members.sorted { "\($0.name)" < "\($1.name)" }
                 for index in ordered.indices.dropFirst() where ordered[index - 1].name == ordered[index].name {
                     throw .configuration(
@@ -48,6 +54,7 @@
                 self.traits = traits
                 self.deprecations = deprecations
                 self.departures = departures
+                self.testing = testing
             }
         }
     }
@@ -229,6 +236,10 @@
             let executables = member.executables.map { Self.literal("\($0)") }.joined(separator: ", ")
             let implicit = member.implicit.map { Self.literal("\($0)") }.joined(separator: ", ")
             let renamed = renamed(in: member).map { Self.literal("\($0)") }.joined(separator: ", ")
+            let raised =
+                raisedTriple(of: member).map {
+                    "settings.append(.unsafeFlags([\"-target\", \(Self.literal($0))], .when(platforms: [.macOS])))"
+                } ?? ""
             var twins = ""
             for twin in member.twins {
                 let name = Member.twin(of: twin.name)
@@ -253,7 +264,7 @@
                     let omitted: Swift.Set<Swift.String> = [\(omitted)]
                     // The test targets whose name another member has too: each takes this member's name before its own.
                     let renamed: Swift.Set<Swift.String> = [\(renamed)]
-                    // A macro target that a test imports: its twin's name, the alias and the twin's entry point.
+                    // A macro or program target that a test imports: its twin's name, the alias and the twin's entry point.
                     let twins: [Swift.String: (name: Swift.String, alias: Swift.String, entry: Swift.String)] = [
                 \(twins.isEmpty ? "        :\n" : twins)    ]
                     package.dependencies = package.dependencies.map { dependency in
@@ -302,12 +313,12 @@
                                 continue
                             }
                             // A library target cannot link a program: the root package depends on it instead.
-                            guard !programs.contains(local) else { continue }
-                            dependencies.append(dependency)
+                            if !programs.contains(local) { dependencies.append(dependency) }
                             guard let twin = twins[local] else { continue }
                             dependencies.append(.target(name: twin.name))
                             settings.append(.unsafeFlags(["-module-alias", twin.alias]))
                         }
+                        \(raised)
                         return .target(
                             name: name,
                             dependencies: dependencies,
@@ -325,17 +336,26 @@
                         )
                     }
                     let sources = package.targets.filter { $0.type == .regular && !tests.contains($0.name) && !programs.contains($0.name) }.map(\\.name)
-                    for target in package.targets where target.type == .macro {
+                    for target in package.targets where target.type == .macro || target.type == .executable {
                         guard let twin = twins[target.name] else { continue }
                         tests.append(twin.name)
                         package.targets.append(
                             .target(
                                 name: twin.name,
-                                dependencies: target.dependencies,
+                                dependencies: target.dependencies.filter { dependency in
+                                    switch dependency {
+                                    case .targetItem(let name, _), .byNameItem(let name, _): return !programs.contains(name)
+                                    default: return true
+                                    }
+                                },
                                 path: \(Self.literal(Self.testable + "/")) + target.name,
                                 exclude: target.exclude,
                                 sources: target.sources,
+                                resources: target.resources,
+                                publicHeadersPath: target.publicHeadersPath,
                                 packageAccess: target.packageAccess,
+                                cSettings: target.cSettings,
+                                cxxSettings: target.cxxSettings,
                                 swiftSettings: (target.swiftSettings ?? []) + [
                                     .unsafeFlags(["-Xfrontend", "-entry-point-function-name", "-Xfrontend", twin.entry])
                                 ],
@@ -397,7 +417,7 @@
                 for twin in twins {
                     try Self.link(
                         at: "\(package)/\(Self.testable)/\(twin.name)",
-                        to: "\(member.checkout.path)/\(twin.path?.string ?? "Sources/\(twin.name)")"
+                        to: "\(member.checkout.path)/\(Member.folder(of: twin, at: member.checkout))"
                     )
                 }
                 let addition = addition(to: member)
@@ -510,6 +530,33 @@
     }
 
     extension Rule.Composition {
+        func raisedTriple(of member: Member) -> Swift.String? {
+            guard let testing else { return nil }
+            let stated = (member.manifest.platforms ?? []).first { $0.platform == .macOS }?.version
+            if let stated, stated >= testing { return nil }
+            #if arch(arm64)
+                let architecture = "arm64"
+            #else
+                let architecture = "x86_64"
+            #endif
+            return "\(architecture)-apple-macosx\(testing.major).\(testing.minor)"
+        }
+
+        package static func minimum(inBuildCommands text: Swift.String) -> Version.Tools? {
+            var macOS = false
+            for line in text.split(whereSeparator: \.isNewline) {
+                let words = line.split(separator: " ")
+                if words.first == "platform" { macOS = words.last == "MACOS" }
+                guard macOS, words.first == "minos", let version = words.last else { continue }
+                let parts = version.split(separator: ".").map { Swift.UInt($0) }
+                guard let major = parts.first ?? nil else { return nil }
+                return .init(major: .init(major), minor: .init((parts.count > 1 ? parts[1] : nil) ?? 0))
+            }
+            return nil
+        }
+    }
+
+    extension Rule.Composition {
         static let framework = "XCTest"
 
         package static func suite(of member: Package.Name, cases: [(module: Swift.String, cases: [Case])]) -> Swift.String {
@@ -550,6 +597,8 @@
                 let type = "\(module)::\(found.name)"
                 var namespace = "@MainActor\nprivate enum __\(name) {\n"
                 var forwarding = "final class \(name): XCTest::XCTestCase {\n"
+                forwarding += "    override class func setUp() { \(type).setUp() }\n"
+                forwarding += "    override class func tearDown() { \(type).tearDown() }\n"
                 for test in found.tests {
                     let reference = "\(type).\(test.name)"
                     let value = test.isAsync ? "XCTest::asyncTest(\(reference))" : reference

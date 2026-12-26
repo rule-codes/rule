@@ -88,3 +88,46 @@
         }
     }
 #endif
+
+#if Command
+    extension `Rule.Sweep.XUnit.report Tests` {
+        @Test func `XCTest's results, which no event holds, are read from the log under their listed names`() throws {
+            let listed = ["Lens_Tests.LensTests/testA", "Lens_Tests.LensTests/testB", "Lens_Tests.LensTests/testC", "Lens_Tests.LensTests/testD"]
+            let log = """
+                Test Case '-[Lens_Tests.LensTests testA]' started.
+                Test Case '-[Lens_Tests.LensTests testA]' passed (0.001 seconds).
+                Test Case '-[Lens_Tests.LensTests testB]' started.
+                /x/LensTests.swift:3: error: -[Lens_Tests.LensTests testB] : XCTAssertEqual failed: ("1") is not equal to ("2")
+                Test Case '-[Lens_Tests.LensTests testB]' failed (0.001 seconds).
+                Test Case '-[Lens_Tests.LensTests testC]' started.
+                Test Case '-[Lens_Tests.LensTests testC]' skipped (0.001 seconds).
+                Test Case '-[Lens_Tests.LensTests testD]' started.
+                """
+            let report = try #require(XUnit.report(ofXCTest: log, listed: listed))
+            #expect(
+                XUnit.outcomes(in: [report]) == [
+                    "Lens_Tests.LensTests/testA": true,
+                    "Lens_Tests.LensTests/testB": false,
+                    "Lens_Tests.LensTests/testD": false,
+                ]
+            )
+            let counted = XUnit(reports: [report]).modules["Lens_Tests"]
+            #expect(counted?.tests == 4)
+            #expect(counted?.failed == 2)
+            #expect(counted?.skipped == 1)
+        }
+
+        @Test func `a test run from a forwarding suite is read once under the listed name, and a name of two is left`() throws {
+            let log = """
+                Test Case 'LensTests.testA' started at 2026-12-26 07:00:00.000
+                Test Case 'LensTests.testA' started at 2026-12-26 07:00:00.000
+                Test Case 'LensTests.testA' passed (0.001 seconds)
+                Test Case 'LensTests.testA' passed (0.001 seconds)
+                """
+            let report = try #require(XUnit.report(ofXCTest: log, listed: ["lens__package_.LensTests/testA"]))
+            #expect(XUnit(reports: [report]).modules["lens__package_"]?.tests == 1)
+            let two = ["a__package_.LensTests/testA", "b__package_.LensTests/testA"]
+            #expect(XUnit.report(ofXCTest: log, listed: two) == nil)
+        }
+    }
+#endif

@@ -35,7 +35,8 @@
                 let composition = try Rule::Rule.Composition(
                     kept,
                     traits: defaults ? .defaults : .declared,
-                    deprecations: lenient ? .warnings : .stated
+                    deprecations: lenient ? .warnings : .stated,
+                    testing: try await Self.testing()
                 )
                 for departure in composition.departures {
                     build.removed.insert("\(departure.member)")

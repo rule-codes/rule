@@ -77,27 +77,42 @@
         static let mains: Swift.Set<Swift.String> = ["main.swift", "main.c", "main.cc", "main.cpp", "main.cxx", "main.m", "main.mm", "main.s"]
 
         static func implicit(in manifest: Package.Manifest.Evaluation, at checkout: File.Directory) -> [Package.Target.Name] {
-            manifest.targets.filter { target in
-                guard target.kind == .regular else { return false }
-                let folders = target.path.map { [$0.string] } ?? ["Sources", "Source", "src", "srcs"].map { "\($0)/\(target.name)" }
-                return folders.contains { folder in
-                    let entries: [File.Directory.Entry]
-                    do {
-                        let directory = File.Directory(try Rule.Composition.path("\(checkout.path)/\(folder)"))
-                        guard File(directory.path).stat.isDirectory else { return false }
-                        entries = try directory.walk()
-                        return entries.contains { entry in
-                            guard entry.type == .file, mains.contains(Swift.String(lossy: entry.name).lowercased()), let path = entry.validPath else {
-                                return false
-                            }
-                            return Rule.Composition.built(path, of: target, at: directory)
-                        }
-                    } catch {
-                        return false
-                    }
+            manifest.targets.filter { $0.kind == .regular && holdsMain($0, at: checkout) }.map(\.name)
+        }
+
+        static func folders(of target: Package.Manifest.Target) -> [Swift.String] {
+            target.path.map { [$0.string] } ?? ["Sources", "Source", "src", "srcs"].map { "\($0)/\(target.name)" }
+        }
+
+        static func folder(of target: Package.Manifest.Target, at checkout: File.Directory) -> Swift.String {
+            let folders = folders(of: target)
+            let found = folders.first { folder in
+                do {
+                    return File(try Rule.Composition.path("\(checkout.path)/\(folder)")).stat.isDirectory
+                } catch {
+                    return false
                 }
             }
-            .map(\.name)
+            return found ?? target.path?.string ?? "Sources/\(target.name)"
+        }
+
+        static func holdsMain(_ target: Package.Manifest.Target, at checkout: File.Directory) -> Swift.Bool {
+            folders(of: target).contains { folder in
+                let entries: [File.Directory.Entry]
+                do {
+                    let directory = File.Directory(try Rule.Composition.path("\(checkout.path)/\(folder)"))
+                    guard File(directory.path).stat.isDirectory else { return false }
+                    entries = try directory.walk()
+                    return entries.contains { entry in
+                        guard entry.type == .file, mains.contains(Swift.String(lossy: entry.name).lowercased()), let path = entry.validPath else {
+                            return false
+                        }
+                        return Rule.Composition.built(path, of: target, at: directory)
+                    }
+                } catch {
+                    return false
+                }
+            }
         }
 
         package static func tested(_ name: Package.Name, without: [Swift.String], with: [Swift.String]) -> Swift.Bool {
@@ -131,7 +146,10 @@
         package var twins: [Package.Manifest.Target] {
             var wanted: Swift.Set<Package.Target.Name> = []
             for test in tests { wanted.formUnion(Self.local(of: test)) }
-            return manifest.targets.filter { $0.kind == .macro && wanted.contains($0.name) }
+            return manifest.targets.filter { target in
+                guard wanted.contains(target.name) else { return false }
+                return target.kind == .macro || (target.kind == .executable && !Self.holdsMain(target, at: checkout))
+            }
         }
 
         static func local(of target: Package.Manifest.Target) -> [Package.Target.Name] {

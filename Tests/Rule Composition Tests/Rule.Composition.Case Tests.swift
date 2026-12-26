@@ -96,6 +96,8 @@
             #expect(suite.hasPrefix("\(Rule.Composition.mark)\n"))
             #expect(suite.contains("#if !canImport(ObjectiveC) && canImport(XCTest)\nimport XCTest\n@testable import Lens_Tests\n"))
             #expect(suite.contains("final class LensTests: XCTest::XCTestCase {\n"))
+            #expect(suite.contains("    override class func setUp() { Lens_Tests::LensTests.setUp() }\n"))
+            #expect(suite.contains("    override class func tearDown() { Lens_Tests::LensTests.tearDown() }\n"))
             #expect(
                 suite.contains(
                     "    static nonisolated(unsafe) let testSet: (Lens_Tests::LensTests) -> () throws -> Swift.Void = XCTest::asyncTest(Lens_Tests::LensTests.testSet)\n"

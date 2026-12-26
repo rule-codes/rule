@@ -18,7 +18,10 @@
             @Suite struct Integration {}
         }
 
-        static func optics() -> Rule.Composition.Member {
+        static func optics(
+            macOS: Swift.UInt = 26,
+            extra: [Package.Manifest.Target] = []
+        ) -> Rule.Composition.Member {
             .init(
                 name: "optics",
                 checkout: File.Directory("/checkouts/optics"),
@@ -40,8 +43,8 @@
                         .init(name: "Lens Tests", kind: .test, dependencies: [.target(name: "Lens")]),
                         .init(name: "Shared Tests", kind: .test, dependencies: [.target(name: "Lens"), .byName("Lens Macro")]),
                         .init(name: "Tool Tests", kind: .test, dependencies: [.target(name: "lens-tool")]),
-                    ],
-                    platforms: [.init(platform: .macOS, version: .init(major: 26, minor: 0))],
+                    ] + extra,
+                    platforms: [.init(platform: .macOS, version: .init(major: .init(macOS), minor: 0))],
                     traits: [.init(name: "default"), .init(name: "Macro")]
                 )
             )
@@ -99,7 +102,7 @@
             #expect(member.hasSources)
             #expect(member.tests.map(\.name) == ["Lens Tests", "Shared Tests", "Tool Tests"])
             #expect(member.omitted.isEmpty)
-            #expect(member.twins.map(\.name) == ["Lens Macro"])
+            #expect(member.twins.map(\.name) == ["Lens Macro", "lens-tool"])
         }
 
         @Test func `the executables are the declared products and one for each executable target in none`() {
@@ -127,7 +130,61 @@
             let addition = try Rule.Composition([optics]).addition(to: optics)
             #expect(addition.contains("let executables: [Swift.String] = [\"lens-tool\", \"optics\"]"))
             #expect(addition.contains("package.products.append(.executable(name: executable, targets: [executable]))"))
-            #expect(addition.contains("guard !programs.contains(local) else { continue }"))
+            #expect(addition.contains("if !programs.contains(local) { dependencies.append(dependency) }"))
+        }
+
+        @Test func `a test imports a program by the twin that has its sources, its entry point renamed`() throws {
+            let optics = `Rule.Composition Tests`.optics()
+            let addition = try Rule.Composition([optics]).addition(to: optics)
+            #expect(
+                addition.contains(
+                    "\"lens-tool\": (\"lens-tool (testable)\", \"lens_tool=lens_tool__testable_\", \"lens_tool__testable__main\")"
+                )
+            )
+            #expect(addition.contains("where target.type == .macro || target.type == .executable {"))
+        }
+
+        @Test func `a program with a main file gets no twin, for the twin would be a program too`() throws {
+            let root = "/tmp/rule-composition-main-\(Swift.UInt64.random(in: .min ... .max))"
+            defer {
+                do { try File.System.Delete.delete(at: File.Path("\(root)"), contents: .deleted) } catch {}
+            }
+            for (folder, file) in [("Sources/Lens CLI", "main.swift"), ("Sources/lens-tool", "Tool.swift")] {
+                try File.Directory(File.Path("\(root)/\(folder)")).create.recursive()
+                try File(File.Path("\(root)/\(folder)/\(file)")).write.atomic("")
+            }
+            var member = `Rule.Composition Tests`.optics(
+                extra: [.init(name: "Cli Tests", kind: .test, dependencies: [.target(name: "Lens CLI")])]
+            )
+            member.checkout = File.Directory(try File.Path(root))
+            #expect(member.twins.map(\.name) == ["Lens Macro", "lens-tool"])
+        }
+
+        @Test func `a test target is compiled for the macOS the testing libraries run on, where the package states a lower one`() throws {
+            let optics = `Rule.Composition Tests`.optics()
+            let raised = "apple-macosx14.0\"], .when(platforms: [.macOS])))"
+            let older = `Rule.Composition Tests`.optics(macOS: 12)
+            let testing: Version.Tools = .init(major: 14, minor: 0)
+            #expect(try Rule.Composition([older], testing: testing).addition(to: older).contains(raised))
+            #expect(!(try Rule.Composition([optics], testing: testing).addition(to: optics).contains("-target")))
+            #expect(!(try Rule.Composition([older]).addition(to: older).contains("-target")))
+        }
+
+        @Test func `the lowest macOS of a binary is read from what vtool prints, of the macOS build alone`() {
+            let shown = """
+                XCTest (architecture arm64):
+                Load command 8
+                      cmd LC_BUILD_VERSION
+                 platform IOS
+                    minos 17.0
+                Load command 9
+                      cmd LC_BUILD_VERSION
+                 platform MACOS
+                    minos 14.0
+                      sdk 27.0
+                """
+            #expect(Rule.Composition.minimum(inBuildCommands: shown) == .init(major: 14, minor: 0))
+            #expect(Rule.Composition.minimum(inBuildCommands: "platform IOS\nminos 17.0\n") == nil)
         }
 
         @Test func `the checkout's files are linked, but not its manifest or what SwiftPM and Git keep`() {
