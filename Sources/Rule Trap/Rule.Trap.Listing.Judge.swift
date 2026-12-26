@@ -35,34 +35,45 @@
                 let one = verdict(number, values)
                 whole.safe = whole.safe && one.safe
                 whole.ways += one.ways.compactMap { gathering.mapped($0, call, gathering.bodies[number].parameters) }
+                whole.take(one.causes)
             }
             if call.shown == nil { whole.ways = [] }
             return whole
         }
 
+        private func unread(_ number: Swift.Int) -> Rule.Trap.Verdict {
+            .init(safe: false, ways: shown[number], causes: gathering.causes([number], traps))
+        }
+
         private mutating func verdict(_ number: Swift.Int, _ values: Rule.Trap.Handed) -> Rule.Trap.Verdict {
             guard traps[number] else { return .init(safe: true) }
             let body = gathering.bodies[number]
-            guard let source = body.source else { return .init(safe: false, ways: shown[number]) }
+            guard let source = body.source else { return unread(number) }
             var values = values
             if let own = source.own, let receiver = values.receiver { values.types[own] = receiver }
             values.receiver = nil
             let asked = Call(body: number, values: values)
             if let known = known[asked] { return known }
-            guard left > 0, under.count < Self.depth, under.insert(asked).inserted else { return .init(safe: false, ways: shown[number]) }
+            guard left > 0, under.count < Self.depth, under.insert(asked).inserted else { return unread(number) }
             left -= 1
             defer { under.remove(asked) }
             let reading = Rule.Trap.Reading.again(body, source, values, gathering.index)
-            var verdict = Rule.Trap.Verdict(safe: reading.found.isEmpty, ways: reading.found.filter { $0.kind != .unseen }.compactMap(\.shown))
-            for call in reading.calls where call.needs != [] {
+            let cleared = gathering.cleared[number] ?? []
+            let found = reading.found.filter { !cleared.contains($0.spot) }
+            var verdict = Rule.Trap.Verdict(safe: found.isEmpty, ways: found.filter { $0.kind != .unseen }.compactMap(\.shown))
+            verdict.take(found.filter(\.traps).map { .init(body: number, spot: $0.spot) })
+            for call in reading.calls where call.needs != [] && !cleared.contains(call.spot) {
+                let waits = gathering.pending[number]?.contains(call.spot) ?? false
                 let callees = call.callees.flatMap { gathering.owners[$0] ?? [] }
                 guard callees.contains(where: { traps[$0] }) else { continue }
                 if let one = self.verdict(on: call) {
                     verdict.safe = verdict.safe && one.safe
                     verdict.ways += one.ways
+                    if !one.safe { verdict.take(waits ? [.init(body: number, spot: call.spot)] : one.causes) }
                 } else {
                     verdict.safe = false
                     verdict.ways += gathering.reached(call, shown)
+                    verdict.take(waits ? [.init(body: number, spot: call.spot)] : gathering.causes(callees, traps))
                 }
             }
             verdict.ways = verdict.ways.reduce(into: []) { ways, one in if ways.count < 16, !ways.contains(one) { ways.append(one) } }

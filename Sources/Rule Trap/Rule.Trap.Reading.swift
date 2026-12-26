@@ -85,6 +85,7 @@
             var place = Rule.Trap.Found(kind: kind, start: start, end: end, reason: reason, passed: stated || passes(node), stated: stated)
             place.shown = caught ? nil : shown
             place.needs = needs
+            place.expanded = node.expanded
             found.append(place)
         }
 

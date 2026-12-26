@@ -14,6 +14,7 @@
             package let code: Swift.String
             package let reason: Swift.String
             package let place: Rule.Reason.Place
+            package let causes: [Cause]
         }
     }
 #endif

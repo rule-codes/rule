@@ -109,6 +109,10 @@
             self["range"]?.numbers["end"]
         }
 
+        var expanded: Swift.Bool {
+            self["range"]?.texts["buffer_id"] != nil
+        }
+
         var implicit: Swift.Bool {
             flags.contains("implicit")
         }

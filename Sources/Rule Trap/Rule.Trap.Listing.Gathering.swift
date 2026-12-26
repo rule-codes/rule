@@ -10,12 +10,18 @@
             var owners: [Swift.String: [Swift.Int]] = [:]
             var broken: Swift.Set<Swift.String> = []
             var referred: Swift.Set<Swift.String> = []
+            var imports: [Swift.String: Swift.Set<Swift.String>] = [:]
+            var cleared: [Swift.Int: Swift.Set<Rule.Trap.Spot>] = [:]
+            var pending: [Swift.Int: Swift.Set<Rule.Trap.Spot>] = [:]
         }
     }
 
     extension Rule.Trap.Listing.Gathering {
         mutating func gather(_ module: Rule.Trap.Module) {
             let trees = module.files.map(\.tree)
+            imports[module.name, default: []].formUnion(
+                trees.flatMap { $0.all("items") }.filter { $0.kind == "import_decl" }.compactMap { $0.texts["module_path"] }
+            )
             index.count(trees)
             index.release(trees)
             for _ in 0..<2 {
@@ -159,8 +165,10 @@
                 usr: symbols.first ?? "",
                 name: held.isEmpty ? node.name : held,
                 file: file,
+                package: module.package,
                 module: module.name,
                 own: module.own,
+                expanded: node.expanded,
                 visible: Self.entered(node, settable: settable),
                 start: node.start ?? 0,
                 end: node.end ?? 0
@@ -198,7 +206,7 @@
             return needs.count > 16 ? nil : needs
         }
 
-        private func carrying(_ trapping: [Swift.Bool]) -> [Swift.Bool] {
+        func carrying(_ trapping: [Swift.Bool]) -> [Swift.Bool] {
             var carrying = bodies.map { body in
                 body.found.contains(where: \.carried)
                     || body.calls.contains { call in call.vague && call.handed && call.callees.contains { (owners[$0] ?? []).contains { trapping[$0] } } }
@@ -215,7 +223,7 @@
             return carrying
         }
 
-        private func trapping(passed: Swift.Bool, carrying: [Swift.Bool]? = nil) -> [Swift.Bool] {
+        func trapping(passed: Swift.Bool, carrying: [Swift.Bool]? = nil, near: [Swift.String: Swift.Set<Swift.String>]? = nil) -> [Swift.Bool] {
             var trapping = bodies.map { body in body.found.contains { (carrying == nil || !$0.carried) && ($0.kind != .unseen || $0.filled) && ($0.passed || !passed) } }
             var changed = true
             while changed {
@@ -224,7 +232,10 @@
                     let reaches = body.calls.contains { call in
                         call.needs != [] && (call.passed || !passed)
                             && call.callees.contains { usr in
-                                (owners[usr] ?? []).contains { trapping[$0] || !call.handed && carrying?[$0] ?? false }
+                                (owners[usr] ?? []).contains { callee in
+                                    (trapping[callee] || !call.handed && carrying?[callee] ?? false)
+                                        && near.map { $0[body.module]?.contains(bodies[callee].module) ?? false } ?? true
+                                }
                             }
                     }
                     if reaches {
@@ -236,7 +247,7 @@
             return trapping
         }
 
-        private func shown() -> [[Swift.Set<Swift.String>]] {
+        func shown() -> [[Swift.Set<Swift.String>]] {
             var shown = bodies.map { body in
                 body.found.filter { $0.kind != .unseen }.compactMap(\.shown)
             }
@@ -284,7 +295,7 @@
             return result
         }
 
-        private func callers() -> [Swift.Int: [(body: Swift.Int, call: Rule.Trap.Found)]] {
+        func callers() -> [Swift.Int: [(body: Swift.Int, call: Rule.Trap.Found)]] {
             var callers: [Swift.Int: [(body: Swift.Int, call: Rule.Trap.Found)]] = [:]
             for (number, body) in bodies.enumerated() {
                 for call in body.calls where call.shown != nil {
@@ -294,7 +305,7 @@
             return callers
         }
 
-        private func entered(
+        func entered(
             _ roots: Swift.Set<Swift.String>,
             _ number: Swift.Int,
             _ callers: [Swift.Int: [(body: Swift.Int, call: Rule.Trap.Found)]]
@@ -310,110 +321,64 @@
             }
             return false
         }
+    }
 
-        private func digest(_ number: Swift.Int, _ texts: [Path::Path: Rule.Trap.Text], _ seen: inout Swift.Set<Swift.Int>) -> Swift.UInt64 {
-            guard seen.insert(number).inserted else { return 0 }
-            let body = bodies[number]
-            var value = Self.hash(texts[body.file]?.quoted(body.start, body.end) ?? "")
-            for call in body.calls {
-                for symbol in call.callees {
-                    for callee in owners[symbol] ?? [] { value = value &* 1_099_511_628_211 ^ digest(callee, texts, &seen) }
+    extension Rule.Trap.Listing.Gathering {
+        func near() -> [Swift.String: Swift.Set<Swift.String>] {
+            imports.keys.reduce(into: [:]) { near, module in
+                var seen: Swift.Set<Swift.String> = []
+                var waiting = [module]
+                while let next = waiting.popLast() {
+                    if seen.insert(next).inserted { waiting += imports[next] ?? [] }
                 }
+                near[module] = seen
             }
-            return value
         }
 
-        static func hash(_ text: Swift.String) -> Swift.UInt64 {
-            text.utf8.reduce(14_695_981_039_346_656_037) { ($0 ^ Swift.UInt64($1)) &* 1_099_511_628_211 }
+        func without(_ sites: [Swift.Int: Swift.Set<Rule.Trap.Spot>]) -> Self {
+            var gathering = self
+            for (number, spots) in sites {
+                gathering.cleared[number, default: []].formUnion(spots)
+                gathering.bodies[number].found.removeAll { spots.contains($0.spot) }
+                gathering.bodies[number].calls.removeAll { spots.contains($0.spot) }
+            }
+            return gathering
         }
 
-        func listing(texts: [Path::Path: Rule.Trap.Text], reasons: [Rule.Reason]) -> Rule.Trap.Listing {
-            let trapping = trapping(passed: true)
-            let traps = self.trapping(passed: false)
-            let carrying = carrying(trapping)
-            let own = self.trapping(passed: false, carrying: carrying)
-            let shown = shown()
-            var judge = Rule.Trap.Listing.Judge(self, traps: traps, shown: shown)
-            let callers = callers()
-            let agreed = reasons.filter { $0.unagreed == nil }
-            let safe = Swift.Set(agreed.filter { $0.claim == .safe }.map(\.place))
-            let preconditions = Swift.Set(agreed.filter { $0.claim == .precondition }.map(\.place))
-            var stated = bodies.map { body in
-                body.found.contains(where: \.stated)
-            }
-            var recorded: Swift.Set<Swift.Int> = []
-            var places: [Rule.Trap] = []
-            var undecided: [Rule.Trap] = []
-            var answered: [Rule.Trap] = []
-            var seenPlaces: Swift.Set<Swift.String> = []
-            for round in 0..<2 {
-                places = []
-                undecided = []
-                answered = []
-                seenPlaces = []
-                for (number, body) in bodies.enumerated() where body.own {
-                    guard let text = texts[body.file] else { continue }
-                    let declaration = text.quoted(body.start, body.end)
-                    var found = body.found.filter { !$0.carried }
-                    for call in body.calls {
-                        let callees = call.callees.flatMap { owners[$0] ?? [] }
-                        if call.needs == [], recorded.isDisjoint(with: callees) { continue }
-                        if call.idle, callees.allSatisfy({ !bodies[$0].own && (call.given.isEmpty || !stated[$0]) }) { continue }
-                        if call.handed, call.vague || !callees.contains(where: { bodies[$0].own ? stated[$0] : own[$0] }) { continue }
-                        let needs = callees.contains { bodies[$0].own && !call.vague ? stated[$0] || carrying[$0] : trapping[$0] }
-                        let holds = callees.contains { !bodies[$0].own && !trapping[$0] && traps[$0] }
-                        guard needs || holds else { continue }
-                        let verdict = judge.verdict(on: call)
-                        if verdict?.safe ?? false, recorded.isDisjoint(with: callees) { continue }
-                        var place = call
-                        let ways = verdict?.ways ?? reached(call, shown)
-                        place.shown = ways.first { entered($0, number, callers) } ?? ways.first
-                        let hidden = !needs && place.shown == nil
-                        place.reason += hidden ? " holds a trap that no argument is seen to reach" : " has a precondition or can trap"
-                        found.append(place)
-                    }
-                    for place in found.indices {
-                        guard let roots = found[place].shown, !entered(roots, number, callers) else { continue }
-                        found[place].shown = nil
-                        found[place].reason += ", and no caller in the package is seen to hand on an untested value"
-                    }
-                    for one in found.sorted(by: { ($0.start, $0.kind.rawValue) < ($1.start, $1.kind.rawValue) }) {
-                        let code = text.quoted(one.start, one.end)
-                        if code.isEmpty { continue }
-                        var beneath: Swift.UInt64 = 0
-                        for symbol in one.callees {
-                            var seen: Swift.Set<Swift.Int> = []
-                            for callee in owners[symbol] ?? [] { beneath ^= digest(callee, texts, &seen) }
-                        }
-                        let offset = one.start - body.start
-                        let spot = Rule.Reason.Place([body.file.description, body.name, one.kind.rawValue], code: [one.kind.rawValue, code, "\(offset)", declaration, "\(beneath)"])
-                        guard seenPlaces.insert("\(body.file):\(one.start):\(one.end):\(one.kind.rawValue)").inserted else { continue }
-                        let position = text.position(one.start)
-                        let place = Rule.Trap(
-                            kind: one.kind,
-                            file: body.file,
-                            line: position.line,
-                            column: position.column,
-                            code: code,
-                            reason: one.reason,
-                            place: spot
-                        )
-                        if safe.contains(spot) {
-                            answered.append(place)
-                        } else if one.shown != nil {
-                            places.append(place)
+        func causes(_ callees: [Swift.Int], _ traps: [Swift.Bool]) -> [Rule.Trap.Site] {
+            var causes: [Rule.Trap.Site] = []
+            var seen: Swift.Set<Swift.Int> = []
+            var level = callees
+            while !level.isEmpty, causes.count < Rule.Trap.Listing.most {
+                var next: [Swift.Int] = []
+                for number in level where traps[number] && seen.insert(number).inserted {
+                    causes += bodies[number].found.filter(\.traps).map { .init(body: number, spot: $0.spot) }
+                    for call in bodies[number].calls where call.needs != [] {
+                        if pending[number]?.contains(call.spot) ?? false {
+                            causes.append(.init(body: number, spot: call.spot))
                         } else {
-                            undecided.append(place)
-                        }
-                        if round == 0, preconditions.contains(spot) {
-                            stated[number] = true
-                            recorded.insert(number)
+                            next += call.callees.flatMap { owners[$0] ?? [] }
                         }
                     }
                 }
+                level = next
             }
-            let order: (Rule.Trap, Rule.Trap) -> Swift.Bool = { ($0.file.description, $0.line, $0.column, $0.kind.rawValue) < ($1.file.description, $1.line, $1.column, $1.kind.rawValue) }
-            return .init(places: places.sorted(by: order), undecided: undecided.sorted(by: order), answered: answered.sorted(by: order))
+            return .init(causes.prefix(Rule.Trap.Listing.most))
+        }
+
+        func cause(_ site: Rule.Trap.Site, _ record: Rule.Trap.Listing.Record) -> Rule.Trap.Cause? {
+            let body = bodies[site.body]
+            guard let found = (body.found + body.calls).first(where: { $0.spot == site.spot }),
+                let text = record.texts[.init(package: body.package, path: body.file)]
+            else { return nil }
+            let position = text.position(body.expanded ? 0 : found.expanded ? body.start : found.start)
+            return .init(
+                package: body.package,
+                file: body.file,
+                line: position.line,
+                column: position.column,
+                place: record.place(found, in: site.body)
+            )
         }
     }
 #endif

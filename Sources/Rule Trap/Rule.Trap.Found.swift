@@ -20,8 +20,15 @@
             var idle = false
             var handed = false
             var vague = false
+            var expanded = false
             var entry: Entry?
             var values: Handed?
         }
+    }
+
+    extension Rule.Trap.Found {
+        var spot: Rule.Trap.Spot { .init(kind: kind, start: start, end: end) }
+
+        var traps: Swift.Bool { kind != .unseen || filled }
     }
 #endif

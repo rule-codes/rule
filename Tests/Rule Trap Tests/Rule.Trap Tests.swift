@@ -27,12 +27,12 @@
             )
             let printed = Swift.String(decoding: output.stdout ?? [], as: Swift.UTF8.self)
             let tree = try Rule.Trap.Node.read(printed)
-            return .init(name: "t", own: true, files: [(path: "t.swift", tree: tree, text: source)])
+            return .init(name: "t", package: "t", own: true, files: [(path: "t.swift", tree: tree, text: source)])
         }
 
         static func places(_ source: Swift.String, reasons: [Rule.Reason] = []) throws -> [Swift.String] {
-            let listing = try Rule.Trap.Listing.of([module(source)], reasons: reasons)
-            return (listing.places + listing.undecided).sorted { ($0.line, $0.column, $0.kind.rawValue) < ($1.line, $1.column, $1.kind.rawValue) }
+            let listing = try Rule.Trap.Listing.of([module(source)], reasons: ["t": reasons])
+            return (listing.places + listing.undecided + listing.stated).sorted { ($0.line, $0.column, $0.kind.rawValue) < ($1.line, $1.column, $1.kind.rawValue) }
                 .map { "\($0.kind.rawValue) \($0.code)" }
         }
 
@@ -232,7 +232,7 @@
                 "import low\npublic func g(_ a: [Int], _ i: Int) { _ = element(a, i) }\npublic func h(_ a: [Int], _ i: Int) { _ = through(a, i); _ = own(a) }\npublic func j(_ i: Int) { stated(i) }",
                 over: source
             )
-            let listing = Rule.Trap.Listing.of([.init(name: "low", own: false, files: low.files), user])
+            let listing = Rule.Trap.Listing.of([.init(name: "low", package: "low", own: false, files: low.files), user])
             #expect(listing.places.map(\.code) == ["element(a, i)", "through(a, i)", "stated(i)"])
             #expect(listing.undecided.map(\.code) == ["own(a)"])
         }
@@ -488,7 +488,7 @@
                 """,
                 over: source
             )
-            let listing = Rule.Trap.Listing.of([.init(name: "low", own: false, files: low.files), user])
+            let listing = Rule.Trap.Listing.of([.init(name: "low", package: "low", own: false, files: low.files), user])
             #expect(listing.places.map(\.code) == ["sum(a, 1)"])
             #expect(listing.undecided.map(\.code) == ["pile.pop()", "element(a, place)"])
         }
@@ -596,9 +596,9 @@
                 public func use(_ a: [Int]) -> String { run({ a[$0] }, Loud(a)) }
                 """
             let below = try Self.module(low, named: "low")
-            let alone = Rule.Trap.Listing.of([.init(name: "low", own: true, files: below.files)])
+            let alone = Rule.Trap.Listing.of([.init(name: "low", package: "low", own: true, files: below.files)])
             #expect((alone.places + alone.undecided).isEmpty)
-            let listing = Rule.Trap.Listing.of([.init(name: "low", own: false, files: below.files), try Self.module(user, over: low)])
+            let listing = Rule.Trap.Listing.of([.init(name: "low", package: "low", own: false, files: below.files), try Self.module(user, over: low)])
             #expect((listing.places + listing.undecided).map(\.code).sorted() == ["a[$0]", "a[0]", "a[1]", "a[i]"])
         }
 
@@ -827,7 +827,7 @@
 
         static func across(_ low: Swift.String, _ user: Swift.String) throws -> (findings: [Swift.String], undecided: [Swift.String]) {
             let below = try Self.module(low, named: "low")
-            let listing = Rule.Trap.Listing.of([.init(name: "low", own: false, files: below.files), try Self.module("import low\n\(user)", over: low)])
+            let listing = Rule.Trap.Listing.of([.init(name: "low", package: "low", own: false, files: below.files), try Self.module("import low\n\(user)", over: low)])
             return (listing.places.map(\.code), listing.undecided.map(\.code))
         }
 
@@ -1102,6 +1102,160 @@
             let place = try #require(try Rule.Trap.Listing.of([Self.module(source)]).places.first?.place)
             let reasons = try Self.agreed(place, .precondition)
             #expect(try Self.places(source, reasons: reasons) == ["index a[0]", "call low(a)"])
+        }
+
+        static let chain = (
+            low: "public func low(_ a: [Int]) -> Int { a[0] }\npublic func calm(_ a: Int) -> Int { a }\npublic func both(_ a: [Int]) -> Int { calm(low(a)) }",
+            user: "public func f(_ a: [Int]) -> Int { both(a) }"
+        )
+
+        static func stacked(_ low: Swift.String, _ user: Swift.String, reasons: [Swift.String: [Rule.Reason]] = [:]) throws -> Rule.Trap.Listing {
+            let below = try Self.module(low, named: "low")
+            return Rule.Trap.Listing.of(
+                [.init(name: "low", package: "low", own: false, files: below.files), try Self.module("import low\n\(user)", over: low)],
+                reasons: reasons
+            )
+        }
+
+        static func lowest(_ low: Swift.String) throws -> Rule.Reason.Place {
+            let below = try Self.module(low, named: "low")
+            return try #require(Rule.Trap.Listing.of([.init(name: "low", package: "low", own: true, files: below.files)]).places.first?.place)
+        }
+
+        @Test func `a call names the place below where the trap is written`() throws {
+            let call = try #require(try Self.stacked(Self.chain.low, Self.chain.user).places.first)
+            #expect(call.code == "both(a)")
+            let place = try Self.lowest(Self.chain.low)
+            #expect(call.causes == [.init(package: "low", file: "t.swift", line: 1, column: 38, place: place)])
+        }
+
+        @Test func `an undecided call names the place below`() throws {
+            let listing = try Self.stacked(
+                "public struct Low { var all: [Int] = []; public init() {}; public func first() -> Int { all[0] } }",
+                "public func f() -> Int { Low().first() }"
+            )
+            #expect(listing.undecided.map(\.code) == ["Low().first()"])
+            #expect(listing.undecided.first?.causes.map(\.place.name) == ["t.swift first index"])
+        }
+
+        @Test func `a reason of a package below that counts as safe takes the calls that reach it off every list`() throws {
+            let place = try Self.lowest(Self.chain.low)
+            let listing = try Self.stacked(Self.chain.low, Self.chain.user, reasons: ["low": Self.agreed(place, .safe)])
+            #expect(listing.all.isEmpty)
+            #expect(listing.below == 1)
+        }
+
+        @Test func `a reason that counts as safe takes the calls in its own package off the list too`() throws {
+            let source = "func low(_ a: [Int]) -> Int { precondition(a.count > 3); return 1 }\npublic func f(_ a: [Int]) -> Int { low(a) }"
+            let place = try #require(try Rule.Trap.Listing.of([Self.module(source)]).places.first { $0.kind == .precondition }?.place)
+            #expect(try Self.places(source).contains("call low(a)"))
+            let listing = try Rule.Trap.Listing.of([Self.module(source)], reasons: ["t": Self.agreed(place, .safe)])
+            #expect(listing.places + listing.undecided + listing.waiting + listing.stated == [])
+            #expect(listing.harmless.map(\.code) == ["precondition(a.count > 3)"])
+        }
+
+        @Test func `a crash below without a reason that counts is still listed in the caller`() throws {
+            let low =
+                "public func low(_ a: [Int]) -> Int { a[0] }\npublic func more(_ a: [Int]) -> Int { precondition(a.count > 3); return 1 }\npublic func both(_ a: [Int]) -> Int { more(a) &+ low(a) }"
+            let place = try Self.lowest(low)
+            for claim in [Rule.Reason.Claim.safe, .precondition] {
+                for reader in [2, 1, nil] {
+                    let listing = try Self.stacked(low, Self.chain.user, reasons: ["low": Self.agreed(place, claim, reader: reader)])
+                    #expect(listing.places.map(\.code) == ["both(a)"])
+                    #expect(listing.waiting == [])
+                }
+            }
+        }
+
+        @Test func `a reason of a package below whose code changed takes no call off the list`() throws {
+            let place = try Self.lowest(Self.chain.low)
+            let changed = Self.chain.low.replacing("a[0]", with: "a[1]")
+            #expect(try Self.stacked(changed, Self.chain.user, reasons: ["low": Self.agreed(place, .safe)]).places.map(\.code) == ["both(a)"])
+            #expect(try Self.stacked(Self.chain.low, Self.chain.user, reasons: ["other": Self.agreed(place, .safe)]).places.map(\.code) == ["both(a)"])
+        }
+
+        @Test(arguments: [1, nil], [Rule.Reason.Claim.safe, .precondition])
+        func `a call whose only cause below has a reason no other job read waits for that place`(_ reader: Swift.Int?, _ claim: Rule.Reason.Claim) throws {
+            let place = try Self.lowest(Self.chain.low)
+            let listing = try Self.stacked(Self.chain.low, Self.chain.user, reasons: ["low": Self.agreed(place, claim, reader: reader)])
+            #expect(listing.places + listing.undecided == [])
+            #expect(listing.waiting.map(\.code) == ["both(a)"])
+            #expect(listing.waiting.first?.causes == [.init(package: "low", file: "t.swift", line: 1, column: 38, place: place)])
+            #expect(listing.below == 0)
+        }
+
+        @Test func `a call that waits for a call below names that call`() throws {
+            let low = "func deep(_ a: [Int]) -> Int { precondition(a.count > 3); return 1 }\npublic func both(_ a: [Int]) -> Int { deep(a) }"
+            let below = try Self.module(low, named: "low")
+            let listed = Rule.Trap.Listing.of([.init(name: "low", package: "low", own: true, files: below.files)])
+            let call = try #require(listed.places.first { $0.kind == .call })
+            let listing = try Self.stacked(low, Self.chain.user, reasons: ["low": Self.agreed(call.place, .safe, reader: nil)])
+            #expect(listing.waiting.map(\.code) == ["both(a)"])
+            #expect(listing.waiting.first?.causes.map(\.place) == [call.place])
+        }
+
+        @Test func `a place with a counting precondition is stated, and a caller still carries it`() throws {
+            let place = try Self.lowest(Self.chain.low)
+            let reasons = try Self.agreed(place, .precondition)
+            let below = try Self.module(Self.chain.low, named: "low")
+            let alone = Rule.Trap.Listing.of([.init(name: "low", package: "low", own: true, files: below.files)], reasons: ["low": reasons])
+            #expect(alone.stated.map(\.code) == ["a[0]"])
+            #expect(alone.places.map(\.code) == ["low(a)"])
+            #expect(try Self.stacked(Self.chain.low, Self.chain.user, reasons: ["low": reasons]).places.map(\.code) == ["both(a)"])
+        }
+
+        @Test func `a call that is shown to keep a stated condition of a package below is no place`() throws {
+            let low = "public func low(_ n: Int) -> Int { precondition(n > 3); return n }"
+            let reasons = ["low": try Self.agreed(try Self.lowest(low), .precondition)]
+            let listing = try Self.stacked(low, "public func f(_ n: Int) -> Int { low(4) &+ low( n) }", reasons: reasons)
+            #expect(listing.all.map(\.code) == ["low( n)"])
+            #expect(listing.below == 1)
+        }
+
+        @Test func `the digest of a call stays when only a harmless part below changed, and ends when a part that can trap did`() throws {
+            func digest(_ low: Swift.String, _ reasons: [Rule.Reason] = []) throws -> Rule.Reason.Digest? {
+                try Self.stacked(low, Self.chain.user, reasons: ["low": reasons]).places.first?.place.digest
+            }
+            let first = try #require(try digest(Self.chain.low))
+            #expect(try digest(Self.chain.low.replacing("-> Int { a }", with: "-> Int { a &+ 1 }")) == first)
+            #expect(try digest(Self.chain.low.replacing("-> Int { a }", with: "-> Int { a + 1 }")) != first)
+            #expect(try digest(Self.chain.low.replacing("a[0]", with: "a[1]")) != first)
+        }
+
+        @Test func `the digest of a call stays when a place below with a reason of its own is changed and read again`() throws {
+            let low =
+                "public func low(_ a: [Int]) -> Int { a[0] }\npublic func more(_ a: [Int]) -> Int { precondition(a.count > 3); return 1 }\npublic func both(_ a: [Int]) -> Int { more(a) &+ low(a) }"
+            let changed = low.replacing("a[0]", with: "a[2]")
+            func digest(_ low: Swift.String, _ reader: Swift.Int?) throws -> Rule.Reason.Digest? {
+                try Self.stacked(low, Self.chain.user, reasons: ["low": Self.agreed(try Self.lowest(low), .safe, reader: reader)]).places.first?.place.digest
+            }
+            let first = try #require(try digest(low, nil))
+            #expect(try digest(low, 2) == first)
+            #expect(try digest(changed, 2) == first)
+        }
+
+        @Test func `the digest of a place is the same in its own package and in one above it that also holds other conformances`() throws {
+            let low =
+                "public protocol Row { func at(_ i: Int) -> Int }\npublic func first(_ r: some Row, _ i: Int) -> Int { r.at(i &+ 1) &+ r.at(3) }\npublic struct Low: Row { let a: [Int]; public func at(_ i: Int) -> Int { a[i] } }"
+            let below = try Self.module(low, named: "low")
+            let beside = try Self.module("import low\npublic struct Loud: Row { let a: [Int]; public func at(_ i: Int) -> Int { a[i &+ 1] } }", over: low, named: "beside")
+            let user = try Self.module("import low\npublic func f(_ a: Low) -> Int { first(a, 4) }", over: low)
+            let listed = Rule.Trap.Listing.of([.init(name: "low", package: "low", own: true, files: below.files)])
+            let reasons = try (listed.places + listed.undecided).filter { $0.kind == .call }.flatMap { try Self.agreed($0.place, .safe) }
+            #expect(reasons.count == 2)
+            let listing = Rule.Trap.Listing.of(
+                [
+                    .init(name: "low", package: "low", own: false, files: below.files), .init(name: "beside", package: "beside", own: false, files: beside.files),
+                    user,
+                ],
+                reasons: ["low": reasons]
+            )
+            #expect(listing.below == 2)
+        }
+
+        @Test func `code a macro writes is no place at a position of the file, and the argument it was given is`() throws {
+            let source = "import Testing\npublic func f(_ a: [Int]) {\n    #expect(a[0] == 1)\n}"
+            #expect(try Self.places(source) == ["index a[0]"])
         }
     }
 #endif
