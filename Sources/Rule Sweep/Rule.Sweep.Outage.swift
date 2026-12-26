@@ -20,6 +20,8 @@
 
         static let refusals = ["could not read Username for", "Cannot prompt because user interactivity has been disabled"]
 
+        package static let unreadable = "a repository this runner cannot read"
+
         package static func refused(in text: Swift.String) -> Swift.Bool {
             refusals.contains { text.contains($0) }
         }

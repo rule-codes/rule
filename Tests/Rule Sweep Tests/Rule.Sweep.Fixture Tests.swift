@@ -45,6 +45,13 @@
             #expect(Rule.Sweep.Fixture.measured(results: [], planned: false))
         }
 
+        @Test func `a package no runner can read is no failure of the check`() throws {
+            let unread = #"{"state":"notrun","detail":"its resolve needs a repository this runner cannot read"}"#
+            let needs = #"{"state":"notrun","detail":"it depends on a package that needs a repository this runner cannot read"}"#
+            #expect(Rule.Sweep.Fixture.measured(results: try results("[\(unread),\(needs)]"), planned: true))
+            #expect(!Rule.Sweep.Fixture.measured(results: try results(#"[\#(unread),{"state":"notrun","detail":"the build did not end"}]"#), planned: true))
+        }
+
         @Test func `each check's package is refused without its stated reason`() throws {
             let cases: [(check: Swift.String, stated: Swift.String, logs: Swift.String, other: Swift.String)] = [
                 ("validate", #"[{"name":"must-fail","state":"red","detail":"README-161"}]"#, "", #"[{"name":"must-fail","state":"red","detail":"README-presence"}]"#),

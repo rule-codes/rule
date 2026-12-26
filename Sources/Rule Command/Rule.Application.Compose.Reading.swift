@@ -2,6 +2,7 @@
     import Package_Manager_Model
     import Rule
     import Rule_Composition
+    import Rule_Sweep
 
     extension Rule.Application.Compose {
         struct Reading {
@@ -11,7 +12,7 @@
     }
 
     extension Rule.Application.Compose.Reading {
-        static let unreadable = "a repository this runner cannot read"
+        static let unreadable = Rule::Rule.Sweep.Outage.unreadable
 
         static func leaving(_ missing: Swift.Set<Swift.String>, among members: [Rule::Rule.Composition.Member]) -> [Unreadable] {
             let names = Swift.Set(missing.map { Package.Name(_unchecked: $0) })

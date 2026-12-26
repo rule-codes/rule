@@ -321,7 +321,10 @@
         package static func measured(results: [JSON], planned: Swift.Bool) -> Swift.Bool {
             let states = results.map { Swift.String($0["state"]) }
             if states.contains("green") || states.contains("red") { return true }
-            return !planned || !(states.isEmpty || states.contains("notrun"))
+            let unmeasured = results.contains { result in
+                Swift.String(result["state"]) == "notrun" && !Swift.String(result["detail"]).contains(Rule.Sweep.Outage.unreadable)
+            }
+            return !planned || !(states.isEmpty || unmeasured)
         }
     }
 #endif
