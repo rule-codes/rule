@@ -210,6 +210,77 @@
                 #expect(run.results.allSatisfy { $0.platform == "linux-default" })
             }
 
+            @Test
+            func `a package that a test resolves in a process of its own takes the sweep's checkouts`() async throws {
+                let anchor = try File.Path.Temporary.deterministic(prefix: "rule-sweep-package-tests", key: "", suffix: "")
+                let work = "\(try File.Path.Temporary.sibling(of: anchor, prefix: "rule-sweep-package-nested-"))"
+                defer { Rule.Application.Sweep.remove(work) }
+                let files = [
+                    "a-package-no-host-has": [
+                        "Package.swift": """
+                        // swift-tools-version: 6.1
+                        import PackageDescription
+
+                        let package = Package(name: "a-package-no-host-has", products: [.library(name: "A", targets: ["A"])], targets: [.target(name: "A")])
+                        """,
+                        "Sources/A/A.swift": "public let a = 1\n",
+                    ],
+                    "b": [
+                        "Package.swift": """
+                        // swift-tools-version: 6.1
+                        import PackageDescription
+
+                        let package = Package(name: "b", targets: [.testTarget(name: "BTests", exclude: ["Nested"])])
+                        """,
+                        "Tests/BTests/Nested/Package.swift": """
+                        // swift-tools-version: 6.1
+                        import PackageDescription
+
+                        let package = Package(
+                            name: "nested",
+                            dependencies: [.package(url: "https://github.com/rule-codes/a-package-no-host-has", .upToNextMinor(from: "0.1.0"))]
+                        )
+                        """,
+                        "Tests/BTests/BTests.swift": """
+                        import Foundation
+                        import Testing
+
+                        @Test func resolves() throws {
+                            let process = Process()
+                            process.executableURL = URL(fileURLWithPath: "/usr/bin/env")
+                            process.arguments = ["GIT_TERMINAL_PROMPT=0", "swift", "package", "--package-path", "\\(#filePath.dropLast("BTests.swift".count))Nested", "resolve"]
+                            try process.run()
+                            process.waitUntilExit()
+                            #expect(process.terminationStatus == 0)
+                        }
+                        """,
+                    ],
+                ]
+                var heads: [Swift.String] = []
+                for (name, contents) in files {
+                    let root = "\(work)/fleet/\(name)"
+                    for (file, text) in contents {
+                        try Rule.Application.Compose.make("\(root)/\(file.split(separator: "/").dropLast().joined(separator: "/"))")
+                        try Rule.Application.Compose.write(text, at: "\(root)/\(file)")
+                    }
+                    let path = try File.Path(root)
+                    try Self.git(["init", "-q", "-b", "main"], at: path)
+                    try Self.git(["add", "."], at: path)
+                    try Self.git(["-c", "user.name=fixture", "-c", "user.email=fixture@example.com", "commit", "-q", "-m", "fixture"], at: path)
+                    heads.append(#"{"name": "\#(name)", "sha": "\#(try Git.Client().head(at: path))"}"#)
+                }
+                try Rule.Application.Compose.write("[\(heads.joined(separator: ", "))]\n", at: "\(work)/heads.json")
+                try Rule.Application.Compose.write("[]\n", at: "\(work)/graph.json")
+                try Rule.Application.Compose.write(
+                    #"{"parts": [{"id": "linux-default-01", "tested": ["b"], "members": ["a-package-no-host-has", "b"], "files": 2}]}"#,
+                    at: "\(work)/plan.json"
+                )
+
+                var run = try Run(.init(platform: "linux-default", part: "linux-default-01", work: work, deadline: 1800))
+                try await run.go()
+                #expect(run.results.map(\.state) == [.green], "\(run.results.map(\.detail))")
+            }
+
             @Test(.timeLimit(.minutes(5)))
             func `a step the group's deadline stops is notrun, not red`() async throws {
                 let anchor = try File.Path.Temporary.deterministic(prefix: "rule-sweep-package-tests", key: "", suffix: "")

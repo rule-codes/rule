@@ -22,10 +22,11 @@
                 let arguments = ["-c", Self.stepWatchdog, "rule-step", "\(left)", Package::Package.Manager.launcher] + program
                 let timeout: Swift.Duration? = nil
             #endif
+            let environment = Pinned.environment(naming: nil)
             let output = try await Rule.Application.Compose.blocking { () throws(Rule::Rule.Error) -> Process.Output in
                 do throws(Process.Error) {
                     return try Process.Spawn.run(
-                        .init(executable: executable, arguments: arguments, stdout: .pipe, stderr: .pipe, directory: path, timeout: timeout)
+                        .init(executable: executable, arguments: arguments, environment: environment, stdout: .pipe, stderr: .pipe, directory: path, timeout: timeout)
                     )
                 } catch {
                     throw .process("cannot run \(program.prefix(5).joined(separator: " ")): \(error)")

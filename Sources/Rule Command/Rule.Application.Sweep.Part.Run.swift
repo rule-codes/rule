@@ -22,7 +22,7 @@
             let heads: [Swift.String: Rule.Application.Sweep.Head]
             let graph: [Swift.String: Rule::Rule.Composition.Plan.Node]
             let offplatform: Swift.Set<Swift.String>
-            let tool: Rule.Application.Compose
+            var tool: Rule.Application.Compose
             var results: [Sweep::Sweep.Result] = []
             var done: Swift.Set<Swift.String> = []
             var removed: Swift.Set<Swift.String> = []
@@ -648,6 +648,10 @@
                     remove(name, because: "its release form could not be derived")
                 }
             }
+            let fetched = plan.members.filter { !removed.contains($0) }.map { "\(heads[$0]?.owner ?? Rule.organization)/\($0)" }
+            let mirrors = Rule.Application.Sweep.Package.Run.mirrors(fetched, in: fleet).serialize() + "\n"
+            try Rule.Application.Compose.write(mirrors, at: "\(work)/mirrors.json")
+            tool.mirrors = try Rule.Application.Compose.path("\(work)/mirrors.json")
             do throws(Rule::Rule.Error) {
                 let built = try await build(fleet: fleet, logs: logs)
                 if built.complete {

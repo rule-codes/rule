@@ -25,7 +25,7 @@
             let plan: Rule::Rule.Composition.Plan.Part
             let heads: [Swift.String: Rule.Application.Sweep.Head]
             let graph: [Swift.String: Rule::Rule.Composition.Plan.Node]
-            let tool: Rule.Application.Compose
+            var tool: Rule.Application.Compose
             var results: [Sweep::Sweep.Result] = []
             var mirrors: Swift.String = ""
             var linking: [Swift.String] = []
@@ -539,6 +539,8 @@
             }
             let fetched = plan.members.filter { unfetched[$0] == nil }
             self.mirrors = Self.mirrors(fetched.map { "\(heads[$0]?.owner ?? Rule.organization)/\($0)" }, in: fleet).serialize()
+            try Rule.Application.Compose.write(mirrors + "\n", at: "\(work)/mirrors.json")
+            tool.mirrors = try Rule.Application.Compose.path("\(work)/mirrors.json")
             do throws(Rule::Rule.Error) {
                 try await measure(fleet: fleet, logs: logs, unfetched: unfetched)
             } catch {

@@ -213,7 +213,7 @@
                 let output: Process.Output
                 do throws(Process.Error) {
                     output = try Process.Spawn.run(
-                        .init(executable: Package.Manager.launcher, arguments: program, stdout: .pipe, stderr: .pipe)
+                        .init(executable: Package.Manager.launcher, arguments: program, environment: Rule.Application.Sweep.Pinned.environment(naming: nil), stdout: .pipe, stderr: .pipe)
                     )
                 } catch {
                     throw .process("cannot run \(program.prefix(5).joined(separator: " ")): \(error)")

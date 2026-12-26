@@ -4,7 +4,8 @@
     package import Command
     import Console
     import Either
-    import File_System
+    import Environment
+    package import File_System
     import Git
     import Git_Client
     import JSON
@@ -43,6 +44,7 @@
             package var loops: Swift.Bool = false
             package var inventory: Swift.String = ""
             package var weighed: Swift.Bool = false
+            package var mirrors: File.Path? = nil
         }
     }
 
@@ -836,6 +838,7 @@
         ) async throws(Rule::Rule.Error) -> (status: Process.Status, text: Swift.String) {
             let path = directory.path
             let command = "$ \(shown)\n"
+            let environment = environment
             #if os(Windows)
                 let output = try await Self.blocking { () throws(Rule::Rule.Error) -> Process.Output in
                     do throws(Process.Error) {
@@ -843,6 +846,7 @@
                             .init(
                                 executable: program[0],
                                 arguments: [Swift.String](program.dropFirst()),
+                                environment: environment,
                                 stdout: .pipe,
                                 stderr: .pipe,
                                 directory: path,
@@ -872,6 +876,7 @@
                             .init(
                                 executable: "/bin/sh",
                                 arguments: arguments,
+                                environment: environment,
                                 directory: path,
                                 timeout: limit,
                                 grace: .zero
@@ -886,6 +891,10 @@
                 try Self.write("\(written)\n\(status)\n", at: log)
                 return (status, text)
             #endif
+        }
+
+        private var environment: [Swift.String: Swift.String]? {
+            mirrors.map { Rule.Application.Sweep.Pinned.environment(naming: $0) }
         }
 
         static let silent = "rule: no output for "

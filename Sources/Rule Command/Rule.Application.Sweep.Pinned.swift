@@ -1,4 +1,5 @@
 #if Command
+    import Environment
     import File_System
     import Git
     import Git_Client
@@ -16,6 +17,14 @@
 
     extension Rule.Application.Sweep.Pinned {
         static let file = ".swiftpm/configuration/mirrors.json"
+
+        static let variable = "SWIFTPM_MIRROR_CONFIG"
+
+        static func environment(naming mirrors: File.Path?) -> [Swift.String: Swift.String] {
+            var environment = Environment.read.all()
+            environment[variable] = mirrors.map { "\($0)" }
+            return environment
+        }
 
         func closure(of names: [Swift.String]) -> [Swift.String] {
             var reached: Swift.Set<Swift.String> = []
