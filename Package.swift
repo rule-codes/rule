@@ -759,6 +759,7 @@ let package = Package(
         .target(
             name: "Rule Readme",
             dependencies: [
+                .product(name: "Cardinal", package: "cardinal", condition: .when(traits: ["Command"])),
                 .product(name: "ISO 4217", package: "iso-4217", condition: .when(traits: ["Command"])),
                 .product(name: "Package", package: "package", condition: .when(traits: ["Command"])),
                 .product(name: "Markdown", package: "markdown", condition: .when(traits: ["Command"])),

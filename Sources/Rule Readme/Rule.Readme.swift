@@ -1,4 +1,5 @@
 #if Command
+    internal import Cardinal
     internal import Package
     package import Rule
     package import Rule_Laws
@@ -79,7 +80,7 @@
 
     extension Rule.Readme {
         package static func code(_ text: Swift.String) -> Swift.String {
-            let fence = Swift.String(repeating: "`", count: Markdown.Writer.longest(of: "`", in: text) + 1)
+            let fence = Swift.String(repeating: "`", count: Int(clamping: Markdown.Writer.longest(of: "`", in: text)) + 1)
             let pad = text.hasPrefix("`") || text.hasSuffix("`") ? " " : ""
             return fence + pad + text + pad + fence
         }
