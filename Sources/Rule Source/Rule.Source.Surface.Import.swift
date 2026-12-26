@@ -7,7 +7,6 @@
         @Memberwise
         struct Import {
             let module: Swift.String
-            let exposed: Swift.Bool
             let node: Syntax
         }
     }

@@ -7,6 +7,7 @@
             var declarations: [Rule.Source.Surface.Declaration] = []
             var imports: [Rule.Source.Surface.Import] = []
             var requirements: [Swift.String] = []
+            var every = false
         }
     }
 
@@ -40,7 +41,7 @@
                 walk(extended, in: scope)
                 return
             }
-            guard Self.visible(decl, in: scope) else { return }
+            guard every || Self.visible(decl, in: scope) else { return }
             keep(decl, in: scope)
             if let required = decl.as(ProtocolDeclSyntax.self) { keep(requirementsOf: required) }
             guard let group = decl.asProtocol((any DeclGroupSyntax).self) else { return }
@@ -81,12 +82,7 @@
 
         private mutating func keep(_ imported: ImportDeclSyntax) {
             guard let module = imported.path.first?.name.text else { return }
-            let exposed =
-                imported.modifiers.contains { $0.name.text == "public" }
-                || imported.attributes.contains { element in
-                    element.as(AttributeSyntax.self)?.attributeName.trimmedDescription == "_exported"
-                }
-            imports.append(.init(module: module, exposed: exposed, node: Syntax(imported)))
+            imports.append(.init(module: module, node: Syntax(imported)))
         }
 
         private mutating func keep(_ decl: DeclSyntax, in scope: Rule.Source.Surface.Scope) {

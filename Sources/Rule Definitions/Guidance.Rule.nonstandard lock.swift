@@ -30,8 +30,8 @@
                 applies: .always,
                 check: .detector(
                     sees: "a kept async mutex, Foundation lock, recursive lock or one-permit dispatch semaphore, and a generic class that "
-                        + "only boxes a lock; `Mutex`, `Lock`, locals and, in a fork, a recursive lock of a type whose upstream type "
-                        + "stores one are passed over",
+                        + "only boxes a lock; `Mutex`, `Lock`, locals and, in a fork, a lock or box class the upstream declares "
+                        + "unchanged and a recursive lock of a type whose upstream type stores one are passed over",
                     repair: .cheap
                 ),
                 examples: [

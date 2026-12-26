@@ -12,7 +12,7 @@
                 applies: .all([.inTarget, .not(.tests)]),
                 check: .detector(
                     sees: "the imports at the top level of a file, those inside `#if` included, against the words of its "
-                        + "target's name; tests and files outside a target are passed over",
+                        + "target's name; tests, files outside a target and, in a fork, an import the upstream's target has are passed over",
                     repair: .cheap
                 ),
                 examples: [

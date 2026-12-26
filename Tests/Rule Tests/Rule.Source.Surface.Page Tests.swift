@@ -156,7 +156,30 @@
                         override func hidden() { super.hidden() }
                     }
                     """
-                )
+                ),
+                (
+                    path: "Sources/Metrics/Sample.swift",
+                    text: """
+                    #if canImport(UIKit)
+                        import UIKit
+                    #endif
+
+                    struct Sample {
+                        let lang: String
+                        private let guarded = NSLock()
+                        func request(_ path: String) {}
+                    }
+                    public struct Client {
+                        private func send(_ path: String) {}
+                    }
+                    @_spi(Locking) public final class LockedBox<Value: Sendable>: Sendable {
+                        private let value: Lock<Value>
+                    }
+                    final class Inner<Value> {
+                        let value: Lock<Value>
+                    }
+                    """
+                ),
             ],
             beside: ["Tests/Metrics Tests/Metrics.swift"]
         )
@@ -318,10 +341,80 @@
             #expect(!Self.passes("foundation import", at: "Foundation", in: "import Foundation\n", path: shim))
         }
 
-        @Test func `a platform import passes only when it is public and the upstream has it`() {
-            #expect(!Self.passes("platform framework import", at: "public", in: "public import UIKit\n"))
+        @Test func `a platform import passes when the upstream's target has it, and an own one is found`() {
             #expect(Self.passes("platform framework import", at: "public", in: "public import Foundation\n"))
-            #expect(!Self.passes("platform framework import", at: "import", in: "import Foundation\n"))
+            #expect(Self.passes("platform framework import", at: "import", in: "import Foundation\n"))
+            #expect(!Self.passes("platform framework import", at: "public", in: "public import UIKit\n"))
+            let conditional = "#if canImport(UIKit)\n    import UIKit\n#endif\n"
+            #expect(Self.passes(original: "platform framework import", at: "import", in: conditional, path: "Sources/Metrics/Image.swift"))
+            #expect(!Self.passes(original: "platform framework import", at: "import", in: conditional, path: "Sources/Own/Image.swift"))
+        }
+
+        @Test func `a stored property and a parameter the upstream declares without publishing pass as raw concepts`() {
+            let text = """
+                struct Sample {
+                    let lang: String
+                    func request(_ path: String) {}
+                }
+                public struct Client {
+                    private func send(_ path: String) {}
+                }
+                """
+            #expect(Self.passes(original: "raw concept", at: "lang", in: text))
+            #expect(Self.passes(original: "raw concept", at: "_ path", in: text))
+            let narrow = "public struct Client {\n    private func send(_ path: String) {}\n}\n"
+            #expect(Self.passes(original: "raw concept", at: "_ path", in: narrow))
+        }
+
+        @Test func `a stored property and a parameter the fork adds are found as raw concepts`() {
+            let text = """
+                struct Sample {
+                    let url: String
+                    let lang: Substring
+                    func request(_ path: String, retry: Int) {}
+                }
+                struct Own {
+                    let lang: String
+                }
+                """
+            #expect(!Self.passes(original: "raw concept", at: "url", in: text))
+            #expect(!Self.passes(original: "raw concept", at: "lang: Substring", in: text))
+            #expect(!Self.passes(original: "raw concept", at: "_ path", in: text))
+            #expect(!Self.passes(original: "raw concept", at: "lang: String", in: text))
+        }
+
+        @Test func `a box class and a stored lock the upstream declares pass`() {
+            let text = """
+                @_spi(Locking) public final class LockedBox<Value: Sendable>: Sendable {
+                    private let value: Lock<Value>
+                }
+                final class Inner<Value> {
+                    let value: Lock<Value>
+                }
+                struct Sample {
+                    private let guarded = NSLock()
+                }
+                """
+            #expect(Self.passes(original: "nonstandard lock", at: "LockedBox", in: text))
+            #expect(Self.passes(original: "nonstandard lock", at: "Inner", in: text))
+            #expect(Self.passes(original: "nonstandard lock", at: "private let guarded", in: text))
+        }
+
+        @Test func `a box class and a stored lock the fork adds or changes are found`() {
+            let text = """
+                public final class OwnBox<Value> {
+                    private let value: Lock<Value>
+                }
+                public final class Inner<Value> {
+                    let value: Lock<Value>
+                }
+                struct Sample {
+                    private let guarded = NSLock(named: "own")
+                }
+                """
+            #expect(!Self.passes(original: "nonstandard lock", at: "OwnBox", in: text))
+            #expect(!Self.passes(original: "nonstandard lock", at: "Inner", in: text))
+            #expect(!Self.passes(original: "nonstandard lock", at: "private let guarded", in: text))
         }
 
         @Test func `an empty target passes when the upstream has it`() {

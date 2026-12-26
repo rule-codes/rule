@@ -28,7 +28,6 @@
 
     extension Rule.Source.Surface.Page {
         static let importing: Swift.Set<Swift.String> = ["foundation import", "platform framework import"]
-        static let inheriting: Swift.Set<Swift.String> = ["foundation import"]
         static let filing: Swift.Set<Swift.String> = [
             "bare file name", "extension file naming", "file name nested path", "test file suffix",
         ]
@@ -55,16 +54,19 @@
             if Self.locking.contains(rule), let owner = locks.site(at: position) {
                 return owner.map(upstream.locks.contains) ?? false
             }
+            if rule == "nonstandard lock" { return boxes(at: position, in: upstream) || stores(at: position, in: upstream) }
             if Self.overriding.contains(rule) { return overrides(at: position, in: upstream) }
             if Self.conforming.contains(rule) { return conforms(at: position, in: upstream) }
             guard Self.importing.contains(rule) else {
                 if walker.declarations.contains(where: { $0.passes(at: position, in: upstream) }) { return true }
                 if Self.yielding.contains(rule) { return yields(at: position, in: upstream) }
-                if Self.naming.contains(rule) { return names(at: position, in: upstream) }
+                if Self.naming.contains(rule) {
+                    return names(at: position, among: walker.declarations, in: upstream) || unexposed(at: position, in: upstream)
+                }
                 return Self.witnessing.contains(rule) && (declares(at: position, in: upstream) || witnesses(at: position, in: upstream))
             }
             let imported = walker.imports.first { Rule.Source.Surface.Declaration.holds($0.node, position) }
-            guard let imported, imported.exposed || Self.inheriting.contains(rule), let target else { return false }
+            guard let imported, let target else { return false }
             return upstream.imports[target]?.contains(imported.module) ?? false
         }
     }
@@ -106,13 +108,50 @@
             return upstream.inherits[owner]?.contains(conformed) ?? false
         }
 
-        private func names(at position: AbsolutePosition, in upstream: Rule.Repository.Standing.Upstream) -> Swift.Bool {
+        private func unexposed(at position: AbsolutePosition, in upstream: Rule.Repository.Standing.Upstream) -> Swift.Bool {
+            var widened = upstream
+            widened.declarations = upstream.unexposed
+            let hidden = self.hidden()
+            return hidden.contains { $0.passes(at: position, in: widened) } || names(at: position, among: hidden, in: widened)
+        }
+
+        private func hidden() -> [Rule.Source.Surface.Declaration] {
+            var whole = Rule.Source.Surface.Walker(every: true)
+            if let file = tree.as(SourceFileSyntax.self) { whole.walk(file.statements, in: .file) }
+            let visible = Swift.Set(walker.declarations.map(\.key))
+            return whole.declarations.filter { !visible.contains($0.key) }
+        }
+
+        private func boxes(at position: AbsolutePosition, in upstream: Rule.Repository.Standing.Upstream) -> Swift.Bool {
+            guard let token = tree.token(at: position),
+                let type = sequence(first: Syntax(token), next: \.parent).lazy.compactMap({ $0.as(ClassDeclSyntax.self) }).first,
+                Rule.Source.Surface.Declaration.holds(Syntax(type.name), position),
+                let generics = type.genericParameterClause.map(Syntax.init)
+            else { return false }
+            return walker.declarations.contains { $0.parts.contains(generics) && upstream.declarations.contains($0.key) }
+                || hidden().contains { $0.parts.contains(generics) && upstream.unexposed.contains($0.key) }
+        }
+
+        private func stores(at position: AbsolutePosition, in upstream: Rule.Repository.Standing.Upstream) -> Swift.Bool {
+            guard let token = tree.token(at: position),
+                let variable = sequence(first: Syntax(token), next: \.parent).lazy.compactMap({ $0.as(VariableDeclSyntax.self) }).first,
+                variable.positionAfterSkippingLeadingTrivia == position,
+                let owner = Rule.Source.Surface.Conformances.owner(of: Syntax(variable))
+            else { return false }
+            return upstream.stored.contains(Rule.Source.Surface.Locks.text(of: variable, in: owner))
+        }
+
+        private func names(
+            at position: AbsolutePosition,
+            among declarations: [Rule.Source.Surface.Declaration],
+            in upstream: Rule.Repository.Standing.Upstream
+        ) -> Swift.Bool {
             guard let token = tree.token(at: position),
                 let binding = sequence(first: Syntax(token), next: \.parent).lazy.compactMap({ $0.as(PatternBindingSyntax.self) }).first,
                 Rule.Source.Surface.Declaration.holds(Syntax(binding.pattern), position),
                 let type = binding.typeAnnotation.map(Syntax.init)
             else { return false }
-            return walker.declarations.contains { $0.parts.contains(type) && upstream.declarations.contains($0.key) }
+            return declarations.contains { $0.parts.contains(type) && upstream.declarations.contains($0.key) }
         }
 
         private func declares(at position: AbsolutePosition, in upstream: Rule.Repository.Standing.Upstream) -> Swift.Bool {

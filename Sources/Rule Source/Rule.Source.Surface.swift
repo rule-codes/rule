@@ -20,7 +20,12 @@
                 var walker = Walker()
                 walker.walk(tree.statements, in: .file)
                 conformances.read(Syntax(tree))
-                upstream.locks.formUnion(Locks(of: Syntax(tree)).owners)
+                let locks = Locks(of: Syntax(tree))
+                upstream.locks.formUnion(locks.owners)
+                upstream.stored.formUnion(locks.stored)
+                var whole = Walker(every: true)
+                whole.walk(tree.statements, in: .file)
+                upstream.unexposed.formUnion(whole.declarations.map(\.key))
                 upstream.requirements.formUnion(walker.requirements)
                 upstream.parameters.formUnion(Parameters(of: Syntax(tree)).keys)
                 for declaration in walker.declarations {
