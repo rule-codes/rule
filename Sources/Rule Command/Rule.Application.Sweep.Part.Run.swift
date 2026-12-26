@@ -490,7 +490,8 @@
                     in: composed,
                     log: "\(log)\(suffix).log",
                     timeout: .seconds(left),
-                    silence: .seconds(command.silence)
+                    silence: .seconds(command.silence),
+                    watching: file
                 )
                 texts.append(run.text)
                 var stream = ""

@@ -13,7 +13,7 @@
             let text: Swift.String
             let reports: [Swift.String]
             var hang: Rule::Rule.Fork.Oracle.Hang? = nil
-            var hung: [Swift.String] = []
+            var hung: [Swift.String]? = nil
         }
     }
 
@@ -36,8 +36,7 @@
                 silence: silence,
                 timeout: timeout
             )
-            let testing = first.hang.map { $0.tests.filter { $0.hasSuffix(")") } } ?? []
-            guard filters.isEmpty, !testing.isEmpty else {
+            guard filters.isEmpty, let testing = first.hang?.half else {
                 self = first
                 return
             }
