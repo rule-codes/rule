@@ -136,6 +136,7 @@
         static func checkout(of place: Place, work: Work, graph: Manifest.Graph?) -> Rule::Rule.Checkout {
             Rule::Rule.Checkout(
                 repository: place.repository,
+                folder: place.folder.flatMap { $0.isEmpty ? nil : Git.Path(rawValue: $0) },
                 dependencies: graph?.dependencies.map(\.identity) ?? [],
                 targets: work.targets,
                 kinds: work.kinds

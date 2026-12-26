@@ -2,6 +2,7 @@
     import Cardinal
     import Command
     import File_System
+    import Git
     import Git_Client
     import Guidance
     import JSON
@@ -47,7 +48,7 @@
 
             static func checkout(manifests: [Swift.String: Swift.String]) throws -> Fixture {
                 let fixture = try Fixture()
-                for folder in ["Sources/Kit", "Leaf/Sources/Leaf", "Tests/Kit Tests/Fixtures"] {
+                for folder in ["Sources/Kit", "Leaf/Sources/Leaf", "Tests/Kit Tests/Fixtures", "guestbook-app"] {
                     for place in [fixture.upstream, fixture.checkout] {
                         try File.Directory(File.Path("\(place)/\(folder)")).create.recursive()
                     }
@@ -98,7 +99,21 @@
                 #expect(place.packages == [".", "Leaf"])
                 let checkout = Rule.Application.Context.checkout(of: place, work: work, graph: Rule.Application.Context.graph(of: place))
                 #expect(checkout.dependencies == ["html"])
+                #expect(checkout.folder?.description == "Leaf")
                 #expect(try Self.work(at: "Sources/Kit", in: fixture).place.folder?.isEmpty == true)
+            }
+
+            @Test func `the query names the folder of a nested package, and none for the package at the top`() throws {
+                let fixture = try Self.checkout(manifests: ["Package.swift": Self.root, "guestbook-app/Package.swift": Self.leaf])
+                defer { try? fixture.root.delete.recursive() }
+                try Fixture.run(["remote", "set-url", "origin", "https://github.com/rule-works/guestbook.git"], at: fixture.checkout)
+                func query(_ path: Swift.String) throws -> Swift.String {
+                    let (place, work) = try Self.work(in: fixture, paths: [path])
+                    return Rule.Application.Context.checkout(of: place, work: work, graph: Rule.Application.Context.graph(of: place)).query
+                }
+                let nested = try query("guestbook-app/Sources/Guestbook App/Guestbook.Launch.swift")
+                #expect(nested.hasPrefix("repository=rule-works/guestbook&folder=guestbook-app&"))
+                #expect(try !query("Sources/Guestbook/Guestbook.swift").contains("folder="))
             }
 
             @Test func `the paths give the package, the targets and the kinds, whether the files exist or not`() throws {
