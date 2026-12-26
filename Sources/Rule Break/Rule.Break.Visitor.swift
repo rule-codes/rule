@@ -10,12 +10,14 @@
             let file: Git::Git.Path
             let converter: SourceLocationConverter
             let uses: Rule.Break.Uses
+            let platform: Rule.Break.Platform
             var breaks: [Rule.Break] = []
             var seen: [Swift.String: Swift.Int] = [:]
 
-            init(file: Git::Git.Path, converter: SourceLocationConverter, uses: Rule.Break.Uses) {
+            init(file: Git::Git.Path, converter: SourceLocationConverter, uses: Rule.Break.Uses, platform: Rule.Break.Platform) {
                 self.file = file
                 self.uses = uses
+                self.platform = platform
                 self.converter = converter
                 super.init(viewMode: .sourceAccurate)
             }
@@ -34,8 +36,10 @@
                     ? .skipChildren : .visitChildren
             }
 
-            override func visit(_ node: IfConfigClauseSyntax) -> SyntaxVisitorContinueKind {
-                if let elements = node.elements, !Self.isDebugOnly(node) { walk(elements) }
+            override func visit(_ node: IfConfigDeclSyntax) -> SyntaxVisitorContinueKind {
+                for clause in platform.compiled(node) where !Self.isDebugOnly(clause) {
+                    if let elements = clause.elements { walk(elements) }
+                }
                 return .skipChildren
             }
 
@@ -78,7 +82,9 @@
             }
 
             override func visit(_ node: ReturnStmtSyntax) -> SyntaxVisitorContinueKind {
-                if let expression = node.expression, let fallback = Rule.Break.Owner(of: node)?.fallback(for: expression) {
+                if let expression = node.expression, let fallback = Rule.Break.Owner(of: node)?.fallback(for: expression),
+                    !Rule.Break.Declaration.isEstimate(around: node, fallback)
+                {
                     add(
                         .result,
                         at: node,
@@ -92,7 +98,7 @@
             override func visit(_ node: CodeBlockItemSyntax) -> SyntaxVisitorContinueKind {
                 guard let expression = Self.expression(node) else { return .visitChildren }
                 if Self.call(expression) != nil, !node.isValue {
-                    switch Rule.Break.Owner(of: node) {
+                    switch Rule.Break.Owner(of: node, in: uses) {
                     case .hash?, nil: break
 
                     default:
@@ -235,7 +241,7 @@
         }
 
         func enter(_ declaration: Syntax, _ body: Syntax, _ brace: TokenSyntax, _ statements: CodeBlockItemListSyntax) {
-            guard let owner = Rule.Break.Owner(declared: declaration), let first = statements.first else { return }
+            guard let owner = Rule.Break.Owner(declared: declaration, in: uses), let first = statements.first else { return }
             let only = statements.count == 1 ? Self.expression(first).flatMap { Self.isStatement($0) ? nil : $0 } : nil
             let inner = brace.endPositionBeforeTrailingTrivia.utf8Offset..<body.endPositionBeforeTrailingTrivia.utf8Offset
             let left: Swift.String?
@@ -248,7 +254,7 @@
                 left = "nil"
 
             case .value:
-                guard let fallback = owner.fallback(for: only) else { return }
+                guard let fallback = owner.fallback(for: only), !Rule.Break.Declaration.isEstimate(around: declaration, fallback) else { return }
                 left = fallback
                 if let only {
                     let start = Self.span(only).lowerBound
@@ -273,7 +279,7 @@
             let start = converter.location(for: node.positionAfterSkippingLeadingTrivia)
             let declaration = Rule.Break.Declaration(holding: node)
             if let names = declaration?.names, names.contains(where: Self.texts.contains) { return }
-            if Rule.Break.Declaration.isSize(around: node, in: uses) { return }
+            if Rule.Break.Declaration.isAside(around: node, in: uses) { return }
             let held = [file.description, declaration?.path.joined(separator: ".") ?? "", declaration?.tokens ?? "", kind.spelled, change]
                 .joined(separator: "\n")
             let ordinal = seen[held, default: 0]

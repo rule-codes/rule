@@ -250,6 +250,94 @@
             #expect(Self.breaks(text).filter { $0.kind == .comparison }.map(\.position.line) == [5, 6])
         }
 
+        @Test func `code this platform does not compile is not broken, and code under a condition it cannot decide is`() {
+            let text = """
+                func a() {
+                    #if os(Windows)
+                        windows()
+                    #elseif canImport(Darwin) || targetEnvironment(simulator)
+                        apple()
+                    #elseif swift(>=9) && !os(Linux)
+                        later()
+                    #elseif swift(>=6) || os(macOS)
+                        now()
+                    #elseif canImport(Musl)
+                        musl()
+                    #elseif os(Linux) && FAST
+                        fast()
+                    #elseif !(os(Windows) || false)
+                        linux()
+                    #elseif FAST
+                        never()
+                    #else
+                        nowhere()
+                    #endif
+                    #if arch(arm64)
+                        arm()
+                    #else
+                        intel()
+                    #endif
+                }
+                """
+            let breaks = Rule.Break.Source(text, file: "Side.swift", platform: .init(system: "Linux", architecture: "x86_64")).breaks
+            #expect(breaks.filter { $0.kind != .body }.map(\.change) == ["now", "musl", "fast", "linux", "intel"].map { "`\($0)()` deleted" })
+        }
+
+        @Test func `a call in a helper only hash(into:) reaches is not deleted, and one in a helper anything else calls is`() {
+            let text = """
+                struct Side: Hashable {
+                    func hash(into hasher: inout Hasher) { nested(into: &hasher); mixed(into: &hasher); open(into: &hasher) }
+                    func nested(into hasher: inout Hasher) { one(); deeper(&hasher) }
+                    private func deeper(_ hasher: inout Swift.Hasher) { two(); if more { nested(into: &hasher) } }
+                    func mixed(into hasher: inout Hasher) { three() }
+                    public func open(into hasher: inout Hasher) { four() }
+                    func unused(into hasher: inout Hasher) { five() }
+                    func plain() { six() }
+                    var digest: Int { var hasher = Hasher(); mixed(into: &hasher); return hasher.finalize() }
+                }
+                """
+            func calls(_ uses: Rule.Break.Uses) -> [Swift.String] {
+                Rule.Break.Source(text, file: "Side.swift", uses: uses).breaks.filter { $0.kind == .call }.map(\.change)
+            }
+            let kept = ["three", "four", "five", "six"].map { "`\($0)()` deleted" }
+            #expect(calls(.init([text])) == kept + ["`mixed(into: &hasher)` deleted"])
+            #expect(!Self.breaks(text).contains { $0.kind == .body && $0.position.line < 5 })
+            let tested = calls(.init([text, "@Test func a() { side.nested(into: &hasher) }"]))
+            #expect(tested == ["`one()` deleted", "`deeper(&hasher)` deleted", "`two()` deleted", "`nested(into: &hasher)` deleted"] + kept + ["`mixed(into: &hasher)` deleted"])
+        }
+
+        @Test func `a value read only for the debugDescription of an error is not broken, and one that is also read elsewhere is`() {
+            let text = """
+                struct Decoder {
+                    var kind: String { value == nil ? "nothing" : "a value" }
+                    var place: String { path.isEmpty ? "the top" : "inside" }
+                    public var shown: String { "shown" }
+                    func fail() -> DecodingError {
+                        .dataCorrupted(.init(codingPath: path, debugDescription: "found \\(kind) at \\(place), \\(shown)"))
+                    }
+                    func isTop() -> Bool { place == "the top" }
+                }
+                """
+            #expect(Self.lines(Self.breaks(text)) == [3, 4, 8])
+        }
+
+        @Test func `an estimate of zero is always right, and any other change of an estimate is made`() {
+            let text = """
+                struct Box: Sequence {
+                    var underestimatedCount: Int { values.count }
+                    var count: Int { values.count }
+                }
+                struct Two: Sequence {
+                    var underestimatedCount: Int { if a == 1 { return a }; return 0 }
+                }
+                """
+            #expect(
+                Self.breaks(text).map { "\($0.position.line) \($0.change)" } == [
+                    "3 `values.count` returned 0", "3 the whole body returned 0", "6 `a == 1` negated", "6 `a == 1`: == became !=", "6 `return 0` returned 1",
+                ]
+            )
+        }
+
         @Test func `the copy does not turn warnings into errors`() {
             #expect(Rule.Break.Switch.manifest("[.a, .treatAllWarnings(as: .error),]") == "[.a, ]")
         }

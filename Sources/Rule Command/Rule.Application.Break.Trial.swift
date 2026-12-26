@@ -18,6 +18,7 @@
             let bodies: Swift.Bool
             let manifest: Swift.String
             let sources: [Swift.String: Swift.String]
+            let tests: [Swift.String]
             let libraries: [Rule::Rule.Coverage.Export.Library]
             var exported: Swift.Bool = false
             var changes: Rule::Rule.Break.Changes? = nil
@@ -31,14 +32,20 @@
 
         init(root: Swift.String, build: Swift.String, bodies: Swift.Bool, exported: Swift.Bool = false) throws(Rule::Rule.Error) {
             let text = try Rule.Application.Rename.text(at: Rule.Application.Compose.path("\(root)/Package.swift"))
-            let targets = Rule::Rule.Counted.Manifest(text).libraries
+            var targets: [(target: Swift.String, directory: Swift.String)] = []
             var sources: [Swift.String: Swift.String] = [:]
-            for target in targets {
-                for file in try Rule.Application.Allocations.swiftFiles(under: "\(root)/\(target.path)") {
+            for target in Rule::Rule.Counted.Manifest(text).libraries {
+                let files = try Rule.Application.Allocations.swiftFiles(under: "\(root)/\(target.path)")
+                if !files.isEmpty { targets.append((target.target, "\(root)/\(target.path)")) }
+                for file in files {
                     let relative = Swift.String(file.dropFirst(root.count + 1))
                     guard let path = Git::Git.Path(rawValue: relative), !Rule::Rule.Coverage.Function.generated(path) else { continue }
                     sources[relative] = try Rule.Application.Rename.text(at: Rule.Application.Compose.path(file))
                 }
+            }
+            var tests: [Swift.String] = []
+            for file in try Rule.Application.Allocations.swiftFiles(under: "\(root)/Tests") where !file.contains("/.build/") {
+                tests.append(try Rule.Application.Rename.text(at: Rule.Application.Compose.path(file)))
             }
             self.init(
                 root: root,
@@ -46,7 +53,8 @@
                 bodies: bodies,
                 manifest: text,
                 sources: sources,
-                libraries: targets.map { (target: $0.target, directory: "\(root)/\($0.path)") }
+                tests: tests,
+                libraries: targets
             )
             self.exported = exported
         }
@@ -85,12 +93,21 @@
             return (judged, judged.filter { $0.count == 0 }, processor)
         }
 
+        func read() -> [(file: Git::Git.Path, source: Rule::Rule.Break.Source)] {
+            let modules = Swift.Dictionary(grouping: sources) { module(of: $0.key) }
+            let uses = modules.mapValues { Rule::Rule.Break.Uses($0.map(\.value) + tests) }
+            return sources.sorted { $0.key < $1.key }.compactMap { entry in
+                Git::Git.Path(rawValue: entry.key).map { (file: $0, source: Rule::Rule.Break.Source(entry.value, file: $0, uses: uses[module(of: entry.key)])) }
+            }
+        }
+
+        private func module(of file: Swift.String) -> Swift.String {
+            libraries.filter { "\(root)/\(file)".hasPrefix("\($0.directory)/") }.max { $0.directory.count < $1.directory.count }?.target ?? ""
+        }
+
         func tried(_ regions: [Rule::Rule.Coverage.Region]) async throws(Rule::Rule.Error) -> Rule.Application.Break.Outcome {
             let copy = "\(build)/break/\(root.split(separator: "/").last ?? "package")"
-            let uses = Rule::Rule.Break.Uses(sources.values)
-            let read = sources.sorted { $0.key < $1.key }.compactMap { entry in
-                Git::Git.Path(rawValue: entry.key).map { (file: $0, source: Rule::Rule.Break.Source(entry.value, file: $0, uses: uses)) }
-            }
+            let read = read()
             let every = read.flatMap(\.source.breaks)
             let found = every.filter { candidate in
                 (candidate.kind == .body) == bodies && (!exported || candidate.isPublic) && (changes.map(candidate.isOn) ?? true)
@@ -267,7 +284,8 @@
                     program,
                     script: Rule.Application.Test.Limits.script(shown: false),
                     limits: ["\(seconds)"],
-                    times: times
+                    times: times,
+                    contained: true
                 )
                 processor += ended.processor
                 let verdict = Rule.Application.Break.Verdict(code: ended.code)

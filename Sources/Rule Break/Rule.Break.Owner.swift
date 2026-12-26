@@ -13,14 +13,14 @@
     }
 
     extension Rule.Break.Owner {
-        init?(of node: some SyntaxProtocol) {
+        init?(of node: some SyntaxProtocol, in uses: Rule.Break.Uses = .init()) {
             var current = node.parent
             while let node = current {
                 if node.is(ClosureExprSyntax.self) {
                     self = .closure
                     return
                 }
-                if let owner = Self(declared: node) {
+                if let owner = Self(declared: node, in: uses) {
                     self = owner
                     return
                 }
@@ -29,9 +29,9 @@
             return nil
         }
 
-        init?(declared node: Syntax) {
+        init?(declared node: Syntax, in uses: Rule.Break.Uses = .init()) {
             if let function = node.as(FunctionDeclSyntax.self) {
-                self = Self(function)
+                self = Self(function, in: uses)
             } else if let initializer = node.as(InitializerDeclSyntax.self) {
                 self = initializer.optionalMark == nil ? .nothing : .failable
             } else if node.is(DeinitializerDeclSyntax.self) {
@@ -49,13 +49,23 @@
             }
         }
 
-        private init(_ function: FunctionDeclSyntax) {
-            if function.name.text == "hash", function.signature.parameterClause.parameters.first?.firstName.text == "into" {
+        private init(_ function: FunctionDeclSyntax, in uses: Rule.Break.Uses) {
+            if Self.isHash(function) {
                 self = .hash
             } else if let type = function.signature.returnClause?.type, !["Void", "()", "Swift.Void"].contains(type.trimmedDescription) {
                 self = .value(type, isBuilt: Self.isBuilt(function.attributes))
             } else {
-                self = .nothing
+                self = Self.takesHasher(function) && uses.isHashing(function.name.text) ? .hash : .nothing
+            }
+        }
+
+        static func isHash(_ function: FunctionDeclSyntax) -> Swift.Bool {
+            function.name.text == "hash" && function.signature.parameterClause.parameters.first?.firstName.text == "into"
+        }
+
+        static func takesHasher(_ function: FunctionDeclSyntax) -> Swift.Bool {
+            function.signature.parameterClause.parameters.contains { parameter in
+                ["inout Hasher", "inout Swift.Hasher", "inout Swift::Hasher"].contains(parameter.type.trimmedDescription)
             }
         }
 

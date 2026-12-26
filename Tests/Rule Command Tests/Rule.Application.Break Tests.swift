@@ -16,8 +16,8 @@
                 import PackageDescription
                 let package = Package(
                     name: "shapes",
-                    products: [.library(name: "Shapes", targets: ["Shapes"])],
-                    targets: [.target(name: "Shapes"), .testTarget(name: "Shapes Tests", dependencies: ["Shapes"])]
+                    products: [.library(name: "Shapes", targets: ["Shapes", "CShapes"])],
+                    targets: [.target(name: "Shapes", dependencies: ["CShapes"]), .target(name: "CShapes"), .testTarget(name: "Shapes Tests", dependencies: ["Shapes"])]
                 )
                 """
 
@@ -106,6 +106,9 @@
                 for directory in ["Sources/Shapes", "Tests/Shapes Tests"] { try Rule.Application.Compose.make("\(root)/\(directory)") }
                 try Rule.Application.Compose.write(Self.manifest, at: "\(root)/Package.swift")
                 try Rule.Application.Compose.write(Self.source, at: "\(root)/Sources/Shapes/Side.swift")
+                try Rule.Application.Compose.make("\(root)/Sources/CShapes/include")
+                try Rule.Application.Compose.write("int shapes(void);\n", at: "\(root)/Sources/CShapes/include/shapes.h")
+                try Rule.Application.Compose.write("int shapes(void) { return 1; }\n", at: "\(root)/Sources/CShapes/shapes.c")
                 try Rule.Application.Compose.write(Self.tests, at: "\(root)/Tests/Shapes Tests/Side Tests.swift")
 
                 var trial = try Rule.Application.Break.Trial(root: root, build: "\(root)/.build", bodies: false)
@@ -130,6 +133,43 @@
                 #expect(outcome.debug.noticed == 1)
                 #expect(outcome.debug.builds == 1)
                 #expect(outcome.unsteady.map { "\($0.0.name) \($0.1)" } == ["unsteady() release", "unsteady() debug"])
+            }
+
+            @Test func `a name of another module does not count as a use, and one in the tests does`() {
+                let named = "struct Side { var kind: String { fail() } }\nlet context = Context(debugDescription: \"found \\(kind)\")"
+                func changes(_ tests: [Swift.String]) -> [Swift.String] {
+                    let trial = Rule.Application.Break.Trial(
+                        root: "/shapes",
+                        build: "",
+                        bodies: false,
+                        manifest: "",
+                        sources: ["Sources/Shapes/Side.swift": named, "Sources/Shapes More/Node.swift": "func log(_ node: Node) { print(node.kind) }"],
+                        tests: tests,
+                        libraries: [("Shapes", "/shapes/Sources/Shapes"), ("Shapes More", "/shapes/Sources/Shapes More")]
+                    )
+                    return trial.read().flatMap(\.source.breaks).filter { $0.kind != .body }.map(\.change)
+                }
+                #expect(changes([]) == ["`print(node.kind)` deleted"])
+                #expect(changes(["#expect(side.kind == \"side\")"]) == ["`print(node.kind)` deleted", "`fail()` returned \"\""])
+            }
+
+            static func isAlive(_ process: Swift.Substring) async throws -> Swift.Bool {
+                try await Rule.Application.Sweep.Lint.run(["bash", "-c", "grep -q '^State:.[^ZX]' /proc/$0/status 2>/dev/null", "\(process)"]).code == 0
+            }
+
+            @Test func `a run ends each process it started, one with its own session or without its environment too, and no other`() async throws {
+                let started = try await Rule.Application.Sweep.Lint.run(["bash", "-c", "sleep 50 > /dev/null 2>&1 & echo $!"])
+                let other = try #require(started.out.split(separator: "\n").first)
+                let program = "sleep 50 > /dev/null 2>&1 & echo $!; setsid sleep 50 > /dev/null 2>&1 & echo $!; env -i sleep 50 > /dev/null 2>&1 & echo $!; sleep 0.2; exit 3"
+                let times = "\(try Rule.Application.Test.Required.here(json: false).root)/.build/break tests/times-of-processes"
+                try Rule.Application.Compose.make("\(try Rule.Application.Test.Required.here(json: false).root)/.build/break tests")
+                let ended = try await Rule.Application.Break.Timed.run(["bash", "-c", program], times: times, contained: true)
+                #expect(ended.code == 3)
+                let left = ended.output.split(whereSeparator: \.isWhitespace).filter { Swift.Int($0) != nil }
+                #expect(left.count == 3)
+                for process in left { #expect(try await !Self.isAlive(process)) }
+                #expect(try await Self.isAlive(other))
+                _ = try await Rule.Application.Sweep.Lint.run(["kill", "\(other)"])
             }
 
             @Test func `a run that a limit ended is stopped, and any other failure has noticed the break`() {

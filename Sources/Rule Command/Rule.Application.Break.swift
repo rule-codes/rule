@@ -37,16 +37,20 @@
 
                     It then breaks the code that ran, in a copy of the package: a comparison is shifted (< becomes <=, == \
                     becomes !=), a condition negated, a default returned in place of the value, a call deleted; at most \
-                    one break per line, and no call deleted inside hash(into:). All breaks are in one release build, each \
+                    one break per line, and no call deleted inside hash(into:) or in a helper that takes its hasher and that only \
+                    hash(into:) reaches, in the package and in its tests. Code under an #if that this platform does not \
+                    compile is not broken; under a condition that the platform alone does not decide it is. All breaks are in one release build, each \
                     behind a number that the tests read from \(Rule::Rule.Break.Switch.variable). A break that the compiler refuses is dropped and the \
                     build goes on. The tests first run \(Trial.rounds) times with nothing broken, and a test that fails now and then \
                     is printed as unsteady and left out, since its failure says nothing about a break. The tests then run once per break, stopped by a limit on processor time and by the \
-                    clock; a stopped run has noticed the break. A break that no test noticed is tried again in a debug build, \
+                    clock; a stopped run has noticed the break. What a run started \
+                    and left behind is ended with it: each process of its session or with its mark in the environment. A break that no test noticed is tried again in a debug build, \
                     where the tests under #if DEBUG and the asserts of the code exist; only what no test notices there either \
                     counts as unnoticed. Each break that no test notices is printed as unnoticed, \
                     with its file, line and change. Not broken are default arguments, macros, code inside a closure's \
-                    return, a value whose type has no plain default, assert (a release build has none), and reserveCapacity with the values that only feed it (they change \
-                    only the speed).
+                    return, a value whose type has no plain default, assert (a release build has none), reserveCapacity with the values that only feed it (they change \
+                    only the speed), a value that is read only for the debugDescription of an error, and an underestimatedCount that would become 0, which is a right estimate of any \
+                    sequence.
 
                     Two ways narrow what is broken: --since breaks only on the lines that differ from where the checkout \
                     left the given commit (origin/main for what a push brings), and --public only inside public and open \
