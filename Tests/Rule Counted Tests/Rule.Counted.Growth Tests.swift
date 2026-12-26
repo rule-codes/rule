@@ -118,5 +118,21 @@
             )
             #expect(outcome.counted.isEmpty)
         }
+
+        @Test
+        func `a sized collection of a nested type spells its element as a value of it is spelled`() {
+            let source = """
+                public struct Box {
+                    public struct Edge {
+                        public init() {}
+                    }
+                    public init(edges: [Edge]) {}
+                    public init(named: [String: Edge]) {}
+                }
+                """
+            let plan = Rule.Counted.plan(Rule.Counted.declarations(in: source), types: Rule.Counted.types(in: source))
+            let types = plan.values.filter { $0.expression.hasPrefix("Swift.") }.map(\.type)
+            #expect(Swift.Set(types) == ["Array<Box.Edge>", "Dictionary<String, Box.Edge>"], "\(types)")
+        }
     }
 #endif

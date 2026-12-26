@@ -2293,5 +2293,127 @@
             #expect(text.contains(".package(url: \"https://github.com/x/types\", branch: \"main\"),"))
             #expect(text.contains(".product(name: \"Types\", package: \"types\"),"))
         }
+
+        @Test func `a type argument meets the requirements on its associated types that its conformance states`() {
+            let source = """
+                public protocol Writing {
+                    associatedtype Buffer
+                }
+                public struct Byte {
+                    public init() {}
+                }
+                public struct Literal<Buffer: RangeReplaceableCollection> where Buffer.Element == Byte {
+                    public init(_ text: StaticString) {}
+                }
+                extension Literal: Writing {}
+                public struct Deferred<Value> {
+                    public init(_ make: () -> Value) {}
+                }
+                extension Deferred where Value: Writing {
+                    public func writer() -> Int { 0 }
+                }
+                """
+            let plan = Rule.Counted.plan(Rule.Counted.declarations(in: source), types: Rule.Counted.types(in: source))
+            let types = plan.values.map(\.type)
+            #expect(plan.calls.contains { $0.declaration == "Deferred.writer()" }, "\(plan.refusals.map(\.reason))")
+            #expect(types.contains("Deferred<Literal<Array<Byte>>>"), "\(types)")
+            #expect(!types.contains { $0.contains("Literal<String>") }, "\(types)")
+        }
+
+        @Test func `an element that a requirement names through Self is a type of the owner`() {
+            let source = """
+                public enum Alphabet {
+                    public struct Code {
+                        public init(_ value: UInt8) {}
+                    }
+                }
+                extension Alphabet {
+                    public static func convert<C: Swift.Collection>(_ codes: C) -> Int where C.Element == Self.Code { 0 }
+                }
+                public struct Shelf<Item> {
+                    public struct Slot {
+                        public init() {}
+                    }
+                }
+                extension Shelf {
+                    public static func fill<C: Swift.Collection>(_ slots: C) -> Int where C.Element == Self.Slot { 0 }
+                }
+                """
+            let plan = Rule.Counted.plan(Rule.Counted.declarations(in: source), types: Rule.Counted.types(in: source))
+            let declared = plan.calls.map(\.declaration)
+            #expect(declared.contains("Alphabet.convert(_:)"), "\(plan.refusals.map(\.reason))")
+            #expect(declared.contains("Shelf.fill(_:)"), "\(plan.refusals.map(\.reason))")
+            #expect(plan.values.contains { $0.type == "Array<Alphabet.Code>" }, "\(plan.values.map(\.type))")
+            #expect(plan.values.contains { $0.type == "Array<Shelf<Int>.Slot>" }, "\(plan.values.map(\.type))")
+        }
+
+        @Test func `a suite imports the module of a public import of one type`() {
+            let source = """
+                public import struct Kit_Byte.Byte
+                internal import struct Kit_Hidden.Hidden
+                import enum Kit_Plain.Plain
+                #if Kit_Dates
+                    public import enum Dates.Day
+                #endif
+                """
+            #expect(Rule.Counted.imports(in: source) == ["Kit_Byte"])
+            #expect(Rule.Counted.guarded(in: source) == ["Dates"])
+        }
+
+        @Test func `a type chosen for a parameter is not looked up in the scope of the declaration again`() {
+            let source = """
+                public protocol Writing {
+                    associatedtype Output
+                }
+                public enum Writer {}
+                extension Writer {
+                    public struct Witness<Output>: Writing {
+                        public init(_ write: () -> Output) {}
+                    }
+                }
+                public struct Pair<Left, Right> {
+                    public init(_ left: Left, _ right: Right) {}
+                }
+                extension Pair {
+                    public struct Writer<Base: Writing> {
+                        public init(_ base: Base) {}
+                        public init(pair: Pair<Base, Right>) {}
+                    }
+                }
+                """
+            let plan = Rule.Counted.plan(Rule.Counted.declarations(in: source), types: Rule.Counted.types(in: source))
+            let declared = plan.calls.map(\.declaration)
+            #expect(declared.contains("Pair.Writer.init(_:)"), "\(plan.refusals.map(\.reason))")
+            #expect(declared.contains("Pair.Writer.init(pair:)"), "\(plan.refusals.map(\.reason))")
+            #expect(!plan.values.contains { $0.type.contains(">.Writer.Witness") }, "\(plan.values.map(\.type))")
+        }
+
+        @Test func `an associated type that a conformance does not write is named through the conforming type`() {
+            let source = """
+                public protocol Writing {
+                    associatedtype Failure: Error = Never
+                }
+                public enum Writer {}
+                extension Writer {
+                    public struct Plain: Writing {
+                        public init() {}
+                    }
+                }
+                public struct Deferred<Value> {
+                    public init(_ make: () -> Value) {}
+                }
+                extension Deferred where Value: Writing {
+                    public struct Writer<Failure: Error> {
+                        public init(_ base: Deferred<Value>) where Failure == Value.Failure {}
+                    }
+                }
+                """
+            let plan = Rule.Counted.plan(Rule.Counted.declarations(in: source), types: Rule.Counted.types(in: source))
+            #expect(
+                plan.calls.first { $0.declaration == "Deferred.Writer.init(_:)" }?.expression
+                    == "Deferred<Writer.Plain>.Writer<Writer.Plain.Failure>(Self.value3)",
+                "\(plan.calls.map(\.expression)) \(plan.refusals.map(\.reason))"
+            )
+        }
     }
 #endif

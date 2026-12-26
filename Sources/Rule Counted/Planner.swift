@@ -55,6 +55,51 @@
         var owner: Swift.String?
         var isProtocol = false
         var protocolName: Swift.String?
+        var chosen: [Swift.String] = []
+        var stated: [Swift.String: Swift.String] = [:]
+    }
+
+    extension Binding {
+        static let seal = "Sealed::"
+
+        var sealed: Self {
+            var copy = self
+            for parameter in chosen { copy.types[parameter] = Self.seal + parameter }
+            copy.types.merge(stated) { _, stated in stated }
+            guard let owner else { return copy }
+            if isProtocol {
+                copy.owner = copy.types["Self"] ?? owner
+                return copy
+            }
+            let seals = Swift.Dictionary(
+                (chosen + stated.keys.sorted()).compactMap { parameter in
+                    types[parameter].map { (Rule.Counted.normalized($0), stated[parameter] ?? Self.seal + parameter) }
+                },
+                uniquingKeysWith: { first, _ in first }
+            )
+            let components = Planner.components(of: owner).map { component in
+                let (name, arguments) = Planner.stripped(component)
+                guard !arguments.isEmpty else { return component }
+                let sealed = arguments.map { seals[Rule.Counted.normalized($0)] ?? $0 }
+                return "\(name)<\(sealed.joined(separator: ", "))>"
+            }
+            copy.owner = components.joined(separator: ".")
+            return copy
+        }
+
+        func unsealed(_ type: Swift.String) -> Swift.String {
+            guard type.contains(Self.seal) else { return type }
+            return Planner.substitute(type, bases: true) { path in
+                guard path.hasPrefix(Self.seal) else { return nil }
+                return named(Swift.String(path.dropFirst(Self.seal.count)))
+            }
+        }
+
+        func named(_ written: Swift.String) -> Swift.String? {
+            let name = Swift.String(written.prefix { $0 != "." })
+            let member = Swift.String(written.dropFirst(name.count + 1))
+            return types[name].map { associated[name]?[member] ?? $0 + written.dropFirst(name.count) }
+        }
     }
 
     private struct Written {
@@ -561,6 +606,10 @@
             let ownerParameters = frame.protocolName == nil ? frame.components.flatMap(\.parameters) : ["Self"]
             let parameters = ownerParameters + declaration.generics
             let isProtocol = frame.protocolName != nil
+            let itself = frame.components.map { component in
+                let arguments = component.parameters + component.given
+                return arguments.isEmpty ? component.name : "\(component.name)<\(arguments.joined(separator: ", "))>"
+            }.joined(separator: ".")
             let requirements =
                 frame.requirements.flatMap { resolved($0, from: owner) }
                 + declaration.requirements.flatMap { requirement in
@@ -568,7 +617,7 @@
                         .init(
                             subject: Planner.subject(requirement.subject, parameters: parameters, protocol: isProtocol),
                             protocols: requirement.protocols,
-                            same: requirement.same
+                            same: isProtocol ? requirement.same : requirement.same.map { Planner.owned($0, by: itself) }
                         ),
                         from: owner
                     )
@@ -591,6 +640,13 @@
                     }.joined(separator: ".")
             }
             return .success(binding)
+        }
+
+        static func owned(_ type: Swift.String, by owner: Swift.String) -> Swift.String {
+            substitute(type, bases: true) { path in
+                guard path == "Self" || path.hasPrefix("Self.") else { return nil }
+                return owner + path.dropFirst(4)
+            }
         }
 
         static func subject(_ subject: Swift.String, parameters: [Swift.String], protocol isProtocol: Swift.Bool) -> Swift.String {
@@ -623,12 +679,13 @@
                             waiting.append(parameter)
                             continue
                         }
-                        let concrete = Planner.substitute(same) { path in
-                            let parts = path.split(separator: ".").map(Swift.String.init)
-                            guard let type = binding.types[parts[0]] else { return nil }
-                            return parts.count == 1 ? type : parts.count == 2 ? binding.associated[parts[0]]?[parts[1]] : nil
+                        let stated = Planner.substitute(same) { path in
+                            let head = Swift.String(path.prefix { $0 != "." })
+                            return binding.chosen.contains(head) ? Binding.seal + path : binding.stated[path] ?? binding.named(path)
                         }
+                        let concrete = binding.unsealed(stated)
                         binding.types[parameter] = concrete
+                        binding.stated[parameter] = stated
                         binding.associated[parameter] = Planner.candidate(spelled: concrete)?.associated ?? [:]
                         continue
                     }
@@ -648,7 +705,7 @@
                             {
                                 unbound = true
                             }
-                            entry.same = binding.types[first].map { type in same.count == first.count ? type : same } ?? same
+                            entry.same = Planner.substitute(same, binding.named)
                         }
                         associated[name] = entry
                     }
@@ -662,6 +719,7 @@
                     }
                     binding.types[parameter] = concrete
                     binding.associated[parameter] = types
+                    binding.chosen.append(parameter)
                 }
                 if waiting.isEmpty { return .success(binding) }
                 pending = waiting
@@ -824,10 +882,8 @@
                         arguments.append(Rule.Counted.normalized(same))
                         continue
                     }
-                    let wanted = Swift.Set(own.flatMap(\.protocols).map(Rule.Counted.normalized))
-                    guard let chosen = Rule.Counted.Standard.candidates.first(where: { !$0.spelled.contains("<") && wanted.isSubset(of: $0.protocols) })
-                    else { break }
-                    arguments.append(chosen.spelled)
+                    guard let chosen = argument(for: parameter, meeting: required, in: base, given: zip(parameters, arguments)) else { break }
+                    arguments.append(chosen)
                 }
                 guard arguments.count == parameters.count else { continue }
                 let spelled = arguments.isEmpty ? conformance.type : "\(base)<\(arguments.joined(separator: ", "))>"
@@ -864,6 +920,35 @@
                 let needed = (needs[spelled] ?? [:]).filter { !$0.value.isEmpty }
                 return .init(spelled: spelled, protocols: conformed, associated: associated[spelled] ?? [:], needs: needed)
             }.partitioned { $0.needs.isEmpty }
+        }
+
+        func argument(
+            for parameter: Swift.String,
+            meeting requirements: [Rule.Counted.Requirement],
+            in scope: Swift.String,
+            given: some Swift.Sequence<(Swift.String, Swift.String)>
+        ) -> Swift.String? {
+            let given = Swift.Dictionary(given) { first, _ in first }
+            var protocols: Swift.Set<Swift.String> = []
+            var members: [Swift.String: Swift.String] = [:]
+            for requirement in requirements {
+                let subject = Rule.Counted.normalized(requirement.subject)
+                if subject == parameter { protocols.formUnion(requirement.protocols.map(Rule.Counted.normalized)) }
+                guard subject.hasPrefix("\(parameter)."), let same = requirement.same else { continue }
+                let written = Planner.substitute(Rule.Counted.normalized(same)) { given[$0] }
+                members[Swift.String(subject.dropFirst(parameter.count + 1))] = Planner.qualified(written, from: scope, among: types.aliases, declared: declared)
+            }
+            for candidate in Rule.Counted.Standard.candidates where protocols.isSubset(of: candidate.protocols) {
+                let element = members["Element"]
+                guard element != nil || !candidate.spelled.contains("<") else { continue }
+                let filled = { (type: Swift.String) in
+                    guard let element else { return type }
+                    return type == "E" ? element : type.replacing("<E>", with: "<\(element)>")
+                }
+                guard members.allSatisfy({ name, same in candidate.associated[name].map(filled) == same }) else { continue }
+                return filled(candidate.spelled)
+            }
+            return nil
         }
 
         func aliased(in base: Swift.String, parameters: [Swift.String], arguments: [Swift.String]) -> [Swift.String: Swift.String] {
@@ -911,7 +996,7 @@
                 let parts = normalized.split(separator: ".").map(Swift.String.init)
                 if let type = binding.types[parts[0]] {
                     if parts.count == 1 { return type }
-                    if parts.count == 2 { return binding.associated[parts[0]]?[parts[1]] }
+                    if parts.count == 2 { return binding.associated[parts[0]]?[parts[1]] ?? "\(type).\(parts[1])" }
                     return nil
                 }
                 if binding.isProtocol, parts.count == 1 { return binding.associated["Self"]?[parts[0]] }
@@ -1074,15 +1159,17 @@
         }
 
         func rewriting(_ declaration: Rule.Counted.Declaration, binding: Binding) -> (Swift.String) -> Swift.String {
-            let (aliases, declared) = (types.aliases, declared)
+            let (aliases, declared, sealed) = (types.aliases, declared, binding.sealed)
             return { type in
-                let rewritten = Planner.rewrite(type, declaration: declaration, binding: binding)
+                let rewritten = Planner.rewrite(type, declaration: declaration, binding: sealed)
                 return selecting(
-                    Planner.qualified(
-                        enclosed(scoped(rewritten, from: declaration.owner), binding: binding),
-                        from: declaration.owner,
-                        among: aliases,
-                        declared: declared
+                    binding.unsealed(
+                        Planner.qualified(
+                            enclosed(scoped(rewritten, from: declaration.owner), binding: sealed),
+                            from: declaration.owner,
+                            among: aliases,
+                            declared: declared
+                        )
                     )
                 )
             }
@@ -1232,6 +1319,7 @@
             let (_, arguments) = Planner.stripped(normalized)
             guard arguments.count == parameters.count else { return nil }
             var binding = Binding(owner: written)
+            binding.chosen = parameters
             for (parameter, argument) in zip(parameters, arguments) {
                 binding.types[parameter] = argument
                 binding.associated[parameter] = conformance(of: argument)?.associated ?? [:]
@@ -1376,6 +1464,7 @@
             let arguments = Planner.components(of: outer).flatMap { Planner.stripped($0).1 }
             guard arguments.count == parameters.count else { return nil }
             var binding = Binding(owner: outer)
+            binding.chosen = parameters
             for (parameter, argument) in zip(parameters, arguments) {
                 binding.types[parameter] = argument
                 binding.associated[parameter] = conformance(of: argument)?.associated ?? [:]
@@ -1658,7 +1747,7 @@
                 guard arguments.count == 1, let element = value(of: arguments[0], depth: 1) else {
                     return .cannot("its \(normalized) parameter has no sample value of its element type")
                 }
-                return .name(made(key, type: written, expression: "Swift.\(base)(repeating: Self.\(element), count: \(count))", uses: [element]))
+                return .name(made(key, type: "\(base)<\(typeOf(element))>", expression: "Swift.\(base)(repeating: Self.\(element), count: \(count))", uses: [element]))
 
             case "Set":
                 guard arguments.count == 1, let make = Planner.distinct(arguments[0]) else {
@@ -1676,7 +1765,7 @@
                 return .name(
                     made(
                         key,
-                        type: written,
+                        type: "Dictionary<\(arguments[0]), \(typeOf(item))>",
                         expression: "Swift.Dictionary(uniqueKeysWithValues: (0..<\(count)).map { (\(make), Self.\(item)) })",
                         uses: [item]
                     )

@@ -97,7 +97,9 @@
         }
 
         static func module(of decl: ImportDeclSyntax) -> Swift.String? {
-            guard decl.importKindSpecifier == nil else { return nil }
+            if decl.importKindSpecifier != nil {
+                return decl.modifiers.contains { $0.name.text == "public" } ? decl.path.first?.name.text : nil
+            }
             let hidden = decl.modifiers.contains { ["internal", "private", "fileprivate", "package"].contains($0.name.text) }
             guard !hidden, decl.path.count == 1 else { return nil }
             return decl.path.first?.name.text
