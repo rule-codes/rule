@@ -36,7 +36,7 @@ extension Rule {
 
     public func message(_ found: String? = nil, here: String? = nil, fix: String? = nil) -> String {
         let repair = (fix ?? self.fix).map { "Fix: \($0)" }
-        let body = [found, statement, reason, here, repair].compactMap(\.self).joined(separator: " ")
+        let body = [found, statement, reason, here, repair].compactMap { $0 }.joined(separator: " ")
         return "\(head(citing: nil)): \(body)"
     }
 
